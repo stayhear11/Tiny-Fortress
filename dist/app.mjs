@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.5';
-import {createBoard} from './board.mjs?v=0.4.5';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.5';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.6';
+import {createBoard} from './board.mjs?v=0.4.6';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.6';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -26,7 +26,7 @@ for(let i=0;i<16;i++) {
   const cell=document.createElement('button');
   cell.className='cell';
   cell.dataset.index=i;
-  cell.innerHTML='<span class="tile-badge tile-tier" aria-hidden="true"></span><span class="tile-badge tile-grade" aria-hidden="true"></span>';
+  cell.innerHTML='<span class="tile-tier" aria-hidden="true"></span><span class="tile-name" aria-hidden="true"></span>';
   cell.addEventListener('click',()=>useCell(i));
   cell.addEventListener('pointerenter',()=>{if(!gesture){hover=i;if(!battle)updateControls();}});
   cell.addEventListener('focus',()=>{hover=i;if(!battle)updateControls();});
@@ -120,7 +120,7 @@ function preparationMessage() {
     '화살탑 두 개를 합쳐 2단계 포탑을 만들어 보세요.',
     '사거리를 확인하고 방패병을 출구 전에 막으세요.',
   ][state.wave];
-  return state.wave===0?'포탑을 고르고 빈칸을 누르세요.':'적의 예고를 보고 배치를 조정하세요.';
+  return state.wave===0?'지원 포탑을 배치하거나 바로 출격하세요.':'적의 예고를 보고 배치를 조정하세요.';
 }
 function updateHud() {
   const hp=battle?.hp??state.hp,stage=currentStage();
@@ -196,16 +196,15 @@ function updateControls() {
     const tower=state.board[i];
     button.disabled=locked;
     button.toggleAttribute('data-occupied',Boolean(tower));
-    const [tierTag,gradeTag]=button.children;
-    tierTag.hidden=gradeTag.hidden=!tower;
+    const [tierTag,nameTag]=button.children;
+    tierTag.hidden=nameTag.hidden=!tower;
     if(tower){
-      const towerGrade=grade(tower.rarity);
       const tierText=String(tower.tier);
+      const name=title(tower);
+      const color=grade(tower.rarity).color;
       if(tierTag.textContent!==tierText)tierTag.textContent=tierText;
-      if(gradeTag.textContent!==towerGrade.name){
-        gradeTag.textContent=towerGrade.name;
-        gradeTag.style.setProperty('--grade',towerGrade.color);
-      }
+      if(nameTag.textContent!==name)nameTag.textContent=name;
+      if(nameTag.style.getPropertyValue('--grade')!==color)nameTag.style.setProperty('--grade',color);
     }
     button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):'빈칸'));
     button.setAttribute('aria-pressed',String(selected===i));
@@ -222,8 +221,8 @@ function updateControls() {
   byId('gold').textContent=state.gold+' 골드';
   byId('buyTower').disabled=locked||full||state.gold<ARROW_PRICE;
   byId('undo').disabled=locked||history.length===0;
-  byId('launch').disabled=Boolean(battle)||(!state.outcome&&!state.used&&!full);
-  byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':!state.used&&full?'지원 없이 출격':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
+  byId('launch').disabled=Boolean(battle);
+  byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
   byId('menu').disabled=Boolean(battle);
 }
 function reportList(entries) {
@@ -317,7 +316,7 @@ byId('undo').onclick=()=>{
 };
 byId('launch').onclick=()=>{
   if(state.outcome){showResult();return;}
-  if(battle||(!state.used&&!boardFull()))return;
+  if(battle)return;
   selected=null;
   battle=startBattle(state,currentWave());
   effects=[];

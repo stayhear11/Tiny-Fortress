@@ -1,4 +1,4 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.5';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.6';
 import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
@@ -37,11 +37,11 @@ const FIRST_STAGE = CAMPAIGN.slice(0,STAGE_SIZE);
 const DRILL = FIRST_STAGE.slice(0,3);
 export const MODES = {campaign:'스테이지 도전',drill:'3웨이브 훈련',daily:'오늘의 요새'};
 export const GRADES = [
-  {name:'일반',color:'#d6ded2',damage:1},
-  {name:'레어',color:'#80caff',damage:1.14},
-  {name:'유니크',color:'#d2a0ff',damage:1.28},
-  {name:'레전드',color:'#ffca74',damage:1.41},
-  {name:'신화',color:'#ff98b8',damage:1.55},
+  {name:'일반',color:'#fff',damage:1},
+  {name:'레어',color:'#8df39c',damage:1.14},
+  {name:'유니크',color:'#ffeb75',damage:1.28},
+  {name:'레전드',color:'#ffad63',damage:1.41},
+  {name:'신화',color:'#ff7777',damage:1.55},
 ];
 export const MAX_GRADE=GRADES.length;
 // Rows are grade gaps. Each pair is [grade change, probability percentage].

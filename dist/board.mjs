@@ -1,6 +1,6 @@
-import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.5';
-import {drawTower} from './tower-art.mjs?v=0.4.5';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.5';
+import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.6';
+import {drawTower} from './tower-art.mjs?v=0.4.6';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.6';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -102,7 +102,7 @@ function terrain(surface){
     }
   }
 
-  for(const [index,label,color] of [[0,'입구','#b8e5ac'],[points.length-1,'출구','#ffb39c']]){
+  for(const [index,color] of [[0,'#b8e5ac'],[points.length-1,'#ffb39c']]){
     const {x,y}=points[index];
     ctx.save();
     ctx.translate(x,y);
@@ -113,10 +113,6 @@ function terrain(surface){
       trace(ctx,[{x:-6,y:offset},{x:6,y:offset}]);ctx.stroke();
     }
     ctx.restore();
-    ctx.font='bold 15px system-ui';
-    ctx.fillStyle=color;
-    ctx.textAlign='left';
-    ctx.fillText(label,x+29,y+5);
   }
 }
 

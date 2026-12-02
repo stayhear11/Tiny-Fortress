@@ -8,8 +8,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./art/icon-192.png">
 <link rel="apple-touch-icon" href="./art/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=0.4.5">
-<link rel="stylesheet" href="./tower-art.css?v=0.4.5">
+<link rel="stylesheet" href="./style.css?v=0.4.6">
+<link rel="stylesheet" href="./tower-art.css?v=0.4.6">
 <title>한 칸 요새</title>
 </head>
 <body>
@@ -53,12 +53,20 @@
       <div id="towerStats"></div>
       <button id="sellTower" class="shop-button"></button>
     </section>
-    <div class="actions"><button id="report" class="shop-button" hidden>피해 기록</button><button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div>
+    <div class="actions">
+      <button id="report" class="shop-button" hidden>피해 기록</button>
+      <button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 행동 되돌리기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M8.5 5.5 4 10l4.5 4.5M4 10h10a5 5 0 0 1 0 10h-3"/>
+        </svg>
+      </button>
+      <button id="launch" class="launch">출격</button>
+    </div>
   </aside>
 </div>
 </main>
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.4.5"></script>
+<script type="module" src="./app.mjs?v=0.4.6"></script>
 </body>
 </html>
