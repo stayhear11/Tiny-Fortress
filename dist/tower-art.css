@@ -7,3 +7,7 @@
 .result-grid .tower-art{width:90%}
 .tower-card .tower-art{width:min(100%,108px);max-width:100%}
 .design .tower-art{width:min(100%,213px);margin:auto}
+
+/* Pilot uses the same separated art in every UI preview. Keep the existing atlas as background fallback. */
+.tower-art--cannon-preview::before{background-image:url("./art/towers/cannon-t02-base.webp");background-size:100% 100%;background-position:center}
+.tower-art--cannon-preview::after{background-image:url("./art/towers/cannon-t02-head.webp");background-size:100% 100%;background-position:center}

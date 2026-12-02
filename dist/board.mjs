@@ -1,6 +1,6 @@
-import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.10';
-import {drawTower} from './tower-art.mjs?v=0.4.10';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.10';
+import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.11';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.11';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.11';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -184,9 +184,9 @@ export function createBoard(canvas){
       if(!figure)return;
       const {x,y}=project(towerPoint(cell));
       const shot=effects.findLast(effect=>effect.kind==='shot'&&effect.cell===cell);
-      const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*5:0;
       const aim=active.get(cell)?.aim??towerFacing(cell);
       const size=TILE-11+figure.tier*2;
+      const recoil=towerRecoil(figure,size,shot?ms-shot.ms:Infinity);
       drawTower(ctx,figure,x,y,size,aim,recoil);
     });
 
@@ -210,8 +210,10 @@ export function createBoard(canvas){
       }
       const profile=TOWERS[effect.type];
       const origin=project(towerPoint(effect.cell));
-      const angle=effect.aim-Math.PI/2;
-      const from={x:origin.x+Math.cos(angle)*22,y:origin.y+Math.sin(angle)*22};
+      const fired=active.get(effect.cell)??state.board[effect.cell];
+      const size=TILE-11+(fired?.tier??1)*2;
+      // Keep the launch origin attached to the shot angle and initial recoil, not the current head angle.
+      const from=fired?towerShotOrigin(fired,origin.x,origin.y,size,effect.aim,towerRecoil(fired,size,0)):origin;
       const t=Math.min(1,q*3);
       const tip={x:from.x+(x-from.x)*t,y:from.y+(y-from.y)*t};
       ctx.globalAlpha=1-q;

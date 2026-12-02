@@ -6,6 +6,7 @@ const CATALOG='./towers.html';
 const ASSETS=['./',CATALOG,'./catalog.css?v='+GAME_VERSION,'./catalog.mjs?v='+GAME_VERSION,'./tower-art.css?v='+GAME_VERSION,'./tower-art.mjs?v='+GAME_VERSION,'./style.css?v='+GAME_VERSION,'./app.mjs?v='+GAME_VERSION,'./board.mjs?v='+GAME_VERSION,'./engine.mjs?v='+GAME_VERSION,'./stages.mjs','./map.mjs?v='+GAME_VERSION,'./towers.mjs','./manifest.webmanifest?v='+GAME_VERSION,
   ...['bow','cannon','frost','lightning','flame','foot','shield','runner'].map(type=>'./art/'+type+'.webp'),
   './art/tower-bases-2x.webp','./art/tower-heads-2x.webp',
+  './art/towers/cannon-t02-base.webp','./art/towers/cannon-t02-head.webp',
   './art/icon-192.png','./art/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())

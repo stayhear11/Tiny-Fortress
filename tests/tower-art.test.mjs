@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+globalThis.Image=class {constructor(){this.naturalWidth=160;}};
+const {TOWER_ART,towerArtMode,towerArtMarkup,drawTower,towerRecoil,towerShotOrigin}=await import('../dist/tower-art.mjs');
+assert.equal(TOWER_ART.length,81);
+assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='aimed').length,33);
+assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='fixed').length,48);
+const calls=[];
+const ctx=new Proxy({}, {get:(_,method)=>(...args)=>calls.push([method,...args])});
+const cannon={tier:2,type:'cannon'};
+const frost={tier:3,type:'frost-cannon'};
+const bow={tier:3,type:'bow-flame'};
+assert.match(towerArtMarkup(cannon),/tower-art--cannon-preview/);
+assert.doesNotMatch(towerArtMarkup(frost),/tower-art--cannon-preview/);
+drawTower(ctx,cannon,100,100,69,Math.PI/2,2.76);
+assert.equal(calls[0][1].src,'./art/towers/cannon-t02-base.webp');
+assert.deepEqual(calls.find(c=>c[0]==='rotate'),['rotate',Math.PI/2]);
+assert.equal(calls.findLast(c=>c[0]==='drawImage')[1].src,'./art/towers/cannon-t02-head.webp');
+calls.length=0;drawTower(ctx,frost,100,100,71,Math.PI,5);
+assert.equal(calls.filter(c=>c[0]==='drawImage').length,2);
+assert(!calls.some(c=>c[0]==='rotate'||c[0]==='translate'));
+assert.equal(towerRecoil(frost,71,0),0);
+assert.deepEqual(towerShotOrigin(frost,100,100,71,Math.PI,5),{x:100,y:100});
+calls.length=0;drawTower(ctx,bow,100,100,71,Math.PI,5);
+assert(calls.some(c=>c[0]==='rotate'));
+const recoil=towerRecoil(cannon,69,0);
+assert.equal(recoil,69*.04);
+assert.equal(towerRecoil(cannon,69,150),0);
+for(let i=0;i<360;i++){
+  const a=i*Math.PI/180;
+  const p=towerShotOrigin(cannon,100,100,69,a,recoil);
+  const radius=(.5-.09837962962962965)*69-recoil;
+  assert(Math.abs(p.x-100-Math.sin(a)*radius)<1e-9);
+  assert(Math.abs(p.y-100+Math.cos(a)*radius)<1e-9);
+}
+console.log('tower art: 81 modes, pilot paths, fixed rendering and 360 muzzle transforms OK');
