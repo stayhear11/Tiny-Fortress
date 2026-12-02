@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1619">
 <meta name="description" content="4×4 요새 외곽의 컨베이어를 방어하는 모바일 전략 게임">
-<link rel="manifest" href="./manifest.webmanifest?v=0.4.24" crossorigin="use-credentials">
+<link rel="manifest" href="./manifest.webmanifest?v=0.4.25" crossorigin="use-credentials">
 <link rel="icon" href="./art/icon-192.png">
 <link rel="apple-touch-icon" href="./art/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=0.4.24">
-<link rel="stylesheet" href="./tower-art.css?v=0.4.24">
+<link rel="stylesheet" href="./style.css?v=0.4.25">
+<link rel="stylesheet" href="./tower-art.css?v=0.4.25">
 <title>한 칸 요새</title>
 </head>
 <body>
@@ -33,6 +33,7 @@
     <div class="board-slot"><div class="board-frame">
       <canvas id="field" width="576" height="464" aria-label="왼쪽 입구에서 설치 구역을 돌아 왼쪽 출구로 이어지는 컨베이어 벨트"></canvas>
       <div id="cells" class="cells" aria-label="포탑 배치 칸"></div>
+      <div id="waveAnnouncement" class="wave-announcement" role="status" hidden></div>
       <span id="gate" class="gate" aria-hidden="true">−1</span>
     </div></div>
     <div class="field-feedback">
@@ -62,6 +63,6 @@
 </main>
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.4.24"></script>
+<script type="module" src="./app.mjs?v=0.4.25"></script>
 </body>
 </html>

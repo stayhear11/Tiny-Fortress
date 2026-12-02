@@ -1,8 +1,8 @@
 import {TOWERS,ENEMIES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.24';
-import {CAMPAIGN} from './stages.mjs?v=0.4.24';
-import {createBoard} from './board.mjs?v=0.4.24';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.24';
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.25';
+import {CAMPAIGN} from './stages.mjs?v=0.4.25';
+import {createBoard} from './board.mjs?v=0.4.25';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.25';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -15,9 +15,11 @@ const store={
 let state=restoreGame(store.get('campaign'));
 let selected=null,hover=null,undoSnapshot=null,battle=null,effects=[];
 let placingTower=false;
+const WAVE_BREAK_SECONDS=3;
+let nextWaveIn=null;
 const shotVisualIndex=new Map();
 let lastFrame=performance.now(),combatTime=0;
-const cells=[], gate=byId('gate');
+const cells=[], gate=byId('gate'), waveAnnouncement=byId('waveAnnouncement');
 const cellsLayer=byId('cells'), dragTower=byId('dragTower'), buyTower=byId('buyTower');
 let gesture=null, suppressCellClick=false;
 for(let i=0;i<16;i++) {
@@ -102,12 +104,14 @@ const currentWave=()=>CAMPAIGN[state.wave];
 const currentStage=()=>stageInfo(state.wave);
 const boardFull=()=>state.board.every(Boolean);
 const canEditBoard=()=>!state.outcome&&!battle?.done;
+const stageRunning=()=>battle!==null||nextWaveIn!==null;
 const towerLabel=t=>title(t)+' · '+t.tier+'단계 · '+grade(t.rarity).name;
 function save() {
   store.set('campaign',state);
 }
 function say(message) {byId('fieldStatus').textContent=message;}
 function preparationMessage() {
+  if(nextWaveIn!==null)return '곧 다음 웨이브가 시작됩니다.';
   if(battle)return '전투 중에도 타워를 건설하거나 합성할 수 있습니다.';
   if(state.outcome) return state.outcome==='win'?'성문을 지켰습니다.':'성문이 무너졌습니다.';
   if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
@@ -121,9 +125,15 @@ function updateHud() {
   byId('modeName').textContent='스테이지 '+stage.number+' / '+stage.count;
   byId('waveLabel').textContent=stage.wave+' / '+stage.size;
   byId('progress').innerHTML=Array.from({length:stage.size},(_,i)=>'<i class="'+(i===stage.wave-1?'current':i<stage.wave-1?'past':'')+'"></i>').join('');
+  updatePhase();
+}
+function updatePhase() {
   const phase=byId('phase');
-  phase.textContent=state.outcome?'종료':battle?'전투':state.intermission?'재정비':'준비';
-  phase.className='phase'+(state.outcome?' end':battle?' fight':state.intermission?' intermission':'');
+  const label=nextWaveIn!==null?'다음 웨이브 '+Math.ceil(nextWaveIn)+'초':
+    state.outcome?'종료':battle?'전투':state.intermission?'재정비':'준비';
+  if(phase.textContent!==label)phase.textContent=label;
+  phase.className='phase'+(nextWaveIn!==null?' intermission':
+    state.outcome?' end':battle?' fight':state.intermission?' intermission':'');
 }
 function renderScouting() {
   const counts={};
@@ -165,7 +175,7 @@ function towerDetails(tower,locked) {
 
 function updateControls() {
   const editingLocked=!canEditBoard();
-  const preparationLocked=Boolean(battle||state.outcome);
+  const preparationLocked=stageRunning()||Boolean(state.outcome);
   const full=boardFull();
   cellsLayer.classList.toggle('placing-tower',placingTower);
   cells.forEach((button,i)=>{
@@ -198,8 +208,8 @@ function updateControls() {
   buyTower.disabled=editingLocked||full||state.gold<ARROW_PRICE;
   buyTower.setAttribute('aria-pressed',String(placingTower));
   byId('undo').disabled=preparationLocked||!undoSnapshot;
-  byId('launch').disabled=Boolean(battle);
-  byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
+  byId('launch').disabled=stageRunning();
+  byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':nextWaveIn!==null?'다음 웨이브':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
 }
 function update() {updateHud();renderScouting();updateControls();}
 function useCell(index) {
@@ -244,8 +254,9 @@ function commitBoard(next) {
     });
     effects=effects.filter(effect=>effect.kind!=='shot'||!changed.has(effect.cell));
     syncBattleTowers(battle,next.board);
-  }else remember();
+  }else if(nextWaveIn===null)remember();
   state=next;
+  if(nextWaveIn!==null)save();
 }
 
 function applyFusion(source,index) {
@@ -259,7 +270,7 @@ function applyFusion(source,index) {
   updateControls();
 }
 byId('sellTower').onclick=()=>{
-  if(battle||typeof selected!=='number') return;
+  if(stageRunning()||typeof selected!=='number') return;
   const next=sellTower(state,selected);
   if(!next) return;
   const notice=title(state.board[selected])+' 판매 · +'+(next.gold-state.gold)+' 골드';
@@ -278,7 +289,7 @@ buyTower.onclick=()=>{
   updateControls();
 };
 byId('undo').onclick=()=>{
-  if(!undoSnapshot||battle||state.outcome)return;
+  if(!undoSnapshot||stageRunning()||state.outcome)return;
   state={...state,...undoSnapshot};
   undoSnapshot=null;
   selected=null;
@@ -288,23 +299,31 @@ byId('undo').onclick=()=>{
 };
 byId('launch').onclick=()=>{
   if(state.outcome){showResult();return;}
-  if(battle)return;
+  if(stageRunning())return;
   if(gesture)finishGesture({pointerId:gesture.id},false);
   undoSnapshot=null;
   selected=null;
   placingTower=false;
+  startWave();
+};
+function startWave() {
+  nextWaveIn=null;
   battle=startBattle(state,currentWave());
   effects=[];
   shotVisualIndex.clear();
   combatTime=0;
+  waveAnnouncement.textContent='WAVE '+currentStage().wave;
+  waveAnnouncement.hidden=false;
   say(preparationMessage());
   updateHud();updateControls();
-};
+}
 function finishBattle() {
   const previousGold=state.gold;
   state=finish(state,battle,CAMPAIGN.length);
   const clearGold=state.gold-previousGold;
   battle=null;
+  waveAnnouncement.hidden=true;
+  if(!state.outcome&&!state.intermission)nextWaveIn=WAVE_BREAK_SECONDS;
   save();
   update();
   const reward=clearGold?'웨이브 클리어 · +'+clearGold+' 골드':'';
@@ -317,7 +336,8 @@ function tick(now) {
   const dt=Math.min(1,(now-lastFrame)/1000);
   lastFrame=now;
   if(battle&&!document.hidden){
-    if(!battle.done)combatTime+=dt;
+    combatTime+=dt;
+    if(battle.time>=1.5)waveAnnouncement.hidden=true;
     let earnedGold=0;
     while(combatTime>=1/60&&!battle.done){
       combatTime-=1/60;
@@ -335,13 +355,12 @@ function tick(now) {
       }
     }
     if(earnedGold)state={...state,gold:state.gold+earnedGold};
-    if(battle.done&&battle.endedAt===undefined){
-      battle.endedAt=now;
-      placingTower=false;
-      if(gesture)finishGesture({pointerId:gesture.id},false);
-      updateControls();
-    }else if(earnedGold)updateControls();
-    if(battle.done&&now-battle.endedAt>(battle.hp<state.hp?700:420))finishBattle();
+    if(battle.done)finishBattle();
+    else if(earnedGold)updateControls();
+  }else if(nextWaveIn!==null&&!document.hidden){
+    nextWaveIn-=dt;
+    if(nextWaveIn<=0)startWave();
+    else updatePhase();
   }
   effects=effects.filter(e=>now-e.ms<780);
   renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now);
@@ -359,7 +378,7 @@ const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWE
 byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '<p>출격하면 왼쪽 입구에서 나온 적이 컨베이어를 타고 왼쪽 출구까지 이동합니다. 모든 적은 같은 기본 속도로 이동하며, 냉기에 맞은 적은 잠시 느려집니다. 포탑을 선택하면 사거리에 든 구간이 밝아집니다.</p>'+
   '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 건설한 포탑은 위치가 고정됩니다. 합성한 포탑은 대상 칸에 남습니다.</p>'+
-  '<p>전투 중에도 타워를 건설하고 합성할 수 있습니다. 되돌리기는 준비 중 가장 최근 행동에만 쓸 수 있습니다.</p>'+
+  '<p>출격하면 해당 스테이지의 웨이브가 3초 간격으로 이어집니다. 전투와 다음 웨이브 대기 중에도 타워를 건설하고 합성할 수 있습니다. 되돌리기는 출격 전 가장 최근 행동에만 쓸 수 있습니다.</p>'+
   '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
@@ -379,6 +398,8 @@ function resetView(next) {
   if(gesture)finishGesture({pointerId:gesture.id},false);
   battle=null;
   combatTime=0;
+  nextWaveIn=null;
+  waveAnnouncement.hidden=true;
   navigation.open=false;
   if(dialog.open)dialog.close();
   state=next;
