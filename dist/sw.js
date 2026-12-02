@@ -3,8 +3,9 @@ importScripts('./version.js');
 const CACHE_PREFIX='one-tile-fortress-';
 const CACHE=CACHE_PREFIX+GAME_VERSION;
 const CATALOG='./towers.html';
-const ASSETS=['./',CATALOG,'./catalog.css','./catalog.mjs','./style.css','./app.mjs','./board.mjs','./engine.mjs','./stages.mjs','./map.mjs','./towers.mjs','./manifest.webmanifest',
+const ASSETS=['./',CATALOG,'./catalog.css','./catalog.mjs','./tower-art.css','./tower-art.mjs','./style.css','./app.mjs','./board.mjs','./engine.mjs','./stages.mjs','./map.mjs','./towers.mjs','./manifest.webmanifest',
   ...['bow','cannon','frost','lightning','flame','foot','shield','runner'].map(type=>'./art/'+type+'.webp'),
+  './art/tower-bases.webp','./art/tower-heads.webp',
   './art/icon-192.png','./art/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())

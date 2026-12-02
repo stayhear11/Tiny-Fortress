@@ -79,7 +79,7 @@ dialog ul{padding-left:20px}
 .result-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:260px;margin:14px auto}
 .result-grid div{border:1px solid #5a6956;border-radius:6px;aspect-ratio:1;background:#26372e;display:grid;place-items:center;position:relative}
 .result-grid img{width:85%;height:85%;object-fit:contain}
-.result-grid span{position:absolute;right:4px;bottom:2px;color:var(--gold);font-size:11px;font-weight:800}
+.result-grid .grade{position:absolute;right:4px;bottom:2px;color:var(--gold);font-size:11px;font-weight:800}
 @media(prefers-reduced-motion:reduce){.gate.flash{animation:none;opacity:1}}
 
 .phase.intermission{color:var(--gold);background:#493b27}
@@ -112,20 +112,23 @@ dialog:has(.fusion-odds){max-height:calc(100dvh - 36px);overflow:auto}
 .shop-button:disabled{opacity:.48}
 
 @media(max-width:680px) and (orientation:portrait){
-  .shell{max-width:452px;padding:5px 9px max(5px,env(safe-area-inset-bottom))}
+  .shell{width:100%;max-width:none;height:100dvh;padding:5px max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:flex;flex-direction:column;overflow:hidden}
+  .shell>.top,.shell>.hud,.controls,.scouting,.field-status{flex:none}
+  .top{min-height:38px}
   .top{padding-bottom:5px}.crest{width:34px;height:34px;font-size:22px}.brand{gap:6px}
   h1{font-size:20px}.brand p{display:none}
   .top-actions{gap:5px}.top-actions .icon,.mode-button{min-height:34px}.top-actions .icon{width:34px}
   .hud{margin-bottom:5px;padding:4px 7px;gap:6px}.hud-part>span{margin:0;font-size:11px}
   .hearts{font-size:16px;gap:2px;min-height:20px;line-height:20px}
   .phase{padding:4px 5px}.wave-info strong{font-size:14px}
-  .layout{display:block}.scouting{gap:3px;margin-bottom:4px}.scouting h2{font-size:13px}
+  .layout{display:flex;flex:1;flex-direction:column;min-height:0;gap:4px;align-items:stretch}.theater{min-height:0;flex:1;display:flex;flex-direction:column}.scouting{gap:3px;margin-bottom:4px}.scouting h2{font-size:13px}
   .scout{gap:3px}.scout-unit{font-size:10px;padding:1px 4px 1px 2px;gap:2px}.scout-unit img{width:13px;height:17px}
-  .board-frame{width:min(100%,330px,max(155px,calc(100dvh - 347px - env(safe-area-inset-bottom))));margin:0 auto;border-radius:10px}
+  .board-frame{width:100%;min-height:0;flex:1;aspect-ratio:auto;margin:0;border-radius:8px}
+  #field{position:absolute;inset:0}
   .field-status{padding-top:2px;min-height:19px;line-height:15px;font-size:11px}
   .controls{padding:5px 7px;border-radius:9px}.controls .section-title{margin-bottom:3px}.controls .section-title h2{font-size:13px}
   .offers{gap:4px}.offer{min-height:34px;padding:1px 3px;border-radius:6px}.offer img{width:26px;height:28px}
-  .offer span{font-size:11px}.offer small{font-size:9px;margin:0}.selection{margin:3px 0;min-height:14px;font-size:11px;line-height:1.24}
+  .offer span{font-size:11px}.offer small{font-size:9px;margin:0}.selection{margin:3px 0;min-height:14px;font-size:11px;line-height:1.24;height:2.48em;overflow:hidden}
   .tower-details{max-height:64px;overflow:auto;margin:3px 0;padding:3px 5px;display:flex;align-items:flex-start;gap:4px}
   .tower-details strong,.tower-details p,.tower-details dl{font-size:10px}.tower-details p{margin:2px 0}.tower-details dl{margin:3px 0;gap:7px}
   .tower-details .shop-button{flex-shrink:0;white-space:normal;text-align:left;max-width:86px}
@@ -136,7 +139,8 @@ dialog:has(.fusion-odds){max-height:calc(100dvh - 36px);overflow:auto}
   .control-footer .shop-button{white-space:nowrap}
   .control-footer .shop .shop-button{font-size:10px;padding:2px 4px}
   .control-footer .actions{flex:1;min-width:0}
-  .launch{font-size:13px}
+  .launch{font-size:14px;min-height:44px!important}
+  .offer{min-height:42px;--support-art:35px}
 
 }
 

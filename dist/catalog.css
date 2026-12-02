@@ -27,15 +27,11 @@ h1{font-size:clamp(29px,7vw,48px);letter-spacing:-.055em;line-height:1.15}
 .tower-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;width:100%;height:100%;padding:4px 2px;gap:2px;border-radius:7px;border:1px solid #59725c;background:radial-gradient(ellipse at 50% 75%,#35493a 0%,#23332b 63%,#1c2924 100%)}
 .tower-card:hover{border-color:var(--gold);background:#344838}
 .tower-card strong{font-size:clamp(10px,2.5vw,14px);line-height:1.2;min-height:2.4em;overflow-wrap:anywhere}
-.art{height:clamp(38px,8vw,73px);width:100%;position:relative;isolation:isolate}
-.art img{position:absolute;inset:auto 0 0;margin:auto;width:88%;height:93%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 2px 3px #101812a0)}
-.art img.support{transform:translateX(26%);height:65%;width:69%;bottom:7%;opacity:.86}
 dialog{position:relative;width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 24px);border:1px solid #87977b;border-radius:11px;padding:0;background:#23332b;overflow:auto;color:inherit}
 dialog::backdrop{background:#0a110ed9}
 dialog form{position:absolute;right:7px;top:7px;z-index:2}
 dialog form button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:#182820;font-size:22px}
 .design{padding:10px 22px 0;background:radial-gradient(ellipse at 50% 85%,#5c7050,#1b2c25 68%);border-bottom:1px solid var(--line)}
-.design .art{height:clamp(122px,38vw,206px);max-width:260px;margin:auto}
 .detail-copy{padding:12px 15px}
 .attribute{font-size:12px;color:var(--gold);font-weight:750}
 .detail-copy h2{font-size:23px;margin:2px 0 5px}

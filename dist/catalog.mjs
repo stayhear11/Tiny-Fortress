@@ -1,20 +1,15 @@
 import {TOWERS,ELEMENT_TYPES,title} from './towers.mjs';
 import {MAX_TIER,GRADES,towerStats} from './engine.mjs';
+import {towerArtMarkup} from './tower-art.mjs';
 
 const byId=id=>document.getElementById(id);
 const detail=byId('detail');
 let opened=null, selectedTier=1;
 
-function artMarkup(type){
-  const [main,sub]=TOWERS[type].assets;
-  return '<div class="art" aria-hidden="true">'+(sub?'<img class="support" alt="" src="./art/'+sub+'.webp">':'')+
-    '<img alt="" src="./art/'+main+'.webp"></div>';
-}
-
 function card(type,tier){
   const name=title({type,tier});
   return '<button class="tower-card" type="button" data-tower="'+type+'" aria-label="'+name+' 외형과 스펙">'+
-    artMarkup(type)+'<strong>'+name+'</strong></button>';
+    towerArtMarkup({type,tier})+'<strong>'+name+'</strong></button>';
 }
 
 function matrix(tier){
@@ -65,7 +60,7 @@ byId('entries').addEventListener('click',event=>{
   if(!button)return;
   opened={type:button.dataset.tower,tier:selectedTier};
   const profile=TOWERS[opened.type];
-  byId('design').innerHTML=artMarkup(opened.type);
+  byId('design').innerHTML=towerArtMarkup(opened);
   byId('towerName').textContent=title(opened);
   byId('towerAttribute').textContent=selectedTier+'단계 · '+profile.damageType+' · '+profile.attribute;
   byId('towerDescription').textContent=profile.description;

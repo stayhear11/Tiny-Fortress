@@ -1,0 +1,9 @@
+.tower-art{position:relative;display:block;width:64px;flex:none;aspect-ratio:1;isolation:isolate}
+.tower-art::before,.tower-art::after{content:"";position:absolute;inset:0;background-repeat:no-repeat;background-size:900% 900%;background-position:var(--art-x) var(--art-y)}
+.tower-art::before{background-image:url("./art/tower-bases.webp")}
+.tower-art::after{background-image:url("./art/tower-heads.webp")}
+.offer .tower-art{width:var(--support-art,62px)}
+.drag-tower .tower-art{width:100%}
+.result-grid .tower-art{width:90%}
+.tower-card .tower-art{width:clamp(32px,9vw,76px);max-width:100%}
+.design .tower-art{width:min(100%,206px);margin:auto}

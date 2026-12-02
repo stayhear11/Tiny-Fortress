@@ -180,7 +180,7 @@ export function spawnOrder(plan) {
 export function startBattle(state, plan) {
   const queue=spawnOrder(plan);
   return {hp:state.hp, healthScale:plan.healthScale??1, speedScale:plan.speedScale??1, time:0, queue, enemies:[], lost:[], events:[], done:false, defeated:0,
-    towers:state.board.flatMap((tower,cell)=>tower?[{...tower,cell,origin:towerPoint(cell),range:towerStats(tower).range,cooldown:0}]:[])};
+    towers:state.board.flatMap((tower,cell)=>tower?[{...tower,cell,origin:towerPoint(cell),range:towerStats(tower).range,cooldown:0,aim:null}]:[])};
 }
 
 function attackTargets(enemies,targets,profile,extra) {
@@ -224,11 +224,17 @@ export function step(battle,dt) {
   }
   for(const tower of battle.towers) {
     tower.cooldown-=dt;
-    if(tower.cooldown>0) continue;
     const {type,cell}=tower;
     const targets=battle.enemies.filter(e=>e.hp>0&&e.progress<ROAD_LENGTH&&distance(tower.origin,e)<=tower.range).sort((a,b)=>b.progress-a.progress);
     if(!targets.length) continue;
     const enemy=targets[0];
+    const direction=Math.atan2(enemy.y-tower.origin.y,enemy.x-tower.origin.x)+Math.PI/2;
+    // Turning takes the shortest arc, and a shot fires only once the mount faces its target.
+    tower.aim??=cell%4>=2?Math.PI/2:Math.floor(cell/4)>=2?Math.PI:0;
+    const difference=Math.atan2(Math.sin(direction-tower.aim),Math.cos(direction-tower.aim));
+    const turn=15*dt;
+    tower.aim+=Math.max(-turn,Math.min(turn,difference));
+    if(tower.cooldown>0||Math.abs(difference)>turn+.08)continue;
     const {damage,cooldown}=towerStats(tower);
     const profile=TOWERS[type];
     const {pierce,slow,burn,damageType}=profile;
@@ -255,7 +261,7 @@ export function step(battle,dt) {
       }
       if(target.hp<=0) battle.defeated++;
     }
-    battle.events.push({kind:'shot',type,cell,x:enemy.x,y:enemy.y,impact});
+    battle.events.push({kind:'shot',type,cell,aim:tower.aim,x:enemy.x,y:enemy.y,impact});
   }
   battle.enemies=battle.enemies.filter(unit=>{
     if(unit.hp<=0) return false;

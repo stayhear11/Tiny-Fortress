@@ -1,10 +1,11 @@
-import {TOWERS,ELEMENT_TYPES,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs';
+import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs';
+import {drawTower} from './tower-art.mjs';
 import {MAP_SIZE,ROAD,ROAD_LENGTH,roadPoint,towerPoint} from './map.mjs';
 
 const ORIGIN=82, TILE=80;
 const project=({x,y})=>({x:ORIGIN+x*TILE,y:ORIGIN+y*TILE});
 const art={};
-for(const name of [...ELEMENT_TYPES,...Object.keys(ENEMIES)]){
+for(const name of Object.keys(ENEMIES)){
   art[name]=new Image();
   art[name].src='./art/'+name+'.webp';
 }
@@ -153,17 +154,15 @@ export function createBoard(canvas){
     const tower=typeof selected==='number'?state.board[selected]:selected?supportTower(selected,wave):null;
     if(tower&&Number.isInteger(inspect))highlight(tower,inspect);
 
+    const active=new Map(battle?.towers.map(tower=>[tower.cell,tower])??[]);
     state.board.forEach((figure,cell)=>{
       if(!figure)return;
       const {x,y}=project(towerPoint(cell));
       const shot=effects.findLast(effect=>effect.kind==='shot'&&effect.cell===cell);
       const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*5:0;
-      const {assets,color}=TOWERS[figure.type];
-      const size=50+figure.tier*3;
-      ellipse(ctx,x,y+25,24,7,'#15241cbb');
-      if(figure.tier>1)ellipse(ctx,x,y+23,23,6,color+'70');
-      assets.slice(1).forEach((asset,i)=>sprite(ctx,asset,x+(i===0?15:-15),y+17+recoil,size*.68,.9));
-      sprite(ctx,assets[0],x,y+25+recoil,size);
+      const aim=active.get(cell)?.aim??(cell%4>=2?Math.PI/2:Math.floor(cell/4)>=2?Math.PI:0);
+      const size=69+figure.tier*2;
+      drawTower(ctx,figure,x,y,size,aim,recoil);
     });
 
     for(const figure of battle?.enemies??[]){
@@ -185,7 +184,9 @@ export function createBoard(canvas){
         continue;
       }
       const profile=TOWERS[effect.type];
-      const from=project(towerPoint(effect.cell));
+      const origin=project(towerPoint(effect.cell));
+      const angle=effect.aim-Math.PI/2;
+      const from={x:origin.x+Math.cos(angle)*22,y:origin.y+Math.sin(angle)*22};
       const t=Math.min(1,q*3);
       const tip={x:from.x+(x-from.x)*t,y:from.y+(y-from.y)*t};
       ctx.globalAlpha=1-q;

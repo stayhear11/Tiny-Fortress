@@ -62,6 +62,10 @@ python3 server.py
 
 게임 상단의 **포탑 도감**을 누르거나 브라우저에서 `/towers.html`을 엽니다. 1~5단계 81종의 외형을 볼 수 있습니다. 3~5단계는 주속성 행과 보조 속성 열로 구성되며, 각 포탑을 선택하면 실제 전투에 쓰는 이미지와 등급별 스펙을 확인할 수 있습니다.
 
+## 포탑 외형
+
+81종의 포탑은 도감과 전투 화면에서 동일한 전용 받침대·헤드 프레임을 사용합니다. 헤드는 공격 대상을 조준하는 방향으로 회전합니다. 소스 아트를 다시 생성하려면 Node.js와 Pillow가 설치된 환경에서 `python3 tools/draw_towers.py`를 실행하세요.
+
 ## 버전과 변경 이력
 
 현재 버전은 [dist/version.js](dist/version.js)의 `GAME_VERSION`에서 확인할 수 있습니다. 개선마다 `MAJOR.MINOR.PATCH` 버전을 갱신하고 [CHANGELOG.md](CHANGELOG.md)에 변경점을 기록합니다. 변경 유형별 기준은 [AGENTS.md](AGENTS.md)에 있습니다.

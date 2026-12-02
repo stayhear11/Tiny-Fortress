@@ -1,6 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
   newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs';
 import {createBoard} from './board.mjs';
+import {towerArtMarkup} from './tower-art.mjs';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal');
@@ -64,8 +65,7 @@ cellsLayer.addEventListener('pointermove',event=>{
     if(Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<8) return;
     gesture.dragging=true;
     gesture.cell.classList.add('drag-source');
-    selected=gesture.index;
-    dragTower.src=path(state.board[selected].type);
+    dragTower.innerHTML=towerArtMarkup(state.board[gesture.index]);
     dragTower.hidden=false;
   }
   dragTower.style.left=event.clientX+'px';
@@ -184,7 +184,7 @@ function updateControls() {
   const offerKey=[...options,supportTier,supportGrade].join(',');
   if(offers.dataset.types!==offerKey) {
     offers.dataset.types=offerKey;
-    offers.innerHTML=options.map(type=>'<button class="offer" data-type="'+type+'"><img src="'+path(type)+'" alt=""><span>'+
+    offers.innerHTML=options.map(type=>'<button class="offer" data-type="'+type+'">'+towerArtMarkup(supportTower(type,wave))+'<span>'+
       title(supportTower(type,wave))+'<small class="grade" style="--grade:'+offerGrade.color+'">'+supportTier+'단계 · '+offerGrade.name+'</small></span></button>').join('');
   }
   for(const button of offers.querySelectorAll('button')){
@@ -211,8 +211,10 @@ function updateControls() {
   });
   const placed=typeof selected==='number'?state.board[selected]:null;
   const current=placed??(typeof selected==='string'?supportTower(selected,wave):null);
-  const target=placed&&Number.isInteger(hover)&&hover!==selected?state.board[hover]:null;
-  const fusion=canFuse(placed,target)?fusionPreview(placed,target):null;
+  const source=gesture?.dragging?gesture.index:selected;
+  const dragged=gesture?.dragging?state.board[source]:placed;
+  const target=dragged&&Number.isInteger(hover)&&hover!==source?state.board[hover]:null;
+  const fusion=canFuse(dragged,target)?fusionPreview(dragged,target):null;
   byId('selectionInfo').textContent=locked?(battle?'배치 확정 · 자동 전투 진행 중':'전투 종료'):
     fusion??(placed?'다른 타일로 드래그하거나 눌러 이동·합성하세요.':
     current?towerLabel(current)+' · '+describeTower(current):
@@ -361,7 +363,7 @@ function tick(now) {
     }
   }
   effects=effects.filter(e=>now-e.ms<780);
-  renderBoard(state,battle,selected,hover,effects,now,currentWave());
+  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,hover,effects,now,currentWave());
   requestAnimationFrame(tick);
 }
 function openModal(html) {
@@ -407,7 +409,7 @@ function resetView(next) {
 function showResult() {
   const stage=currentStage();
   const position=state.mode==='campaign'?'스테이지 '+stage.number+' / '+stage.count+' · ':'';
-  const board=state.board.map(t=>'<div>'+ (t?'<img src="'+path(t.type)+'" alt="'+towerLabel(t)+'"><span class="grade" style="--grade:'+
+  const board=state.board.map(t=>'<div>'+ (t?towerArtMarkup(t)+'<span class="grade" style="--grade:'+
     grade(t.rarity).color+'">'+t.tier+'단계 · '+grade(t.rarity).name+'</span>':'')+'</div>').join('');
   const retry=state.outcome==='loss'&&state.checkpoint?'스테이지 '+stage.number+' 다시 도전':'처음부터 다시 도전';
   openModal('<h2>'+(state.outcome==='win'?'요새 방어 성공':'성문 함락')+'</h2><p>'+position+stage.wave+' / '+stage.size+
