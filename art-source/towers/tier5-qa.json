@@ -1,0 +1,31 @@
+{
+  "heads": {
+    "bow": {
+      "radius": [
+        0.4182599744775969,
+        0.388463519844528
+      ],
+      "angle_recoil_cases": 720,
+      "pass": true
+    },
+    "cannon": {
+      "radius": [
+        0.3874243877842488,
+        0.3517224136304083
+      ],
+      "angle_recoil_cases": 720,
+      "pass": true
+    }
+  },
+  "all_25_unique": true,
+  "all_base_edges_clear": true,
+  "sha256": {
+    "t05-bow-head.webp": "8b5a97ad9d97b1ab9d7bdbbe98834fed679f47a9b514e5af39524b881616ecec",
+    "t05-cannon-head.webp": "514df0e6e62b1b3fb3ff61838e027261933a8c8515d64b85079aa40be4aa0e61",
+    "t05-bow-bases.webp": "2cd118713c452ccb42deb93176036ea4a6f968cb3cebbccb7ac50c2c61da3960",
+    "t05-frost-bases.webp": "5f1b96a9491615d5894c21e1ec30f99d0bc1fe7b4bf9ccbba1575bebed486404",
+    "t05-cannon-bases.webp": "7928a013607009ad4895b8538af7e0f2de2108dd1f9f91071b4090c384aa0b6d",
+    "t05-lightning-bases.webp": "8f66be51232cc3c9daad21de6ff026de1e48fdfd68fbeacdfabf1271efc439ee",
+    "t05-flame-bases.webp": "046cfd97834be8839c75551979a4198303d6a4ba76da3974eff54015b1d87f5d"
+  }
+}

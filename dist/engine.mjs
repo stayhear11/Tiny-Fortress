@@ -1,4 +1,4 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.14';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.15';
 import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';

@@ -39,3 +39,12 @@
 .tower-art--cannon-bow-t04::after,.tower-art--cannon-frost-t04::after,.tower-art--cannon-cannon-t04::after,.tower-art--cannon-lightning-t04::after,.tower-art--cannon-flame-t04::after{background-image:url("./art/towers/t04-cannon-head.webp")}
 .tower-art--lightning-bow-t04::before,.tower-art--lightning-frost-t04::before,.tower-art--lightning-cannon-t04::before,.tower-art--lightning-lightning-t04::before,.tower-art--lightning-flame-t04::before{background-image:url("./art/towers/t04-lightning-bases.webp")}
 .tower-art--flame-bow-t04::before,.tower-art--flame-frost-t04::before,.tower-art--flame-cannon-t04::before,.tower-art--flame-lightning-t04::before,.tower-art--flame-flame-t04::before{background-image:url("./art/towers/t04-flame-bases.webp")}
+
+/* Tier 5: shared 5-column base/body atlas and aimed heads. */
+.tower-art--bow-bow-t05::before,.tower-art--bow-frost-t05::before,.tower-art--bow-cannon-t05::before,.tower-art--bow-lightning-t05::before,.tower-art--bow-flame-t05::before{background-image:url("./art/towers/t05-bow-bases.webp")}
+.tower-art--bow-bow-t05::after,.tower-art--bow-frost-t05::after,.tower-art--bow-cannon-t05::after,.tower-art--bow-lightning-t05::after,.tower-art--bow-flame-t05::after{background-image:url("./art/towers/t05-bow-head.webp")}
+.tower-art--frost-bow-t05::before,.tower-art--frost-frost-t05::before,.tower-art--frost-cannon-t05::before,.tower-art--frost-lightning-t05::before,.tower-art--frost-flame-t05::before{background-image:url("./art/towers/t05-frost-bases.webp")}
+.tower-art--cannon-bow-t05::before,.tower-art--cannon-frost-t05::before,.tower-art--cannon-cannon-t05::before,.tower-art--cannon-lightning-t05::before,.tower-art--cannon-flame-t05::before{background-image:url("./art/towers/t05-cannon-bases.webp")}
+.tower-art--cannon-bow-t05::after,.tower-art--cannon-frost-t05::after,.tower-art--cannon-cannon-t05::after,.tower-art--cannon-lightning-t05::after,.tower-art--cannon-flame-t05::after{background-image:url("./art/towers/t05-cannon-head.webp")}
+.tower-art--lightning-bow-t05::before,.tower-art--lightning-frost-t05::before,.tower-art--lightning-cannon-t05::before,.tower-art--lightning-lightning-t05::before,.tower-art--lightning-flame-t05::before{background-image:url("./art/towers/t05-lightning-bases.webp")}
+.tower-art--flame-bow-t05::before,.tower-art--flame-frost-t05::before,.tower-art--flame-cannon-t05::before,.tower-art--flame-lightning-t05::before,.tower-art--flame-flame-t05::before{background-image:url("./art/towers/t05-flame-bases.webp")}
