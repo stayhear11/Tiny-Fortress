@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.15';
-import {createBoard} from './board.mjs?v=0.4.15';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.15';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.16';
+import {createBoard} from './board.mjs?v=0.4.16';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.16';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -225,6 +225,7 @@ function updateControls() {
   byId('launch').disabled=Boolean(battle);
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
   byId('menu').disabled=Boolean(battle);
+  byId('home').disabled=Boolean(battle);
 }
 function reportList(entries) {
   const groups=new Map();
@@ -392,6 +393,16 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
   '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설로 빈칸에 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
 byId('menu').onclick=showModes;
+byId('home').onclick=showHome;
+function showHome(){
+  if(battle)return;
+  save();
+  openModal('<h2>처음으로</h2><p>현재 진행을 유지하고 모드를 선택하거나, 현재 모드를 처음부터 시작할 수 있습니다.</p><div class="modal-options"><button data-action="modes">모드 선택<small>현재 진행 유지</small></button><button data-action="restart-confirm">처음부터 다시 시작<small>현재 모드의 진행 초기화</small></button><button data-action="continue">계속 플레이</button></div>');
+}
+function showRestartConfirm(){
+  if(battle)return;
+  openModal('<h2>처음부터 다시 시작할까요?</h2><p>현재 모드의 포탑, 골드, 웨이브 진행이 초기화됩니다. 다른 모드의 저장 데이터는 유지됩니다.</p><div class="modal-options"><button data-action="restart">초기화하고 다시 시작</button><button data-action="home">취소</button></div>');
+}
 navigation.querySelector('a').addEventListener('click',()=>{navigation.open=false;});
 document.addEventListener('pointerdown',event=>{
   if(navigation.open&&!navigation.contains(event.target))navigation.open=false;
@@ -402,6 +413,8 @@ navigation.addEventListener('keydown',event=>{
   navigation.querySelector('summary').focus();
 });
 function showModes() {
+  if(battle)return;
+  save();
   const today=dateKey();
   const descriptions={campaign:'10웨이브씩 5개 스테이지를 방어',drill:'배치와 합성을 고정된 3웨이브로 연습',daily:today+' · 모두에게 같은 적과 지원 후보'};
   const options=Object.entries(MODES).map(([mode,name])=>{
@@ -446,6 +459,12 @@ byId('modalBody').addEventListener('click',event=>{
   }else if(button.dataset.action==='retry'){
     resetView(retryGame(state));dialog.close();
   }else if(button.dataset.action==='modes')showModes();
+  else if(button.dataset.action==='home')showHome();
+  else if(button.dataset.action==='restart-confirm')showRestartConfirm();
+  else if(button.dataset.action==='restart'){
+    if(battle)return;
+    resetView(newGame(state.mode,state.key));dialog.close();
+  }else if(button.dataset.action==='continue')dialog.close();
 });
 document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();});
 byId('arrowCost').textContent=ARROW_PRICE+' 골드';
