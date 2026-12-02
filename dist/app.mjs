@@ -1,11 +1,11 @@
-import {TOWERS,ENEMIES,MODES,MAX_GRADE,BONUS_CHANCE,grade,title,towerStats,dateKey,wavesFor,stageInfo,
+import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionType,fusionOutcomes,dateKey,wavesFor,stageInfo,
   newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs';
 import {createBoard} from './board.mjs';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal');
 const renderBoard=createBoard(canvas);
-const path=type=>'./art/'+type+'.webp';
+const path=type=>'./art/'+(TOWERS[type]?.assets[0]??type)+'.webp';
 const store={
   get(key) {try{return JSON.parse(localStorage.getItem('fortress.v1.'+key));}catch{return null;}},
   set(key,value) {try{localStorage.setItem('fortress.v1.'+key,JSON.stringify(value));}catch{}},
@@ -23,10 +23,10 @@ for(let i=0;i<16;i++) {
   const cell=document.createElement('button');
   cell.className='cell';
   cell.addEventListener('click',()=>useCell(i));
-  cell.addEventListener('pointerenter',()=>{hover=i;});
-  cell.addEventListener('focus',()=>{hover=i;});
-  cell.addEventListener('pointerleave',()=>{if(hover===i)hover=null;});
-  cell.addEventListener('blur',()=>{if(hover===i)hover=null;});
+  cell.addEventListener('pointerenter',()=>{hover=i;if(!battle)updateControls();});
+  cell.addEventListener('focus',()=>{hover=i;if(!battle)updateControls();});
+  cell.addEventListener('pointerleave',()=>{if(hover===i){hover=null;if(!battle)updateControls();}});
+  cell.addEventListener('blur',()=>{if(hover===i){hover=null;if(!battle)updateControls();}});
   byId('cells').append(cell);
   cells.push(cell);
 }
@@ -42,8 +42,7 @@ const plan=()=>activeWaves;
 const currentWave=()=>plan()[state.wave];
 const currentStage=()=>stageInfo(state.mode,state.wave,plan().length);
 const boardFull=()=>state.board.every(Boolean);
-const chance=BONUS_CHANCE*100+'%';
-const towerLabel=t=>title(t)+' · '+grade(t.level).name;
+const towerLabel=t=>title(t)+' · '+t.tier+'단계 · '+grade(t.rarity).name;
 function save() {
   store.set('active',state.mode);
   store.set(storageKey(state.mode,state.key),state);
@@ -54,7 +53,7 @@ function preparationMessage() {
   if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
   if(state.mode==='drill') return [
     '1열을 막을 포탑을 빈칸에 배치하세요.',
-    '같은 등급 석궁탑 두 개를 겹쳐 중석궁을 만들어 보세요.',
+    '1단계 석궁탑 두 개를 합쳐 2단계 중석궁을 만들어 보세요.',
     '1열의 방패병과 4열의 일반병을 함께 막으세요.',
   ][state.wave];
   return state.wave===0?'포탑을 고르고 빈칸을 누르세요.':'적의 예고를 보고 배치를 조정하세요.';
@@ -84,21 +83,29 @@ function renderScouting() {
   }).join('');
 }
 function describeTower(tower) {
-  if(tower.type==='bow'&&tower.level>1) return '같은 열 전방 공격 · 방패 관통';
+  if(tower.type==='bow'&&tower.tier>1) return '같은 열 전방 공격 · 방패 관통';
   return TOWERS[tower.type].description;
+}
+function fusionPreview(a,b) {
+  const result={type:fusionType(a.type,b.type),tier:a.tier+1};
+  const totals=new Map();
+  for(const {rarity,percent} of fusionOutcomes(a.rarity,b.rarity)) totals.set(rarity,(totals.get(rarity)??0)+percent);
+  const grades=[...totals].sort(([a],[b])=>a-b).map(([rarity,percent])=>grade(rarity).name+' '+percent+'%');
+  return title(result)+' · '+result.tier+'단계 · '+grades.join(' / ');
 }
 function updateControls() {
   const locked=Boolean(battle||state.outcome);
   const full=boardFull();
   byId('reinforcementCount').textContent=state.used?'배치 완료':full?'빈칸 없음':'둘 중 하나';
   const offers=byId('offers');
-  const {offers:options,supportLevel}=currentWave();
-  const offerGrade=grade(supportLevel);
-  const offerKey=[...options,supportLevel].join(',');
+  const wave=currentWave();
+  const {offers:options,supportGrade,supportTier}=wave;
+  const offerGrade=grade(supportGrade);
+  const offerKey=[...options,supportTier,supportGrade].join(',');
   if(offers.dataset.types!==offerKey) {
     offers.dataset.types=offerKey;
     offers.innerHTML=options.map(type=>'<button class="offer" data-type="'+type+'"><img src="'+path(type)+'" alt=""><span>'+
-      title({type,level:supportLevel})+'<small class="grade" style="--grade:'+offerGrade.color+'">'+offerGrade.name+'</small></span></button>').join('');
+      title(supportTower(type,wave))+'<small class="grade" style="--grade:'+offerGrade.color+'">'+supportTier+'단계 · '+offerGrade.name+'</small></span></button>').join('');
   }
   for(const button of offers.querySelectorAll('button')){
     button.disabled=locked||state.used||full;
@@ -110,11 +117,13 @@ function updateControls() {
     button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):'빈칸'));
     button.setAttribute('aria-pressed',String(selected===i));
   });
-  const current=typeof selected==='number'?state.board[selected]:selected?{type:selected,level:supportLevel}:null;
-  const stats=current?towerStats(current.type,current.level):null;
+  const current=typeof selected==='number'?state.board[selected]:selected?supportTower(selected,wave):null;
+  const stats=current?towerStats(current):null;
+  const target=typeof selected==='number'&&Number.isInteger(hover)&&hover!==selected?state.board[hover]:null;
+  const fusion=canFuse(current,target)?fusionPreview(current,target):null;
   byId('selectionInfo').textContent=locked?(battle?'배치 확정 · 자동 전투 진행 중':'전투 종료'):
-    current?towerLabel(current)+' · 피해 '+Number(stats.damage.toFixed(1))+' · '+stats.cooldown.toFixed(2)+'초마다 공격 · '+describeTower(current):
-    state.used?'포탑을 누르면 사거리를 볼 수 있습니다.':full?'포탑을 합쳐 빈칸을 만들거나 지원 없이 출격하세요.':'포탑 하나를 골라 이번 웨이브에 배치하세요.';
+    fusion??(current?towerLabel(current)+' · 피해 '+Number(stats.damage.toFixed(1))+' · '+stats.cooldown.toFixed(2)+'초마다 공격 · '+describeTower(current):
+    state.used?'포탑을 누르면 사거리를 볼 수 있습니다.':full?'포탑을 합쳐 빈칸을 만들거나 지원 없이 출격하세요.':'포탑 하나를 골라 이번 웨이브에 배치하세요.');
   byId('undo').disabled=locked||history.length===0;
   byId('launch').disabled=Boolean(battle)||(!state.outcome&&!state.used&&!full);
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':!state.used&&full?'지원 없이 출격':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
@@ -144,8 +153,8 @@ function useCell(index) {
     updateControls();
     return;
   }
-  const {supportLevel}=currentWave();
-  const result=move(state.board,selected,index,{supportLevel,roll:mergeRoll(state.seed,state.merges)});
+  const support=typeof selected==='string'?supportTower(selected,currentWave()):null;
+  const result=move(state.board,selected,index,{support,roll:mergeRoll(state.seed,state.merges)});
   if(!result){
     say('지원 포탑은 빈칸에 놓으세요.');
     return;
@@ -155,8 +164,7 @@ function useCell(index) {
   state={...state,board:result.board,used:state.used||reinforcement,merges:state.merges+Number(result.merged)};
   selected=index;
   const label=towerLabel(state.board[index]);
-  say(result.critical?'대성공! '+label+' · 두 등급 상승':
-    result.merged?label+' · 합성 완료':tower?'두 포탑의 위치를 바꿨습니다.':
+  say(result.merged?label+' · 합성 완료':tower?'두 포탑의 위치를 바꿨습니다.':
     reinforcement?label+' 배치 완료.':label+' 이동 완료.');
   updateControls();
 }
@@ -222,19 +230,24 @@ function tick(now) {
     }
   }
   effects=effects.filter(e=>now-e.ms<780);
-  renderBoard(state,battle,selected,hover,effects,now,currentWave().supportLevel);
+  renderBoard(state,battle,selected,hover,effects,now,currentWave());
   requestAnimationFrame(tick);
 }
 function openModal(html) {
   byId('modalBody').innerHTML=html;
   if(!dialog.open)dialog.showModal();
 }
-byId('help').onclick=()=>openModal('<h2>요새 방어 규칙</h2><ul>'+
-  '<li>포탑 등급은 일반 → 레어 → 유니크 → 레전드 → 신화 순입니다. 등급이 높을수록 공격력과 사거리가 늘고 공격 간격이 짧아집니다.</li>'+
-  '<li>같은 종류·같은 등급을 겹치면 한 등급 오릅니다. 두 등급 상승이 가능한 경우 '+chance+' 확률로 대성공합니다. 되돌려도 다음 합성 결과는 유지됩니다.</li>'+
-  '<li>지원 포탑은 빈칸에 놓으세요. 전장에 있는 포탑끼리는 합성하거나 위치를 바꿀 수 있습니다. 빈칸이 없으면 지원 없이 출격할 수 있습니다.</li>'+
-  '<li>레어 이상의 석궁은 방패를 관통합니다. 대포는 주변도 공격하고, 냉기는 적을 늦춥니다.</li>'+
-  '<li>스테이지 도전은 10웨이브씩 5개입니다. 클리어하면 저장되고 성문이 수리됩니다. 포탑을 재배치한 뒤 원하는 때 다음 스테이지를 시작하세요.</li></ul>');
+const oddsTable=FUSION_ODDS.map((row,gap)=>'<tr><th scope="row">'+(gap===3?'3단계 이상':gap===0?'같은 등급':gap+'단계 차이')+
+  '</th>'+[0,-1,-2,1].map(change=>'<td>'+(row.find(([delta])=>delta===change)?.[1]??0)+'%</td>').join('')+'</tr>').join('');
+byId('help').onclick=()=>openModal('<h2>포탑 합성</h2><p>같은 단계의 포탑 두 개를 합치면 1단계 올라갑니다. '+MAX_TIER+
+  '단계가 최고입니다. 등급은 일반 → 레어 → 유니크 → 레전드 → 신화 순입니다.</p><ul>'+
+  '<li>석궁 + 대포 → 관통 쇠뇌 · 방패를 뚫고 두 대상을 공격</li>'+
+  '<li>석궁 + 냉기 → 서리 석궁 · 빠르게 공격하고 감속</li>'+
+  '<li>대포 + 냉기 → 서리 박격포 · 여러 적에게 폭발 피해와 감속</li>'+
+  '<li>2단계 이상에서 세 계열이 모이면 폭풍탑 계열 · 주변 여러 열을 공격하고 감속</li>'+
+  '</ul><p>아래 확률은 두 재료 중 높은 등급을 기준으로 합니다. 일반과 신화에서 벗어나는 결과는 해당 경계 등급에 합산됩니다.</p>'+
+  '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
+  '</tbody></table><p>합성을 되돌려도 같은 순번의 판정은 유지됩니다. 다른 단계의 포탑을 겹치면 두 포탑의 위치를 바꿉니다.</p>');
 byId('menu').onclick=showModes;
 function showModes() {
   const today=dateKey();
@@ -263,7 +276,7 @@ function showResult() {
   const stage=currentStage();
   const position=state.mode==='campaign'?'스테이지 '+stage.number+' / '+stage.count+' · ':'';
   const board=state.board.map(t=>'<div>'+ (t?'<img src="'+path(t.type)+'" alt="'+towerLabel(t)+'"><span class="grade" style="--grade:'+
-    grade(t.level).color+'">'+grade(t.level).name+'</span>':'')+'</div>').join('');
+    grade(t.rarity).color+'">'+t.tier+'단계 · '+grade(t.rarity).name+'</span>':'')+'</div>').join('');
   const retry=state.outcome==='loss'&&state.checkpoint?'스테이지 '+stage.number+' 다시 도전':'처음부터 다시 도전';
   openModal('<h2>'+(state.outcome==='win'?'요새 방어 성공':'성문 함락')+'</h2><p>'+position+stage.wave+' / '+stage.size+
     '웨이브 · 남은 성문 체력 '+state.hp+' / 5</p><div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+

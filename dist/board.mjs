@@ -1,10 +1,10 @@
-import {TOWERS,ENEMIES,inRange,towerY,grade} from './engine.mjs';
+import {TOWERS,BASE_TYPES,ENEMIES,inRange,towerY,grade,supportTower} from './engine.mjs';
 
 const X=54, Y=136, W=163, H=138;
 const centerX=lane=>X+W*(lane+.5);
 const pointY=y=>Y+H*y;
 const sprites={};
-for(const type of [...Object.keys(TOWERS),...Object.keys(ENEMIES)]) {
+for(const type of [...BASE_TYPES,...Object.keys(ENEMIES)]) {
   const image=new Image();
   image.src='./art/'+type+'.webp';
   sprites[type]=image;
@@ -86,14 +86,14 @@ export function createBoard(canvas) {
     s.fillStyle='#b7a77c';s.font='bold 16px system-ui';s.textAlign='center';s.fillText(String(lane+1),cx,803);
   }
 
-  function range(ctx,type,level,cell,ms) {
-    const color=TOWERS[type].color;
+  function range(ctx,tower,cell,ms) {
+    const color=TOWERS[tower.type].color;
     ctx.save();
     ctx.beginPath();ctx.rect(X,40,W*4,648);ctx.clip();
     for(let lane=0;lane<4;lane++){
       let start=null;
       for(let p=-.7;p<=4.01;p+=.025){
-        if(inRange(type,level,cell,lane,p)){if(start===null)start=p;continue;}
+        if(inRange(tower,cell,lane,p)){if(start===null)start=p;continue;}
         if(start===null)continue;
         box(ctx,X+lane*W+10,pointY(start),W-20,Math.max(1,(p-start)*H),12,color+'46',color+'a0');
         start=null;
@@ -104,11 +104,11 @@ export function createBoard(canvas) {
     const phase=.58+.18*Math.sin(ms/200);
     box(ctx,X+(cell%4)*W+4,Y+Math.floor(cell/4)*H+4,W-8,H-8,8,null,'rgba(255,221,146,'+phase+')');
   }
-  return (state, battle, selected, hover, effects, ms, supportLevel) => {
+  return (state, battle, selected, hover, effects, ms, wave) => {
     ctx.drawImage(scenery,0,0);
     const inspect=typeof selected==='number'?selected:hover;
-    const tower=typeof selected==='number'?state.board[selected]:selected&&Number.isInteger(hover)?{type:selected,level:supportLevel}:null;
-    if(tower&&Number.isInteger(inspect))range(ctx,tower.type,tower.level,inspect,ms);
+    const tower=typeof selected==='number'?state.board[selected]:selected&&Number.isInteger(hover)?supportTower(selected,wave):null;
+    if(tower&&Number.isInteger(inspect))range(ctx,tower,inspect,ms);
     if(!battle){
       for(let cell=0;cell<16;cell++){
         const held=state.board[cell];
@@ -126,12 +126,17 @@ export function createBoard(canvas) {
         const shot=effects.findLast(e=>e.kind==='shot'&&e.cell===fig.cell);
         const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*9:0;
         ellipse(ctx,cx,base+4,45,13,'#14221caa');
-        const badge=grade(fig.level);
-        if(fig.level>1)ellipse(ctx,cx,base,44,12,badge.color+'89');
-        sprite(ctx,fig.type,cx,base+recoil,fig.level>1?109:99);
-        box(ctx,cx+19,base-26,52,25,5,'#15201e',badge.color);
-        ctx.fillStyle=badge.color;
-        ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText(badge.name,cx+45,base-8);
+        const badge=grade(fig.rarity);
+        const {assets,color}=TOWERS[fig.type];
+        if(fig.tier>1||fig.rarity>1)ellipse(ctx,cx,base,44,12,color+'89');
+        const size=88+fig.tier*5;
+        assets.slice(1).forEach((asset,index)=>sprite(ctx,asset,cx+(index===0?28:-28),base-14+recoil,size*.68,.9));
+        sprite(ctx,assets[0],cx,base+recoil,size);
+        box(ctx,cx-46,base-18,30,24,5,'#15201e',color);
+        box(ctx,cx+13,base-18,59,24,5,'#15201e',badge.color);
+        ctx.font='bold 16px system-ui';ctx.textAlign='center';
+        ctx.fillStyle=color;ctx.fillText(String(fig.tier),cx-31,base-1);
+        ctx.fillStyle=badge.color;ctx.fillText(badge.name,cx+42,base-1);
       }else{
         const cx=centerX(fig.lane)+Math.sin((fig.y+fig.at)*4)*11;
         const y=pointY(fig.y)+17+Math.sin(ms/42+fig.at)*3;
@@ -150,15 +155,18 @@ export function createBoard(canvas) {
       ctx.globalAlpha=1-q;ctx.lineWidth=3;
       if(effect.kind==='leak'){
         box(ctx,X+W*effect.lane+5,Y+3*H,W-10,H+85,9,'#ff4f3b49','#ff947a');
-      }else if(effect.type==='bow'||effect.type==='cannon'){
+      }else if(TOWERS[effect.type].reach){
         const fromX=centerX(effect.cell%4),fromY=pointY(towerY(effect.cell))-34;
         const t=Math.min(1,q*3);
         ctx.strokeStyle=TOWERS[effect.type].color;
         ctx.beginPath();ctx.moveTo(fromX+(x-fromX)*Math.max(0,t-.27),fromY+(y-fromY)*Math.max(0,t-.27));
         ctx.lineTo(fromX+(x-fromX)*t,fromY+(y-fromY)*t);ctx.stroke();
-        if(effect.type==='cannon'&&q>.23){ellipse(ctx,x,y,15+q*75,9+q*49,'#ffab535c');ellipse(ctx,x,y,12+q*31,9+q*18,'#ffdf92aa');}
+        if(TOWERS[effect.type].splash&&q>.23){
+          const color=TOWERS[effect.type].color;
+          ellipse(ctx,x,y,15+q*75,9+q*49,color+'5c');ellipse(ctx,x,y,12+q*31,9+q*18,color+'aa');
+        }
       }else{
-        ctx.beginPath();ctx.ellipse(x,y,16+q*60,9+q*47,0,0,Math.PI*2);ctx.strokeStyle='#99efff';ctx.stroke();
+        ctx.beginPath();ctx.ellipse(x,y,16+q*60,9+q*47,0,0,Math.PI*2);ctx.strokeStyle=TOWERS[effect.type].color;ctx.stroke();
       }
       ctx.globalAlpha=1;
     }

@@ -1,10 +1,24 @@
 import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs';
 
 export const TOWERS = {
-  bow: {name:'석궁탑', asset:'bow', description:'같은 열 전방의 적을 빠르게 공격', color:'#80e0ae'},
-  cannon: {name:'대포탑', asset:'cannon', description:'착탄 지점 주변의 적을 함께 공격', color:'#ffbd6c'},
-  frost: {name:'냉기탑', asset:'frost', description:'주변의 적을 느리게 만들어 지원', color:'#7ad7ff'},
+  bow: {mask:1, names:['석궁탑','중석궁','연노탑','공성 연노','요새 관통포'],
+    assets:['bow'], damage:16, cooldown:.43, reach:2.12, color:'#80e0ae', description:'같은 열의 적 하나를 빠르게 공격'},
+  cannon: {mask:2, names:['대포탑','중포대','곡사포대','중곡사포','공성 대포'],
+    assets:['cannon'], damage:30, cooldown:1.34, reach:2.42, splash:1.03, color:'#ffbd6c', description:'착탄 지점 주변을 함께 공격'},
+  frost: {mask:4, names:['냉기탑','서리탑','빙결탑','극지탑','영구동토탑'],
+    assets:['frost'], damage:8, cooldown:.78, radius:1.33, slow:.54, color:'#7ad7ff', description:'주변의 적 모두를 감속'},
+  bolt: {mask:3, names:['관통포','관통 쇠뇌','중관통 쇠뇌','공성 쇠뇌','철갑 관통포'],
+    assets:['bow','cannon'], damage:22, cooldown:.86, reach:2.45, pierce:2, color:'#e9b872', description:'방패를 관통하며 같은 열의 적 최대 2명을 공격'},
+  icebow: {mask:5, names:['빙궁','서리 석궁','빙결 연노','극지 연노','빙하 연노'],
+    assets:['bow','frost'], damage:13, cooldown:.39, reach:1.98, slow:.66, color:'#84f0df', description:'적 하나를 빠르게 공격하고 감속'},
+  mortar: {mask:6, names:['빙포','서리 박격포','빙결 박격포','극지 박격포','빙하 폭격포'],
+    assets:['cannon','frost'], damage:21, cooldown:1.24, reach:2.26, splash:1.11, slow:.68, color:'#a6cfff', description:'착탄 지점 주변의 적에게 피해와 감속'},
+  storm: {mask:7, names:['폭풍탑','돌풍탑','서리 폭풍탑','극지 폭풍탑','빙하 폭풍탑'],
+    assets:['frost','bow','cannon'], damage:12, cooldown:.78, radius:1.53, slow:.63, color:'#d2b2ff', description:'여러 열의 가까운 적을 함께 공격하고 감속'},
 };
+export const BASE_TYPES=['bow','cannon','frost'];
+export const MAX_TIER=5;
+const TYPE_BY_MASK=Object.keys(TOWERS).sort((a,b)=>TOWERS[a].mask-TOWERS[b].mask);
 export const ENEMIES = {
   foot: {name:'일반병', hp:34, speed:.59, color:'#ff9b82'},
   shield: {name:'방패병', hp:79, speed:.46, color:'#ffcb82'},
@@ -15,26 +29,44 @@ const DRILL = FIRST_STAGE.slice(0,3);
 export const MODES = {campaign:'스테이지 도전',drill:'3웨이브 훈련',daily:'오늘의 요새'};
 export const GRADES = [
   {name:'일반',color:'#d6ded2',damage:1},
-  {name:'레어',color:'#80caff',damage:1.72},
-  {name:'유니크',color:'#d2a0ff',damage:2.56},
-  {name:'레전드',color:'#ffca74',damage:3.63},
-  {name:'신화',color:'#ff98b8',damage:5},
+  {name:'레어',color:'#80caff',damage:1.14},
+  {name:'유니크',color:'#d2a0ff',damage:1.28},
+  {name:'레전드',color:'#ffca74',damage:1.41},
+  {name:'신화',color:'#ff98b8',damage:1.55},
 ];
 export const MAX_GRADE=GRADES.length;
-export const BONUS_CHANCE=.08;
-export const grade = level => GRADES[level-1];
-export const title = t => t.type === 'bow' && t.level > 1 ? '중석궁' : TOWERS[t.type].name;
+// Rows are grade gaps. Each pair is [grade change, probability percentage].
+export const FUSION_ODDS=[
+  [[0,80],[1,20]],
+  [[0,50],[-1,30],[1,20]],
+  [[0,40],[-1,50],[1,10]],
+  [[0,30],[-1,45],[-2,20],[1,5]],
+];
+export const grade = rarity => GRADES[rarity-1];
+export const title = tower => TOWERS[tower.type].names[tower.tier-1];
+export const supportTower = (type,wave) => ({type,tier:wave.supportTier,rarity:wave.supportGrade});
+
+export function fusionType(a,b) {
+  return TYPE_BY_MASK[(TOWERS[a].mask|TOWERS[b].mask)-1];
+}
+
+export function fusionOutcomes(a,b) {
+  const high=Math.max(a,b);
+  const row=FUSION_ODDS[Math.min(Math.abs(a-b),FUSION_ODDS.length-1)];
+  return row.map(([change,percent])=>({rarity:Math.max(1,Math.min(MAX_GRADE,high+change)),percent}));
+}
 
 export function stageInfo(mode,wave,total=STAGE_SIZE) {
   if(mode!=='campaign') return {number:1,count:1,wave:wave+1,size:total};
   return {number:Math.floor(wave/STAGE_SIZE)+1,count:STAGE_WAVES.length,wave:wave%STAGE_SIZE+1,size:STAGE_SIZE};
 }
 
-export function towerStats(type,level) {
-  const step=level-1;
-  const baseDamage={bow:16,cannon:30,frost:8}[type];
-  const baseCooldown={bow:.43,cannon:1.34,frost:.78}[type];
-  return {damage:baseDamage*grade(level).damage,cooldown:baseCooldown/(1+.06*step)};
+const TIER_DAMAGE=[1,1.52,2.18,3.03,4.05];
+const growth = tower => tower.tier-1+.35*(tower.rarity-1);
+
+export function towerStats(tower) {
+  const {damage,cooldown}=TOWERS[tower.type];
+  return {damage:damage*TIER_DAMAGE[tower.tier-1]*grade(tower.rarity).damage,cooldown:cooldown/(1+.06*growth(tower))};
 }
 
 export function mergeRoll(seed, count) {
@@ -58,51 +90,65 @@ export function wavesFor(mode, key) {
     const columns=entry.columns.map((_,i)=>[...entry.columns[(i+offset)%4]]);
     const offers=[...entry.offers];
     if(index>2) {
-      const types=Object.keys(TOWERS).filter(type=>type!==offers[0]);
+      const types=BASE_TYPES.filter(type=>type!==offers[0]);
       offers[1]=types[next(types.length)];
     }
     if(next(2)) offers.reverse();
-    return {columns,offers};
+    return {...entry,columns,offers};
   });
 }
 const newSeed = (mode,key) => mode==='daily' ? Number(key.replaceAll('-','')) : Math.floor(Math.random()*4294967296);
 
 export function newGame(mode='campaign', key=dateKey()) {
   const board=Array(16).fill(null);
-  if(mode==='drill') board[11]={type:'bow',level:1};
-  return {schema:2,mode,key,wave:0,hp:5,board,used:false,last:[],outcome:null,
+  if(mode==='drill') board[11]={type:'bow',tier:1,rarity:1};
+  return {schema:3,mode,key,wave:0,hp:5,board,used:false,last:[],outcome:null,
     seed:newSeed(mode,key),merges:0,intermission:false,checkpoint:null};
 }
 
-function validBoard(board) {
-  return Array.isArray(board)&&board.length===16&&board.every(t=>t===null||
-    (t&&Object.hasOwn(TOWERS,t.type)&&Number.isInteger(t.level)&&t.level>=1&&t.level<=MAX_GRADE));
+function migrateBoard(board) {
+  if(!Array.isArray(board)||board.length!==16) return null;
+  const towers=board.map(t=>t&&{type:t.type,tier:t.tier??t.level,rarity:t.rarity??t.level});
+  return towers.every(t=>t===null||(t&&Object.hasOwn(TOWERS,t.type)&&
+    Number.isInteger(t.tier)&&t.tier>=1&&t.tier<=MAX_TIER&&
+    Number.isInteger(t.rarity)&&t.rarity>=1&&t.rarity<=MAX_GRADE))?towers:null;
 }
 
 export function restoreGame(saved,mode,key) {
-  if(!saved||saved.mode!==mode||!validBoard(saved.board)||!Number.isInteger(saved.wave)||
+  const board=migrateBoard(saved?.board);
+  if(!saved||saved.mode!==mode||!board||!Number.isInteger(saved.wave)||
     saved.wave<0||saved.wave>=wavesFor(mode,key).length||!Number.isInteger(saved.hp)||saved.hp<0||saved.hp>5) return newGame(mode,key);
   const last=Array.isArray(saved.last)?saved.last:[];
-  if(saved.schema===2) return {...saved,last};
-  const migrated={...newGame(mode,key),...saved,schema:2,last};
-  if(mode==='campaign'&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
+  const checkpointBoard=migrateBoard(saved.checkpoint?.board);
+  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard}:null;
+  const migrated={...newGame(mode,key),...saved,schema:3,board,last,checkpoint};
+  if(!saved.schema&&mode==='campaign'&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
     return finish({...migrated,outcome:null},{lost:last,hp:saved.hp},CAMPAIGN.length);
   }
   return migrated;
 }
 
-export function move(board,source,target,{supportLevel=1,roll=1}={}) {
+export function canFuse(a,b) {
+  return Boolean(a&&b&&a.tier===b.tier&&a.tier<MAX_TIER);
+}
+
+export function move(board,source,target,{support,roll=0}={}) {
   const isPlaced=typeof source==='number';
-  const tower=isPlaced?board[source]:{type:source,level:supportLevel};
+  const tower=isPlaced?board[source]:support;
   if(!tower||source===target) return null;
   const occupied=board[target];
   if(occupied&&!isPlaced) return null;
-  const merged=Boolean(occupied&&tower.type===occupied.type&&tower.level===occupied.level&&tower.level<MAX_GRADE);
-  const critical=merged&&tower.level+1<MAX_GRADE&&roll<BONUS_CHANCE;
+  const merged=canFuse(tower,occupied);
   const next=board.slice();
   if(isPlaced) next[source]=merged?null:occupied;
-  next[target]=merged?{type:tower.type,level:tower.level+1+Number(critical)}:tower;
-  return {board:next,merged,critical};
+  next[target]=tower;
+  if(merged){
+    const outcomes=fusionOutcomes(tower.rarity,occupied.rarity);
+    let remaining=roll*100;
+    const result=outcomes.find(({percent})=>{remaining-=percent;return remaining<0;})??outcomes.at(-1);
+    next[target]={type:fusionType(tower.type,occupied.type),tier:tower.tier+1,rarity:result.rarity};
+  }
+  return {board:next,merged};
 }
 
 export function retryGame(state) {
@@ -111,11 +157,12 @@ export function retryGame(state) {
   return {...state,wave,board,merges,used:false,hp:5,last:[],outcome:null,intermission:true};
 }
 export const towerY = cell => Math.floor(cell/4)+.66;
-export function inRange(type,level,cell,lane,y) {
+export function inRange(tower,cell,lane,y) {
   const dx=lane-cell%4, dy=y-towerY(cell);
-  if(type==='bow') return dx===0 && dy<=.02 && dy>=-(2.12+.23*(level-1));
-  if(type==='cannon') return dx===0 && dy<=.26 && dy>=-(2.42+.25*(level-1));
-  return Math.hypot(dx*1.15,dy)<=1.33+.21*(level-1);
+  const {radius,reach,splash}=TOWERS[tower.type];
+  const extra=growth(tower);
+  if(radius) return Math.hypot(dx*1.15,dy)<=radius+.21*extra;
+  return dx===0&&dy<=(splash?.26:.02)&&dy>=-(reach+.23*extra);
 }
 export function startBattle(state, plan) {
   const queue=plan.columns.flatMap((entries,lane)=>entries.map((type,index)=>({
@@ -140,30 +187,25 @@ export function step(battle,dt) {
   for(const tower of battle.towers) {
     tower.cooldown-=dt;
     if(tower.cooldown>0) continue;
-    const {type,level,cell}=tower;
-    const targets=battle.enemies.filter(e=>e.hp>0&&inRange(type,level,cell,e.lane,e.y)).sort((a,b)=>b.y-a.y);
+    const {type,tier,cell}=tower;
+    const targets=battle.enemies.filter(e=>e.hp>0&&inRange(tower,cell,e.lane,e.y)).sort((a,b)=>b.y-a.y);
     if(!targets.length) continue;
     const enemy=targets[0];
-    const stats=towerStats(type,level);
-    tower.cooldown=stats.cooldown;
-    let hits=[enemy], damage=stats.damage;
-    if(type==='bow') {
-      if(enemy.type==='shield'&&level===1) {
-        enemy.resisted+=damage*.68;
-        damage*=.32;
-      }
-    } else if(type==='cannon') {
-      hits=battle.enemies.filter(e=>e.hp>0&&Math.hypot((e.lane-enemy.lane)*1.15,e.y-enemy.y)<1.03+.15*(level-1));
-    } else {
-      hits=targets;
-    }
+    const {damage,cooldown}=towerStats(tower);
+    const {radius,pierce,splash,slow}=TOWERS[type];
+    const extra=growth(tower);
+    tower.cooldown=cooldown;
+    const hits=radius?targets:pierce?targets.slice(0,pierce):splash?
+      battle.enemies.filter(e=>e.hp>0&&Math.hypot((e.lane-enemy.lane)*1.15,e.y-enemy.y)<splash+.15*extra):[enemy];
     for(const target of hits) {
-      target.hp-=damage;
+      const shielded=target.type==='shield'&&((type==='bow'&&tier===1)||type==='icebow');
+      if(shielded) target.resisted+=damage*.68;
+      target.hp-=damage*(shielded?.32:1);
       target.hit=battle.time;
-      if(type==='frost') {
-        const factor=.54-.035*(level-1);
+      if(slow) {
+        const factor=Math.max(.28,slow-.035*extra);
         target.slowFactor=target.slowed>0?Math.min(factor,target.slowFactor):factor;
-        target.slowed=Math.max(target.slowed,1.2+.13*(level-1));
+        target.slowed=Math.max(target.slowed,1.2+.13*extra);
       }
       if(target.hp<=0) battle.defeated++;
     }

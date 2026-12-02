@@ -105,3 +105,7 @@ dialog ul{padding-left:20px}
 .result-grid .grade{background:#101916ed;border-radius:4px;padding:1px 4px}
 .lineup img{min-width:0;max-width:100%;object-fit:contain}
 .lineup .unit{flex-shrink:1}
+
+dialog:has(.fusion-odds){max-height:calc(100dvh - 36px);overflow:auto}
+.fusion-odds{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+.fusion-odds th,.fusion-odds td{border-bottom:1px solid #41554a;padding:5px 3px;text-align:center}

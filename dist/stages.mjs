@@ -73,6 +73,7 @@ const THREAT = [[1,1],[1.2,1.02],[1.43,1.05],[1.67,1.08],[1.93,1.11]];
 
 export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map((plan,index)=>{
   const [healthScale,speedScale]=THREAT[stage];
-  const supportLevel=stage>=3&&index===9?3:stage>0&&[0,4,7,9].includes(index)?2:1;
-  return {...plan,healthScale,speedScale,supportLevel};
+  const supportGrade=stage>=3&&index===9?3:stage>0&&[0,4,7,9].includes(index)?2:1;
+  const supportTier=stage>=2&&index===9?3:stage>=1&&[0,4,7,9].includes(index)?2:1;
+  return {...plan,healthScale,speedScale,supportGrade,supportTier};
 }));
