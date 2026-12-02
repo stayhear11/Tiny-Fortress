@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.7';
-import {createBoard} from './board.mjs?v=0.4.7';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.7';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.8';
+import {createBoard} from './board.mjs?v=0.4.8';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.8';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -162,10 +162,10 @@ function towerDetails(tower,locked) {
   const traits=ELEMENT_TYPES.flatMap((type,index)=>weights[index]?
     [TOWERS[type].attribute+' '+Math.round(weights[index]*100/total)+'%']:[]);
   const range=stats.range.toFixed(2)+'칸';
-  byId('towerStats').innerHTML='<strong>'+towerLabel(tower)+'</strong><p>'+describeTower(tower)+'</p>'+
+  byId('towerStats').innerHTML='<strong>'+towerLabel(tower)+'</strong>'+
     '<dl><div><dt>피해</dt><dd>'+Number(stats.damage.toFixed(1))+'</dd></div>'+
     '<div><dt>공격 간격</dt><dd>'+stats.cooldown.toFixed(2)+'초</dd></div>'+
-    '<div><dt>사거리</dt><dd>'+range+'</dd></div></dl>'+
+    '<div><dt>사거리</dt><dd>'+range+'</dd></div></dl><p>'+describeTower(tower)+'</p>'+
     (traits.length?'<p>재료 속성 · '+traits.join(' / ')+'</p>':'');
   const sell=byId('sellTower');
   sell.textContent='판매 · '+salePrice(tower)+' 골드 ('+salePercent(tower)+'%)';
