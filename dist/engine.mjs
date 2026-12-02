@@ -1,5 +1,5 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.16';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.17';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.17';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
 export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
@@ -52,7 +52,6 @@ export const FUSION_ODDS=[
   [[0,30],[-1,45],[-2,20],[1,5]],
 ];
 export const grade = rarity => GRADES[rarity-1];
-export const supportTower = (type,wave) => ({type,tier:wave.supportTier,rarity:wave.supportGrade});
 
 export function fusionOutcomes(a,b) {
   const high=Math.max(a,b);
@@ -102,7 +101,7 @@ const newSeed = (mode,key) => mode==='daily' ? Number(key.replaceAll('-','')) : 
 export function newGame(mode='campaign', key=dateKey()) {
   const board=Array(16).fill(null);
   if(mode==='drill') board[11]={type:'arrow',tier:1,rarity:1};
-  return {schema:SAVE_SCHEMA,mode,key,wave:0,hp:5,board,gold:STARTING_GOLD,used:false,last:[],outcome:null,
+  return {schema:SAVE_SCHEMA,mode,key,wave:0,hp:5,board,gold:STARTING_GOLD,last:[],outcome:null,
     seed:newSeed(mode,key),merges:0,intermission:false,checkpoint:null};
 }
 
@@ -147,15 +146,13 @@ export function canFuse(a,b) {
   return Boolean(a&&b&&a.tier===b.tier&&a.tier<MAX_TIER);
 }
 
-export function move(board,source,target,{support,roll=0,typeRoll=0}={}) {
-  const isPlaced=typeof source==='number';
-  const tower=isPlaced?board[source]:support;
+export function move(board,source,target,{roll=0,typeRoll=0}={}) {
+  const tower=board[source];
   if(!tower||source===target) return null;
   const occupied=board[target];
-  if(occupied&&!isPlaced) return null;
   const merged=canFuse(tower,occupied);
   const next=board.slice();
-  if(isPlaced) next[source]=merged?null:occupied;
+  next[source]=merged?null:occupied;
   next[target]=tower;
   if(merged){
     const outcomes=fusionOutcomes(tower.rarity,occupied.rarity);
@@ -172,7 +169,7 @@ export function move(board,source,target,{support,roll=0,typeRoll=0}={}) {
 export function retryGame(state) {
   if(state.mode!=='campaign'||!state.checkpoint||state.outcome!=='loss') return newGame(state.mode,state.key);
   const {wave,board,merges,gold}=state.checkpoint;
-  return {...state,wave,board,merges,gold,used:false,hp:5,last:[],outcome:null,intermission:true};
+  return {...state,wave,board,merges,gold,hp:5,last:[],outcome:null,intermission:true};
 }
 export function inRange(tower,cell,point) {
   return distance(towerPoint(cell),point)<=towerStats(tower).range;
@@ -292,5 +289,5 @@ export function finish(state,battle,total) {
   const reward=hp>0&&Number.isInteger(battle.defeated)?CLEAR_GOLD+battle.defeated*DEFEAT_GOLD:0;
   const gold=state.gold+reward;
   const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold}:state.checkpoint;
-  return {...state,last,hp:intermission?5:hp,outcome,wave,used:false,intermission,checkpoint,gold};
+  return {...state,last,hp:intermission?5:hp,outcome,wave,intermission,checkpoint,gold};
 }

@@ -53,19 +53,15 @@ h2{font-size:16px;letter-spacing:-.025em}
 .field-feedback{display:flex;justify-content:center;align-items:center;gap:6px;min-height:24px;padding-top:3px}
 .field-status{line-height:1.35;color:#b3c3b8;font-size:12px;text-align:center}
 .report{flex:none;min-height:32px;padding:2px 6px;border:0;border-radius:5px;background:#422c27;color:#ffc2ae;font-size:11px;font-weight:750;text-decoration:underline;text-underline-offset:2px}
-.treasury{flex:none;text-align:right;color:var(--gold);font-variant-numeric:tabular-nums}
+.treasury{flex:1;align-self:center;padding-inline:5px;text-align:left;color:var(--gold);font-variant-numeric:tabular-nums}
+.treasury span{display:block;color:#bcc8b8;font-size:11px;line-height:1.2;white-space:nowrap}
 .treasury strong{display:block;font-size:16px;line-height:20px}
 .action-dock{display:flex;align-items:stretch;gap:5px;min-height:54px;padding:4px 5px;border:1px solid #3b4c44;border-radius:10px;background:linear-gradient(155deg,#202e2b,#172324)}
-.offers{display:flex;flex:1;gap:4px;min-width:0}
-.offer{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:3px;padding:2px 3px;border:1px solid #536253;border-radius:6px;background:linear-gradient(160deg,#293c34,#1a2626 75%);text-align:left;--support-art:clamp(18px,5.5vw,34px)}
-.offer-name{min-width:0;font-size:11px;font-weight:800;line-height:1.15;color:var(--grade);overflow-wrap:anywhere}
-.offer-name small{display:block;margin-bottom:2px;color:var(--muted);font-size:9px}
-.offer[aria-pressed=true]{background:#3b482e;border-color:#e2b96a;box-shadow:0 0 0 1px #e2b96a inset}
-.offer:disabled,.action-dock button:disabled{opacity:.5}
+.action-dock button:disabled{opacity:.5}
 .controls{position:relative}
 .tower-preview{position:absolute;inset-inline:0;bottom:calc(100% + 4px);z-index:3;pointer-events:none;display:grid;gap:4px}
 .selection{padding:4px 7px;border:1px solid #455546;border-radius:7px;background:#20312e;color:#c1ccba;font-size:12px;line-height:1.35}
-#buyTower{flex:none;margin-inline-start:auto;min-width:62px;padding:2px 5px;white-space:nowrap;font-size:11px;line-height:1.2}
+#buyTower{flex:none;min-width:62px;padding:2px 5px;white-space:nowrap;font-size:11px;line-height:1.2}
 #arrowCost{display:block;color:#e3c58f;font-size:10px}
 #undo{width:44px;flex:none;display:grid;place-items:center;padding:0;color:#f0c98a;background:linear-gradient(#304239,#202f2c)}
 #undo svg{width:21px;height:21px}
@@ -139,6 +135,4 @@ dialog:has(.fusion-odds){max-height:calc(100dvh - 36px);overflow:auto}
   .hud-part>span{font-size:10px}
   .treasury strong{font-size:14px}
   .action-dock{gap:4px}
-  .offer:not(:only-child){flex-direction:column;gap:0;text-align:center;--support-art:19px}
-  .offer:not(:only-child) .offer-name small{display:none}
 }

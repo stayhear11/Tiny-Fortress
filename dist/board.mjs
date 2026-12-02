@@ -1,6 +1,6 @@
-import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.16';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.16';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.16';
+import {TOWERS,ENEMIES,inRange,towerStats} from './engine.mjs?v=0.4.17';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.17';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.17';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -171,13 +171,12 @@ export function createBoard(canvas){
     box(ctx,center.x-TILE/2+2,center.y-TILE/2+2,TILE-4,TILE-4,6,null,'#ffe6a1');
   }
 
-  return (state,battle,selected,hover,effects,ms,wave)=>{
+  return (state,battle,selected,effects,ms)=>{
     updateResolution();
     ctx.drawImage(scenery,0,0,WIDTH,HEIGHT);
     ctx.lineCap='round';
-    const inspect=typeof selected==='number'?selected:hover;
-    const tower=typeof selected==='number'?state.board[selected]:selected?supportTower(selected,wave):null;
-    if(tower&&Number.isInteger(inspect))highlight(tower,inspect);
+    const tower=state.board[selected];
+    if(tower)highlight(tower,selected);
 
     const active=new Map(battle?.towers.map(tower=>[tower.cell,tower])??[]);
     state.board.forEach((figure,cell)=>{

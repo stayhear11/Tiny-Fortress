@@ -1,5 +1,3 @@
-import {ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs';
-
 const TYPES = {a:'foot', b:'shield', c:'runner'};
 
 export function wave(...lanes) {
@@ -72,12 +70,7 @@ export const STAGE_WAVES = [
 export const STAGE_SIZE = STAGE_WAVES[0].length;
 const THREAT = [[1,1],[1.2,1.02],[1.43,1.05],[1.67,1.08],[1.93,1.11]];
 
-export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map((plan,index)=>{
+export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map(plan=>{
   const [healthScale,speedScale]=THREAT[stage];
-  const supportGrade=stage>=3&&index===9?3:stage>0&&[0,4,7,9].includes(index)?2:1;
-  const supportTier=stage>=2&&index===9?3:stage>=1&&[0,4,7,9].includes(index)?2:1;
-  const pool=supportTier===3?RANKED_TYPES:ELEMENT_TYPES;
-  const offset=(stage*3+index*2)%pool.length;
-  const offers=supportTier===1?['arrow']:[pool[offset],pool[(offset+1)%pool.length]];
-  return {...plan,offers,healthScale,speedScale,supportGrade,supportTier};
+  return {...plan,healthScale,speedScale};
 }));

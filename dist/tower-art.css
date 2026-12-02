@@ -2,7 +2,6 @@
 .tower-art::before,.tower-art::after{content:"";position:absolute;inset:0;background-repeat:no-repeat;background-size:900% 900%;background-position:var(--art-x) var(--art-y)}
 .tower-art::before{background-image:url("./art/tower-bases-2x.webp")}
 .tower-art::after{background-image:url("./art/tower-heads-2x.webp")}
-.offer .tower-art{width:var(--support-art,62px)}
 .drag-tower .tower-art{width:100%}
 .result-grid .tower-art{width:90%}
 .tower-card .tower-art{width:min(100%,108px);max-width:100%}

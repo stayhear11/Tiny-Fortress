@@ -1,7 +1,7 @@
-import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.16';
-import {createBoard} from './board.mjs?v=0.4.16';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.16';
+import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.17';
+import {createBoard} from './board.mjs?v=0.4.17';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.17';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -120,7 +120,7 @@ function preparationMessage() {
     '화살탑 두 개를 합쳐 2단계 포탑을 만들어 보세요.',
     '사거리를 확인하고 방패병을 출구 전에 막으세요.',
   ][state.wave];
-  return state.wave===0?'지원 포탑을 배치하거나 바로 출격하세요.':'적의 예고를 보고 배치를 조정하세요.';
+  return state.wave===0?'타워를 건설하거나 바로 출격하세요.':'적의 예고를 보고 배치를 조정하세요.';
 }
 function updateHud() {
   const hp=battle?.hp??state.hp,stage=currentStage();
@@ -175,24 +175,6 @@ function towerDetails(tower,locked) {
 function updateControls() {
   const locked=Boolean(battle||state.outcome);
   const full=boardFull();
-  const offers=byId('offers');
-  const wave=currentWave();
-  const {offers:options,supportGrade,supportTier}=wave;
-  offers.hidden=state.used;
-  const offerGrade=grade(supportGrade);
-  const offerKey=[...options,supportTier,supportGrade].join(',');
-  if(offers.dataset.types!==offerKey) {
-    offers.dataset.types=offerKey;
-    offers.innerHTML=options.map(type=>{
-      const tower=supportTower(type,wave);
-      return '<button class="offer" data-type="'+type+'" aria-label="지원 '+towerLabel(tower)+'">'+towerArtMarkup(tower)+
-        '<span class="offer-name" style="--grade:'+offerGrade.color+'"><small>지원</small>'+title(tower)+'</span></button>';
-    }).join('');
-  }
-  for(const button of offers.querySelectorAll('button')){
-    button.disabled=locked||state.used||full;
-    button.setAttribute('aria-pressed',String(selected===button.dataset.type));
-  }
   cells.forEach((button,i)=>{
     const tower=state.board[i];
     button.disabled=locked;
@@ -252,7 +234,7 @@ function useCell(index) {
   const tower=state.board[index];
   if(selected===null||selected===index) {
     selected=selected===index?null:tower?index:null;
-    if(!tower&&selected===null)say('먼저 지원 포탑을 고르세요.');
+    if(!tower&&selected===null)say('타워 건설 버튼으로 빈칸에 포탑을 놓으세요.');
     updateControls();
     return;
   }
@@ -260,36 +242,23 @@ function useCell(index) {
 }
 
 function remember() {
-  const {board,used,merges,gold}=state;
-  undoSnapshot={board,used,merges,gold};
+  const {board,merges,gold}=state;
+  undoSnapshot={board,merges,gold};
 }
 
 function applyMove(source,index) {
   const tower=state.board[index];
-  const support=typeof source==='string'?supportTower(source,currentWave()):null;
   const result=move(state.board,source,index,{
-    support,roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
+    roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
   });
-  if(!result){
-    say('지원 포탑은 빈칸에 놓으세요.');
-    return;
-  }
+  if(!result)return;
   remember();
-  const reinforcement=typeof source==='string';
-  state={...state,board:result.board,used:state.used||reinforcement,merges:state.merges+Number(result.merged)};
+  state={...state,board:result.board,merges:state.merges+Number(result.merged)};
   selected=index;
   const label=towerLabel(state.board[index]);
-  say(result.merged?label+' · 합성 완료':tower?'두 포탑의 위치를 바꿨습니다.':
-    reinforcement?label+' 배치 완료.':label+' 이동 완료.');
+  say(result.merged?label+' · 합성 완료':tower?'두 포탑의 위치를 바꿨습니다.':label+' 이동 완료.');
   updateControls();
 }
-byId('offers').addEventListener('click',event=>{
-  const button=event.target.closest('button[data-type]');
-  if(!button||button.disabled)return;
-  selected=selected===button.dataset.type?null:button.dataset.type;
-  say(selected?'빈칸을 눌러 포탑을 놓으세요.':preparationMessage());
-  updateControls();
-});
 byId('sellTower').onclick=()=>{
   if(battle||typeof selected!=='number') return;
   const next=sellTower(state,selected);
@@ -371,7 +340,7 @@ function tick(now) {
     }
   }
   effects=effects.filter(e=>now-e.ms<780);
-  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,hover,effects,now,currentWave());
+  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now);
   requestAnimationFrame(tick);
 }
 function openModal(html) {
@@ -416,7 +385,7 @@ function showModes() {
   if(battle)return;
   save();
   const today=dateKey();
-  const descriptions={campaign:'10웨이브씩 5개 스테이지를 방어',drill:'배치와 합성을 고정된 3웨이브로 연습',daily:today+' · 모두에게 같은 적과 지원 후보'};
+  const descriptions={campaign:'10웨이브씩 5개 스테이지를 방어',drill:'배치와 합성을 고정된 3웨이브로 연습',daily:today+' · 모두에게 같은 적 편성'};
   const options=Object.entries(MODES).map(([mode,name])=>{
     const saved=restore(mode,today);
     const stage=stageInfo(mode,saved.wave);
