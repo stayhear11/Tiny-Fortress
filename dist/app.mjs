@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.8';
-import {createBoard} from './board.mjs?v=0.4.8';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.8';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.9';
+import {createBoard} from './board.mjs?v=0.4.9';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.9';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -17,7 +17,7 @@ function restore(mode,key) {
 }
 const savedMode=store.get('active');
 let state=restore(Object.hasOwn(MODES,savedMode)?savedMode:'campaign',dateKey());
-let selected=null,hover=null,history=[],battle=null,effects=[];
+let selected=null,hover=null,undoSnapshot=null,battle=null,effects=[];
 let lastFrame=performance.now(),combatTime=0;
 const cells=[], gate=byId('gate');
 const cellsLayer=byId('cells'), dragTower=byId('dragTower');
@@ -54,9 +54,11 @@ cellsLayer.addEventListener('pointerdown',event=>{
   cell.setPointerCapture(event.pointerId);
 });
 
-function cellAtPointer(event) {
+function fusionTarget(event,source) {
   const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest('.cell');
-  return cell&&cellsLayer.contains(cell)?Number(cell.dataset.index):null;
+  if(!cell||!cellsLayer.contains(cell))return null;
+  const target=Number(cell.dataset.index);
+  return target!==source&&canFuse(state.board[source],state.board[target])?target:null;
 }
 
 cellsLayer.addEventListener('pointermove',event=>{
@@ -70,15 +72,12 @@ cellsLayer.addEventListener('pointermove',event=>{
   }
   dragTower.style.left=event.clientX+'px';
   dragTower.style.top=event.clientY+'px';
-  const target=cellAtPointer(event);
+  const target=fusionTarget(event,gesture.index);
   if(target===gesture.target&&hover===target) return;
-  cells[gesture.target]?.classList.remove('drop-fuse','drop-move');
+  cells[gesture.target]?.classList.remove('drop-fuse');
   gesture.target=target;
   hover=target;
-  if(target!==null&&target!==gesture.index){
-    const merge=canFuse(state.board[gesture.index],state.board[target]);
-    cells[target].classList.add(merge?'drop-fuse':'drop-move');
-  }
+  cells[target]?.classList.add('drop-fuse');
   updateControls();
 });
 
@@ -89,11 +88,11 @@ function finishGesture(event,drop) {
   if(!dragging) return;
   suppressCellClick=true;
   cell.classList.remove('drag-source');
-  cells[target]?.classList.remove('drop-fuse','drop-move');
+  cells[target]?.classList.remove('drop-fuse');
   dragTower.hidden=true;
   hover=null;
-  const destination=drop?cellAtPointer(event):null;
-  if(destination!==null&&destination!==index&&!battle&&!state.outcome) applyMove(index,destination);
+  const destination=drop&&!battle&&!state.outcome?fusionTarget(event,index):null;
+  if(destination!==null) applyMove(index,destination);
   else updateControls();
 }
 
@@ -221,7 +220,7 @@ function updateControls() {
   towerDetails(placed,locked);
   byId('gold').textContent=state.gold.toLocaleString('ko-KR');
   byId('buyTower').disabled=locked||full||state.gold<ARROW_PRICE;
-  byId('undo').disabled=locked||history.length===0;
+  byId('undo').disabled=locked||!undoSnapshot;
   byId('launch').disabled=Boolean(battle);
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
   byId('menu').disabled=Boolean(battle);
@@ -260,7 +259,7 @@ function useCell(index) {
 
 function remember() {
   const {board,used,merges,gold}=state;
-  history.push({board,used,merges,gold});
+  undoSnapshot={board,used,merges,gold};
 }
 
 function applyMove(source,index) {
@@ -311,9 +310,9 @@ byId('buyTower').onclick=()=>{
   updateControls();
 };
 byId('undo').onclick=()=>{
-  const snapshot=history.pop();
-  if(!snapshot||battle)return;
-  state={...state,...snapshot};
+  if(!undoSnapshot||battle||state.outcome)return;
+  state={...state,...undoSnapshot};
+  undoSnapshot=null;
   selected=null;
   say('마지막 수를 되돌렸습니다.');
   updateControls();
@@ -321,6 +320,8 @@ byId('undo').onclick=()=>{
 byId('launch').onclick=()=>{
   if(state.outcome){showResult();return;}
   if(battle)return;
+  if(gesture)finishGesture({pointerId:gesture.id},false);
+  undoSnapshot=null;
   selected=null;
   battle=startBattle(state,currentWave());
   effects=[];
@@ -334,7 +335,6 @@ function finishBattle() {
   state=finish(state,battle,plan().length);
   const reward=state.gold-previousGold;
   battle=null;
-  history=[];
   save();
   update();
   const summary=count?'방어 종료':'완벽 방어';
@@ -380,7 +380,8 @@ const towerName=(type,tier)=>title({type,tier});
 const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWERS[type].damageType+' / '+TOWERS[type].attribute+'</li>').join('');
 byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '<p>적은 왼쪽 입구에서 위로 올라가 설치 구역의 네 면을 돌아 왼쪽 출구로 나갑니다. 포탑을 선택하면 닿는 길이 밝아집니다.</p>'+
-  '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 합성할 수 있는 타일은 드래그하는 동안 초록색으로 표시됩니다.</p>'+
+  '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 드래그 중 초록색으로 표시된 타일에만 놓을 수 있습니다.</p>'+
+  '<p>준비 중 가장 최근 행동만 한 번 되돌릴 수 있습니다. 출격하면 준비 중 행동이 확정됩니다.</p>'+
   '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
@@ -411,7 +412,7 @@ function showModes() {
 function resetView(next) {
   state=next;
   activeWaves=wavesFor(state.mode,state.key);
-  history=[];
+  undoSnapshot=null;
   selected=null;
   hover=null;
   effects=[];
