@@ -9,7 +9,7 @@ export const TOWER_ART=[
 ];
 const keyOf=tower=>tower.tier+':'+tower.type;
 const frameIndex=new Map(TOWER_ART.map((tower,index)=>[keyOf(tower),index]));
-// Tier 1–3 AI art; tier 4–5 retain the legacy atlas.
+// Tier 1–4 AI art; tier 5 retains the legacy atlas.
 export const AI_TOWER_ART=Object.freeze({
   "1:arrow": {
     "type": "arrow",
@@ -666,6 +666,591 @@ export const AI_TOWER_ART=Object.freeze({
     "atlasCols": 5,
     "atlasCol": 4,
     "body": "./art/towers/t03-flame-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:bow-bow": {
+    "type": "bow-bow",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 0,
+    "base": "./art/towers/t04-bow-bases.webp",
+    "head": "./art/towers/t04-bow-head.webp",
+    "muzzles": [
+      [
+        0.4486,
+        0.08398125000000001
+      ],
+      [
+        0.54979375,
+        0.08398125000000001
+      ]
+    ],
+    "recoil": {
+      "distance": 0.03,
+      "durationMs": 150
+    }
+  },
+  "4:bow-frost": {
+    "type": "bow-frost",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 1,
+    "base": "./art/towers/t04-bow-bases.webp",
+    "head": "./art/towers/t04-bow-head.webp",
+    "muzzles": [
+      [
+        0.4486,
+        0.08398125000000001
+      ],
+      [
+        0.54979375,
+        0.08398125000000001
+      ]
+    ],
+    "recoil": {
+      "distance": 0.03,
+      "durationMs": 150
+    }
+  },
+  "4:bow-cannon": {
+    "type": "bow-cannon",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 2,
+    "base": "./art/towers/t04-bow-bases.webp",
+    "head": "./art/towers/t04-bow-head.webp",
+    "muzzles": [
+      [
+        0.4486,
+        0.08398125000000001
+      ],
+      [
+        0.54979375,
+        0.08398125000000001
+      ]
+    ],
+    "recoil": {
+      "distance": 0.03,
+      "durationMs": 150
+    }
+  },
+  "4:bow-lightning": {
+    "type": "bow-lightning",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 3,
+    "base": "./art/towers/t04-bow-bases.webp",
+    "head": "./art/towers/t04-bow-head.webp",
+    "muzzles": [
+      [
+        0.4486,
+        0.08398125000000001
+      ],
+      [
+        0.54979375,
+        0.08398125000000001
+      ]
+    ],
+    "recoil": {
+      "distance": 0.03,
+      "durationMs": 150
+    }
+  },
+  "4:bow-flame": {
+    "type": "bow-flame",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 4,
+    "base": "./art/towers/t04-bow-bases.webp",
+    "head": "./art/towers/t04-bow-head.webp",
+    "muzzles": [
+      [
+        0.4486,
+        0.08398125000000001
+      ],
+      [
+        0.54979375,
+        0.08398125000000001
+      ]
+    ],
+    "recoil": {
+      "distance": 0.03,
+      "durationMs": 150
+    }
+  },
+  "4:frost-bow": {
+    "type": "frost-bow",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 0,
+    "body": "./art/towers/t04-frost-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:frost-frost": {
+    "type": "frost-frost",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 1,
+    "body": "./art/towers/t04-frost-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:frost-cannon": {
+    "type": "frost-cannon",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 2,
+    "body": "./art/towers/t04-frost-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:frost-lightning": {
+    "type": "frost-lightning",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 3,
+    "body": "./art/towers/t04-frost-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:frost-flame": {
+    "type": "frost-flame",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 4,
+    "body": "./art/towers/t04-frost-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:cannon-bow": {
+    "type": "cannon-bow",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 0,
+    "base": "./art/towers/t04-cannon-bases.webp",
+    "head": "./art/towers/t04-cannon-head.webp",
+    "muzzles": [
+      [
+        0.37109375,
+        0.14421874999999995
+      ],
+      [
+        0.50859375,
+        0.09781249999999997
+      ],
+      [
+        0.65125,
+        0.14421874999999995
+      ]
+    ],
+    "recoil": {
+      "distance": 0.044,
+      "durationMs": 150
+    }
+  },
+  "4:cannon-frost": {
+    "type": "cannon-frost",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 1,
+    "base": "./art/towers/t04-cannon-bases.webp",
+    "head": "./art/towers/t04-cannon-head.webp",
+    "muzzles": [
+      [
+        0.37109375,
+        0.14421874999999995
+      ],
+      [
+        0.50859375,
+        0.09781249999999997
+      ],
+      [
+        0.65125,
+        0.14421874999999995
+      ]
+    ],
+    "recoil": {
+      "distance": 0.044,
+      "durationMs": 150
+    }
+  },
+  "4:cannon-cannon": {
+    "type": "cannon-cannon",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 2,
+    "base": "./art/towers/t04-cannon-bases.webp",
+    "head": "./art/towers/t04-cannon-head.webp",
+    "muzzles": [
+      [
+        0.37109375,
+        0.14421874999999995
+      ],
+      [
+        0.50859375,
+        0.09781249999999997
+      ],
+      [
+        0.65125,
+        0.14421874999999995
+      ]
+    ],
+    "recoil": {
+      "distance": 0.044,
+      "durationMs": 150
+    }
+  },
+  "4:cannon-lightning": {
+    "type": "cannon-lightning",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 3,
+    "base": "./art/towers/t04-cannon-bases.webp",
+    "head": "./art/towers/t04-cannon-head.webp",
+    "muzzles": [
+      [
+        0.37109375,
+        0.14421874999999995
+      ],
+      [
+        0.50859375,
+        0.09781249999999997
+      ],
+      [
+        0.65125,
+        0.14421874999999995
+      ]
+    ],
+    "recoil": {
+      "distance": 0.044,
+      "durationMs": 150
+    }
+  },
+  "4:cannon-flame": {
+    "type": "cannon-flame",
+    "tier": 4,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 4,
+    "base": "./art/towers/t04-cannon-bases.webp",
+    "head": "./art/towers/t04-cannon-head.webp",
+    "muzzles": [
+      [
+        0.37109375,
+        0.14421874999999995
+      ],
+      [
+        0.50859375,
+        0.09781249999999997
+      ],
+      [
+        0.65125,
+        0.14421874999999995
+      ]
+    ],
+    "recoil": {
+      "distance": 0.044,
+      "durationMs": 150
+    }
+  },
+  "4:lightning-bow": {
+    "type": "lightning-bow",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 0,
+    "body": "./art/towers/t04-lightning-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:lightning-frost": {
+    "type": "lightning-frost",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 1,
+    "body": "./art/towers/t04-lightning-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:lightning-cannon": {
+    "type": "lightning-cannon",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 2,
+    "body": "./art/towers/t04-lightning-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:lightning-lightning": {
+    "type": "lightning-lightning",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 3,
+    "body": "./art/towers/t04-lightning-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:lightning-flame": {
+    "type": "lightning-flame",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 4,
+    "body": "./art/towers/t04-lightning-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:flame-bow": {
+    "type": "flame-bow",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 0,
+    "body": "./art/towers/t04-flame-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:flame-frost": {
+    "type": "flame-frost",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 1,
+    "body": "./art/towers/t04-flame-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:flame-cannon": {
+    "type": "flame-cannon",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 2,
+    "body": "./art/towers/t04-flame-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:flame-lightning": {
+    "type": "flame-lightning",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 3,
+    "body": "./art/towers/t04-flame-bases.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "4:flame-flame": {
+    "type": "flame-flame",
+    "tier": 4,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "atlasCols": 5,
+    "atlasCol": 4,
+    "body": "./art/towers/t04-flame-bases.webp",
     "emitters": [
       [
         0.5,

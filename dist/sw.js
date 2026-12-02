@@ -8,6 +8,7 @@ const ASSETS=['./',CATALOG,'./catalog.css?v='+GAME_VERSION,'./catalog.mjs?v='+GA
   './art/tower-bases-2x.webp','./art/tower-heads-2x.webp',
   './art/towers/arrow-t01-base.webp','./art/towers/arrow-t01-head.webp','./art/towers/bow-t02-base.webp','./art/towers/bow-t02-head.webp','./art/towers/frost-t02-body.webp','./art/towers/lightning-t02-body.webp','./art/towers/flame-t02-body.webp','./art/towers/cannon-t02-base.webp','./art/towers/cannon-t02-head.webp',
   './art/towers/t03-bow-bases.webp','./art/towers/t03-bow-head.webp','./art/towers/t03-frost-bases.webp','./art/towers/t03-cannon-bases.webp','./art/towers/t03-cannon-head.webp','./art/towers/t03-lightning-bases.webp','./art/towers/t03-flame-bases.webp',
+  './art/towers/t04-bow-bases.webp','./art/towers/t04-bow-head.webp','./art/towers/t04-frost-bases.webp','./art/towers/t04-cannon-bases.webp','./art/towers/t04-cannon-head.webp','./art/towers/t04-lightning-bases.webp','./art/towers/t04-flame-bases.webp',
   './art/icon-192.png','./art/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())

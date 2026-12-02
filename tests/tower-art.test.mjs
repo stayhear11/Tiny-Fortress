@@ -4,14 +4,15 @@ const {TOWER_ART,AI_TOWER_ART,towerArtMode,towerArtMarkup,drawTower,towerRecoil,
 assert.equal(TOWER_ART.length,81);
 assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='aimed').length,33);
 assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='fixed').length,48);
-assert.equal(Object.keys(AI_TOWER_ART).length,31);
+assert.equal(Object.keys(AI_TOWER_ART).length,56);
 const calls=[];
 const ctx=new Proxy({}, {get:(_,method)=>(...args)=>calls.push([method,...args])});
-const tier3Frames=new Set();
+const tier3Frames=new Set(),tier4Frames=new Set();
+let muzzleChecks=0;
 for(const tower of TOWER_ART){
   const art=AI_TOWER_ART[tower.tier+':'+tower.type];
   const size=65+tower.tier*2;
-  assert.equal(Boolean(art),tower.tier<=3);
+  assert.equal(Boolean(art),tower.tier<=4);
   const markup=towerArtMarkup(tower);
   assert.equal(markup.includes('tower-art--ai'),Boolean(art));
   calls.length=0;
@@ -24,12 +25,12 @@ for(const tower of TOWER_ART){
     assert.equal(art.mode,mode);
     assert(markup.includes('tower-art--'+art.type+'-t'+String(art.tier).padStart(2,'0')));
     assert.equal(draws[0][1].src,art.body??art.base);
-    if(tower.tier===3){
+    if(tower.tier===3||tower.tier===4){
       assert.equal(art.atlasCols,5);
       assert(markup.includes('tower-art--atlas'));
       assert(markup.includes('--atlas-x:'+art.atlasCol*25+'%'));
       assert.deepEqual(draws[0].slice(2,6),[art.atlasCol*160,0,160,160]);
-      tier3Frames.add((art.body??art.base)+':'+art.atlasCol);
+      (tower.tier===3?tier3Frames:tier4Frames).add((art.body??art.base)+':'+art.atlasCol);
     }
     if(mode==='fixed'){
       assert.equal(draws.length,1);
@@ -43,6 +44,7 @@ for(const tower of TOWER_ART){
       assert.equal(recoil,size*art.recoil.distance);
       assert.equal(towerRecoil(tower,size,150),0);
       for(let m=0;m<art.muzzles.length;m++)for(let i=0;i<360;i++){
+        muzzleChecks++;
         const a=i*Math.PI/180;
         const p=towerShotOrigin(tower,100,100,size,a,recoil,m);
         const [u,v]=art.muzzles[m], [px,py]=art.pivot;
@@ -58,4 +60,6 @@ for(const tower of TOWER_ART){
   }
 }
 assert.equal(tier3Frames.size,25);
-console.log('81 modes, 31 AI entries, 25 unique tier-3 frames, 50 legacy and 6480 muzzle transforms passed');
+assert.equal(tier4Frames.size,25);
+assert.equal(muzzleChecks,15480);
+console.log('81 modes, 56 AI entries, 50 unique tier-3/4 frames, 25 legacy and '+muzzleChecks+' muzzle transforms passed');
