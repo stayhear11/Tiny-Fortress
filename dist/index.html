@@ -37,12 +37,18 @@
     <div class="section-title"><h2>지원 포탑</h2><span id="reinforcementCount"></span></div>
     <div id="offers" class="offers"></div>
     <p id="selectionInfo" class="selection" aria-live="polite"></p>
-    <div class="actions"><button id="undo" aria-label="마지막 배치 또는 합성 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div>
+    <section id="towerDetails" class="tower-details" aria-label="선택한 포탑" hidden>
+      <div id="towerStats"></div>
+      <button id="sellTower" class="shop-button"></button>
+    </section>
+    <div class="shop"><strong id="gold"></strong><button id="buyTower" class="shop-button">화살탑 구매</button></div>
+    <div class="actions"><button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div>
     <div id="report" class="report" hidden></div>
   </aside>
 </div>
 </main>
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
+<img id="dragTower" class="drag-tower" alt="" aria-hidden="true" hidden>
 <script type="module" src="./app.mjs"></script>
 </body>
 </html>

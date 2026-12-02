@@ -1,4 +1,4 @@
-import {TOWERS,ELEMENT_TYPES,ENEMIES,inRange,towerY,grade,supportTower} from './engine.mjs';
+import {TOWERS,ELEMENT_TYPES,ENEMIES,inRange,towerY,supportTower} from './engine.mjs';
 
 const X=54, Y=136, W=163, H=138;
 const centerX=lane=>X+W*(lane+.5);
@@ -126,17 +126,11 @@ export function createBoard(canvas) {
         const shot=effects.findLast(e=>e.kind==='shot'&&e.cell===fig.cell);
         const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*9:0;
         ellipse(ctx,cx,base+4,45,13,'#14221caa');
-        const badge=grade(fig.rarity);
         const {assets,color}=TOWERS[fig.type];
         if(fig.tier>1||fig.rarity>1)ellipse(ctx,cx,base,44,12,color+'89');
         const size=88+fig.tier*5;
         assets.slice(1).forEach((asset,index)=>sprite(ctx,asset,cx+(index===0?28:-28),base-14+recoil,size*.68,.9));
         sprite(ctx,assets[0],cx,base+recoil,size);
-        box(ctx,cx-46,base-18,30,24,5,'#15201e',color);
-        box(ctx,cx+13,base-18,59,24,5,'#15201e',badge.color);
-        ctx.font='bold 16px system-ui';ctx.textAlign='center';
-        ctx.fillStyle=color;ctx.fillText(String(fig.tier),cx-31,base-1);
-        ctx.fillStyle=badge.color;ctx.fillText(badge.name,cx+42,base-1);
       }else{
         const cx=centerX(fig.lane)+Math.sin((fig.y+fig.at)*4)*11;
         const y=pointY(fig.y)+17+Math.sin(ms/42+fig.at)*3;

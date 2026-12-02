@@ -16,42 +16,69 @@ const elemental = {
 };
 
 export const ELEMENT_TYPES=Object.keys(elemental);
-const hybrid = (a,b,names,combat) => ({
-  names,
-  damageType:elemental[a].damageType===elemental[b].damageType?elemental[a].damageType:'물리·마법',
-  attribute:elemental[a].attribute+'·'+elemental[b].attribute,
-  assets:[elemental[a].assets[0],elemental[b].assets[0]], ...combat,
-});
+const secondaryEffect={
+  bow: {pierce:2,description:'보조 관통'},
+  frost: {slow:.70,description:'보조 감속'},
+  cannon: {splash:.83,description:'보조 폭발'},
+  lightning: {chain:2,description:'보조 연쇄 번개'},
+  flame: {burn:7,description:'보조 화상'},
+};
+const focusedEffect={bow:{pierce:3},frost:{slow:.46},cannon:{splash:1.25},lightning:{chain:4},flame:{burn:15}};
 
-export const HYBRID_RECIPES = [
-  ['bow','frost','icebow',['서리 쇠뇌','극지 쇠뇌','빙하 연노'],{damage:17,cooldown:.57,reach:2.25,pierce:2,slow:.64,color:'#84f0df',description:'방패를 관통하는 화살로 두 적을 감속'}],
-  ['bow','cannon','bolt',['관통 포대','공성 포대','철갑 관통포'],{damage:32,cooldown:1.14,reach:2.6,pierce:2,splash:.79,color:'#e9b872',description:'적 둘을 관통하는 포탄과 착탄 폭발'}],
-  ['bow','lightning','sparkbow',['번개 연노','뇌격 연노','낙뢰 연노'],{damage:17,cooldown:.59,reach:2.42,pierce:2,chain:2,color:'#bcb9ff',description:'관통 화살과 가까운 적에게 이어지는 번개'}],
-  ['bow','flame','firebow',['화염 연노','작열 연노','태양 연노'],{damage:19,cooldown:.60,reach:2.43,pierce:2,burn:8,color:'#f4a678',description:'방패를 관통하는 불화살로 두 적을 점화'}],
-  ['frost','cannon','mortar',['서리 박격포','극지 박격포','빙하 폭격포'],{damage:23,cooldown:1.2,reach:2.38,splash:1.13,slow:.65,color:'#a6cfff',description:'폭발 범위 안의 적에게 피해와 감속'}],
-  ['frost','lightning','storm',['뇌빙탑','극지 뇌빙탑','빙하 폭풍탑'],{damage:16,cooldown:.76,radius:1.46,chain:3,slow:.56,color:'#a8c4ff',description:'가까운 적을 감속하고 주변 열로 번개를 연결'}],
-  ['frost','flame','steam',['증기탑','증기 분출탑','간헐천 첨탑'],{damage:12,cooldown:.73,radius:1.46,slow:.66,burn:8,color:'#ffcfb4',description:'주변 적에게 감속과 지속 피해를 동시에 적용'}],
-  ['cannon','lightning','shockcannon',['전격 곡사포','뇌전 곡사포','천둥 공성포'],{damage:25,cooldown:1.09,reach:2.46,splash:.95,chain:2,color:'#cfacff',description:'폭발 후 가까운 적에게 추가 번개'}],
-  ['cannon','flame','firecannon',['소이포','용암 소이포','재앙 화포'],{damage:25,cooldown:1.22,reach:2.43,splash:1.17,burn:8,color:'#ffa66b',description:'폭발 범위의 적을 동시에 점화'}],
-  ['lightning','flame','plasma',['플라스마탑','플라스마 첨탑','태양 폭풍탑'],{damage:18,cooldown:.70,reach:2.37,chain:3,burn:7,color:'#ed9bff',description:'연쇄 번개에 맞은 적들에게 지속 피해'}],
-];
+const rankKey=(primary,secondary)=>primary+'-'+secondary;
+function rankedProfile(primary,secondary) {
+  const main=elemental[primary], sub=elemental[secondary];
+  const focused=primary===secondary;
+  const effects=focused?focusedEffect[primary]:secondaryEffect[secondary];
+  return {
+    ...main,...effects,properties:[primary,secondary],
+    names:main.names.slice(1).map(name=>focused?name:sub.attribute+' '+name),
+    assets:focused?main.assets:[...main.assets,...sub.assets],
+    damageType:focused||main.damageType===sub.damageType?main.damageType:'물리·마법',
+    attribute:main.attribute+' 우선 · '+sub.attribute+' 보조',
+    description:main.description+' · '+(focused?main.attribute+' 강화':effects.description),
+  };
+}
 
+export const RANKED_TYPES=ELEMENT_TYPES.flatMap(primary=>ELEMENT_TYPES.map(secondary=>rankKey(primary,secondary)));
 export const TOWERS = {
   arrow:{names:['화살탑'],damageType:'물리',attribute:'화살',assets:['bow'],damage:13,cooldown:.40,reach:2.12,
     color:'#b2d5aa',description:'같은 열 전방의 적 하나에게 화살을 발사'},
   ...elemental,
-  ...Object.fromEntries(HYBRID_RECIPES.map(([a,b,key,names,combat])=>[key,hybrid(a,b,names,combat)])),
+  ...Object.fromEntries(RANKED_TYPES.map(key=>[key,rankedProfile(...key.split('-'))])),
 };
-
-const pairKey = (a,b) => [a,b].sort().join(':');
-const hybridByPair = new Map(HYBRID_RECIPES.map(([a,b,key])=>[pairKey(a,b),key]));
 export const title = ({type,tier}) => {
   const names=TOWERS[type].names;
-  return names[tier-(6-names.length)]??names[0];
+  return names.length===1?names[0]:names[tier+names.length-6];
 };
 
-export function fusionTypes(a,b) {
-  if(a.tier===1) return ELEMENT_TYPES;
-  if(a.type===b.type) return [a.type];
-  return [hybridByPair.get(pairKey(a.type,b.type))];
+export function towerWeights(tower) {
+  if(tower.weights) return tower.weights;
+  const size=2**(tower.tier-1);
+  const [primary,secondary=primary]=TOWERS[tower.type].properties??[tower.type];
+  return ELEMENT_TYPES.map(type=>(type===primary?Math.ceil(size/2):0)+(type===secondary?Math.floor(size/2):0));
+}
+
+export function fusionBlueprint(source,target) {
+  if(source.tier===1) return {types:ELEMENT_TYPES};
+  const a=towerWeights(source), b=towerWeights(target);
+  const weights=a.map((value,i)=>value+b[i]);
+  const priority=[...(TOWERS[target.type].properties??[target.type]),...(TOWERS[source.type].properties??[source.type]),...ELEMENT_TYPES];
+  const ranked=ELEMENT_TYPES.filter((_,i)=>weights[i]>0).sort((left,right)=>
+    weights[ELEMENT_TYPES.indexOf(right)]-weights[ELEMENT_TYPES.indexOf(left)]||priority.indexOf(left)-priority.indexOf(right));
+  return {types:[rankKey(ranked[0],ranked[1]??ranked[0])],weights};
+}
+
+// Map pre-0.5 towers to their original elements before new fusions are evaluated.
+const LEGACY_PAIRS={
+  icebow:['bow','frost'],bolt:['cannon','bow'],sparkbow:['bow','lightning'],firebow:['bow','flame'],
+  mortar:['cannon','frost'],storm:['frost','lightning'],steam:['frost','flame'],
+  shockcannon:['cannon','lightning'],firecannon:['cannon','flame'],plasma:['lightning','flame'],
+};
+export function migratedType(type,tier) {
+  if(tier===1) return 'arrow';
+  const pair=LEGACY_PAIRS[type];
+  if(tier===2) return pair?.[0]??type;
+  if(pair) return rankKey(...pair);
+  return ELEMENT_TYPES.includes(type)?rankKey(type,type):type;
 }

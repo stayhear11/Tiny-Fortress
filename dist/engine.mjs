@@ -1,9 +1,28 @@
 import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs';
 
-import {TOWERS,fusionTypes} from './towers.mjs';
-export {TOWERS,ELEMENT_TYPES,HYBRID_RECIPES,fusionTypes,title} from './towers.mjs';
+import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
+export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
 
 export const MAX_TIER=5;
+export const ARROW_PRICE=100;
+export const salePercent=tower=>50+20*(tower.rarity-1);
+export const salePrice=tower=>Math.floor(ARROW_PRICE*2**(tower.tier-1)*salePercent(tower)/100);
+
+export function sellTower(state,index) {
+  const tower=state.board[index];
+  if(!tower||state.outcome) return null;
+  const board=state.board.slice();
+  board[index]=null;
+  return {...state,board,gold:state.gold+salePrice(tower)};
+}
+
+export function buyArrow(state) {
+  const index=state.board.indexOf(null);
+  if(index<0||state.gold<ARROW_PRICE||state.outcome) return null;
+  const board=state.board.slice();
+  board[index]={type:'arrow',tier:1,rarity:1};
+  return {...state,board,gold:state.gold-ARROW_PRICE};
+}
 export const ENEMIES = {
   foot: {name:'일반병', hp:34, speed:.59, color:'#ff9b82'},
   shield: {name:'방패병', hp:79, speed:.46, color:'#ffcb82'},
@@ -45,8 +64,10 @@ const TIER_DAMAGE=[1,1.52,2.18,3.03,4.05];
 const growth = tower => tower.tier-1+.35*(tower.rarity-1);
 
 export function towerStats(tower) {
-  const {damage,cooldown}=TOWERS[tower.type];
-  return {damage:damage*TIER_DAMAGE[tower.tier-1]*grade(tower.rarity).damage,cooldown:cooldown/(1+.06*growth(tower))};
+  const {damage,cooldown,radius,reach}=TOWERS[tower.type];
+  const extra=growth(tower);
+  return {damage:damage*TIER_DAMAGE[tower.tier-1]*grade(tower.rarity).damage,cooldown:cooldown/(1+.06*extra),
+    range:radius?radius+.21*extra:reach+.23*extra};
 }
 
 export function mergeRoll(seed, count) {
@@ -76,7 +97,7 @@ const newSeed = (mode,key) => mode==='daily' ? Number(key.replaceAll('-','')) : 
 export function newGame(mode='campaign', key=dateKey()) {
   const board=Array(16).fill(null);
   if(mode==='drill') board[11]={type:'arrow',tier:1,rarity:1};
-  return {schema:4,mode,key,wave:0,hp:5,board,used:false,last:[],outcome:null,
+  return {schema:5,mode,key,wave:0,hp:5,board,gold:0,used:false,last:[],outcome:null,
     seed:newSeed(mode,key),merges:0,intermission:false,checkpoint:null};
 }
 
@@ -85,13 +106,19 @@ function migrateBoard(board) {
   const towers=board.map(t=>{
     if(!t) return t;
     const tier=t.tier??t.level;
-    const type=tier===1?'arrow':tier===2?({bolt:'cannon',icebow:'frost',mortar:'cannon',storm:'lightning'}[t.type]??t.type):t.type;
-    return {type,tier,rarity:t.rarity??t.level};
+    const type=migratedType(t.type,tier);
+    const tower={type,tier,rarity:t.rarity??t.level};
+    if(tier>=3&&Object.hasOwn(TOWERS,type)){
+      const valid=Array.isArray(t.weights)&&t.weights.length===5&&t.weights.every(n=>Number.isInteger(n)&&n>=0)&&
+        t.weights.reduce((sum,n)=>sum+n,0)===2**(tier-1);
+      tower.weights=valid?t.weights:towerWeights(tower);
+    }
+    return tower;
   });
   return towers.every(t=>t===null||(t&&Object.hasOwn(TOWERS,t.type)&&
     Number.isInteger(t.tier)&&t.tier>=1&&t.tier<=MAX_TIER&&
     Number.isInteger(t.rarity)&&t.rarity>=1&&t.rarity<=MAX_GRADE&&
-    (t.type==='arrow'?t.tier===1:t.tier>=6-TOWERS[t.type].names.length)))?towers:null;
+    (t.type==='arrow'?t.tier===1:t.tier===2?TOWERS[t.type].names.length===4:TOWERS[t.type].names.length===3)))?towers:null;
 }
 
 export function restoreGame(saved,mode,key) {
@@ -100,8 +127,9 @@ export function restoreGame(saved,mode,key) {
     saved.wave<0||saved.wave>=wavesFor(mode,key).length||!Number.isInteger(saved.hp)||saved.hp<0||saved.hp>5) return newGame(mode,key);
   const last=Array.isArray(saved.last)?saved.last:[];
   const checkpointBoard=migrateBoard(saved.checkpoint?.board);
-  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard}:null;
-  const migrated={...newGame(mode,key),...saved,schema:4,board,last,checkpoint};
+  const gold=Number.isSafeInteger(saved.gold)&&saved.gold>=0?saved.gold:0;
+  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,gold:saved.checkpoint.gold??0}:null;
+  const migrated={...newGame(mode,key),...saved,schema:5,board,last,checkpoint,gold};
   if(!saved.schema&&mode==='campaign'&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
     return finish({...migrated,outcome:null},{lost:last,hp:saved.hp},CAMPAIGN.length);
   }
@@ -109,7 +137,7 @@ export function restoreGame(saved,mode,key) {
 }
 
 export function canFuse(a,b) {
-  return Boolean(a&&b&&a.tier===b.tier&&a.tier<MAX_TIER&&(a.tier<=2||a.type===b.type));
+  return Boolean(a&&b&&a.tier===b.tier&&a.tier<MAX_TIER);
 }
 
 export function move(board,source,target,{support,roll=0,typeRoll=0}={}) {
@@ -126,24 +154,26 @@ export function move(board,source,target,{support,roll=0,typeRoll=0}={}) {
     const outcomes=fusionOutcomes(tower.rarity,occupied.rarity);
     let remaining=roll*100;
     const result=outcomes.find(({percent})=>{remaining-=percent;return remaining<0;})??outcomes.at(-1);
-    const types=fusionTypes(tower,occupied);
-    next[target]={type:types[Math.floor(typeRoll*types.length)],tier:tower.tier+1,rarity:result.rarity};
+    const {types,weights}=fusionBlueprint(tower,occupied);
+    const fused={type:types[Math.floor(typeRoll*types.length)],tier:tower.tier+1,rarity:result.rarity};
+    if(weights)fused.weights=weights;
+    next[target]=fused;
   }
   return {board:next,merged};
 }
 
 export function retryGame(state) {
   if(state.mode!=='campaign'||!state.checkpoint||state.outcome!=='loss') return newGame(state.mode,state.key);
-  const {wave,board,merges}=state.checkpoint;
-  return {...state,wave,board,merges,used:false,hp:5,last:[],outcome:null,intermission:true};
+  const {wave,board,merges,gold}=state.checkpoint;
+  return {...state,wave,board,merges,gold,used:false,hp:5,last:[],outcome:null,intermission:true};
 }
 export const towerY = cell => Math.floor(cell/4)+.66;
 export function inRange(tower,cell,lane,y) {
   const dx=lane-cell%4, dy=y-towerY(cell);
-  const {radius,reach,splash}=TOWERS[tower.type];
+  const {radius,reach}=TOWERS[tower.type];
   const extra=growth(tower);
   if(radius) return Math.hypot(dx*1.15,dy)<=radius+.21*extra;
-  return dx===0&&dy<=(splash?.26:.02)&&dy>=-(reach+.23*extra);
+  return dx===0&&dy<=((TOWERS[tower.type].properties?.[0]??tower.type)==='cannon'?.26:.02)&&dy>=-(reach+.23*extra);
 }
 export function startBattle(state, plan) {
   const queue=plan.columns.flatMap((entries,lane)=>entries.map((type,index)=>({
@@ -246,6 +276,6 @@ export function finish(state,battle,total) {
   const outcome=hp===0?'loss':state.wave+1===total?'win':null;
   const wave=state.wave+Number(!outcome);
   const intermission=!outcome&&state.mode==='campaign'&&wave%STAGE_SIZE===0;
-  const checkpoint=intermission?{wave,board:state.board,merges:state.merges}:state.checkpoint;
+  const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold:state.gold}:state.checkpoint;
   return {...state,last,hp:intermission?5:hp,outcome,wave,used:false,intermission,checkpoint};
 }

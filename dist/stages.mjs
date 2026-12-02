@@ -1,4 +1,4 @@
-import {ELEMENT_TYPES,HYBRID_RECIPES} from './towers.mjs';
+import {ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs';
 
 const TYPES = {a:'foot', b:'shield', c:'runner'};
 
@@ -76,7 +76,7 @@ export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map((plan,index
   const [healthScale,speedScale]=THREAT[stage];
   const supportGrade=stage>=3&&index===9?3:stage>0&&[0,4,7,9].includes(index)?2:1;
   const supportTier=stage>=2&&index===9?3:stage>=1&&[0,4,7,9].includes(index)?2:1;
-  const pool=supportTier===3?[...ELEMENT_TYPES,...HYBRID_RECIPES.map(recipe=>recipe[2])]:ELEMENT_TYPES;
+  const pool=supportTier===3?RANKED_TYPES:ELEMENT_TYPES;
   const offset=(stage*3+index*2)%pool.length;
   const offers=supportTier===1?['arrow']:[pool[offset],pool[(offset+1)%pool.length]];
   return {...plan,offers,healthScale,speedScale,supportGrade,supportTier};
