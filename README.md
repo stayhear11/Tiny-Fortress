@@ -19,3 +19,7 @@ python3 server.py
 - **오늘의 요새**는 한국 시간 날짜를 기준으로 적 편성과 지원 후보를 정합니다.
 
 진행은 웨이브를 끝낼 때 브라우저에 모드별로 저장합니다. 전투 판정과 저장은 브라우저에서 처리하고 Python은 PWA 파일을 제공합니다.
+
+## 버전과 변경 이력
+
+현재 버전은 [dist/version.js](dist/version.js)의 `GAME_VERSION`에서 확인할 수 있습니다. 개선마다 `MAJOR.MINOR.PATCH` 버전을 갱신하고 [CHANGELOG.md](CHANGELOG.md)에 변경점을 기록합니다. 변경 유형별 기준은 [AGENTS.md](AGENTS.md)에 있습니다.

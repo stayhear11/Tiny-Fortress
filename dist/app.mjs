@@ -261,4 +261,4 @@ document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();})
 update();
 say(preparationMessage());
 requestAnimationFrame(tick);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('오프라인 캐시 등록 실패',error));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error=>console.warn('오프라인 캐시 등록 실패',error));

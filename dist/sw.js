@@ -1,12 +1,15 @@
-const CACHE='one-tile-fortress-v1-2';
+importScripts('./version.js');
+
+const CACHE_PREFIX='one-tile-fortress-';
+const CACHE=CACHE_PREFIX+GAME_VERSION;
 const ASSETS=['./','./style.css','./app.mjs','./board.mjs','./engine.mjs','./manifest.webmanifest',
   ...['bow','cannon','frost','foot','shield','runner'].map(type=>'./art/'+type+'.webp'),
   './art/icon-192.png','./art/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(
-  caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())
+  caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())
 ));
 self.addEventListener('activate',event=>event.waitUntil(
-  caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('one-tile-fortress-')&&key!==CACHE).map(key=>caches.delete(key))))
+  caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==CACHE).map(key=>caches.delete(key))))
     .then(()=>self.clients.claim())
 ));
 self.addEventListener('fetch',event=>{
