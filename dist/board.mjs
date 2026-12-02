@@ -1,5 +1,5 @@
-import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.9.0';
-import {drawTower} from './tower-art.mjs?v=0.9.0';
+import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.4';
+import {drawTower} from './tower-art.mjs?v=0.4.4';
 import {MAP_SIZE,ROAD,ROAD_LENGTH,roadPoint,towerPoint} from './map.mjs';
 
 const ORIGIN=82, TILE=80, BOARD_PIXELS=492;

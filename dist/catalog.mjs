@@ -1,6 +1,6 @@
 import {TOWERS,ELEMENT_TYPES,title} from './towers.mjs';
-import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.9.0';
-import {towerArtMarkup} from './tower-art.mjs?v=0.9.0';
+import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.4.4';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.4';
 
 const byId=id=>document.getElementById(id);
 const detail=byId('detail');
