@@ -1,19 +1,19 @@
-import {TOWERS,ENEMIES,inRange,towerStats} from './engine.mjs?v=0.4.22';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.22';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.22';
+import {TOWERS,ENEMIES,inRange,towerStats} from './engine.mjs?v=0.4.23';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.23';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.23';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
 const SLAT_SPACING=14, BELT_CYCLE=SLAT_SPACING*4;
-const TREAD_WIDTH=28, TURN_RADIUS=20, END_RADIUS=10;
+const TREAD_WIDTH=28, TURN_RADIUS=20;
 const beltPoints=ROAD.map(project);
 let routeDistance=0;
 const beltSegments=beltPoints.slice(1).map((end,i)=>{
   const start=beltPoints[i];
   const length=distance(start,end);
   const angle=Math.atan2(end.y-start.y,end.x-start.x);
-  const lead=i===0?END_RADIUS:TURN_RADIUS;
-  const tail=i===beltPoints.length-2?END_RADIUS:TURN_RADIUS;
+  const lead=i===0?0:TURN_RADIUS;
+  const tail=i===beltPoints.length-2?0:TURN_RADIUS;
   const segment={start,offset:routeDistance,length,angle,lead,tail};
   routeDistance+=length;
   return segment;
@@ -136,20 +136,10 @@ function drawBeltFrame(ctx){
     }
   }
 
-  for(const [index,angle,color] of [[0,beltSegments[0].angle,'#98e0b2'],
-    [beltPoints.length-1,beltSegments.at(-1).angle,'#ff9b79']]){
-    const {x,y}=beltPoints[index];
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(angle);
-    box(ctx,-10,-23,20,46,5,'#232825','#ae916b');
-    const roller=ctx.createLinearGradient(-8,0,8,0);
-    for(const [position,shade] of [[0,'#463e30'],[.37,'#d4ba8d'],[.58,'#a38861'],[1,'#392e23']]){
-      roller.addColorStop(position,shade);
-    }
-    box(ctx,-8,-14,16,28,3,roller);
-    for(const y of [-18,18])ellipse(ctx,0,y,2.8,2.8,color);
-    ctx.restore();
+  for(const [index,color] of [[0,'#98e0b2'],
+    [beltPoints.length-1,'#ff9b79']]){
+    const {y}=beltPoints[index];
+    for(const offset of [-20,20])ellipse(ctx,9,y+offset,2.8,2.8,color);
   }
 }
 
@@ -230,7 +220,7 @@ export function createBoard(canvas){
   frame.setProperty('--grid-top',100*ORIGIN_Y/HEIGHT+'%');
   frame.setProperty('--grid-width',100*TILE*MAP_SIZE/WIDTH+'%');
   frame.setProperty('--grid-height',100*TILE*MAP_SIZE/HEIGHT+'%');
-  frame.setProperty('--exit-left',100*exit.x/WIDTH+'%');
+  frame.setProperty('--exit-left',100*18/WIDTH+'%');
   frame.setProperty('--exit-top',100*exit.y/HEIGHT+'%');
   let resolutionDirty=true, previousDpr=0;
   let beltTravel=0, beltStart=0, beltBattle=null;

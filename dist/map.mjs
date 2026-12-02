@@ -1,13 +1,16 @@
 // Coordinates are measured in tile widths from the top-left deployment cell.
 export const MAP_SIZE=4;
 export const FIELD={width:576,height:464,tile:76,originX:136,originY:80};
+const OFFSCREEN_LEFT=(-FIELD.originX-32)/FIELD.tile;
 export const ROAD=[
+  {x:OFFSCREEN_LEFT,y:1.14},
   {x:-1.32,y:1.14},
   {x:-1.32,y:-.55},
   {x:5.32,y:-.55},
   {x:5.32,y:4.55},
   {x:-1.32,y:4.55},
   {x:-1.32,y:2.86},
+  {x:OFFSCREEN_LEFT,y:2.86},
 ];
 const segments=ROAD.slice(1).map((to,i)=>{
   const from=ROAD[i];

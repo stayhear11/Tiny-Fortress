@@ -1,5 +1,5 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.22';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.22';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.23';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.23';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
 export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
@@ -179,7 +179,7 @@ export function spawnOrder(plan) {
 export function startBattle(state, plan) {
   const queue=spawnOrder(plan);
   const battle={hp:state.hp,healthScale:plan.healthScale??1,beltSpeed:BASE_BELT_SPEED*(plan.speedScale??1),
-    time:0,queue,enemies:[],events:[],done:false,towers:[]};
+    clearGold:plan.clearGold??CLEAR_GOLD,time:0,queue,enemies:[],events:[],done:false,towers:[]};
   syncBattleTowers(battle,state.board);
   return battle;
 }
@@ -293,7 +293,7 @@ export function finish(state,battle,total) {
   const outcome=hp===0?'loss':state.wave+1===total?'win':null;
   const wave=state.wave+Number(!outcome);
   const intermission=!outcome&&state.mode==='campaign'&&wave%STAGE_SIZE===0;
-  const gold=state.gold+(battle.done&&hp>0?CLEAR_GOLD:0);
+  const gold=state.gold+(battle.done&&hp>0?(battle.clearGold??CLEAR_GOLD):0);
   const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold}:state.checkpoint;
   return {...state,hp:intermission?5:hp,outcome,wave,intermission,checkpoint,gold};
 }

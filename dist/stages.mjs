@@ -7,9 +7,9 @@ export function wave(...lanes) {
 export const STAGE_WAVES = [
   [
     wave('aa','','',''),
+    {...wave('aaa','','',''),clearGold:50},
+    wave('aaaa','','',''),
     wave('b','','',''),
-    wave('b','','','aaa'),
-    wave('','c','','aa'),
     wave('','acc','aa',''),
     wave('bb','','c','aa'),
     wave('','b','ccc','ab'),
