@@ -1,6 +1,6 @@
-import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.12';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.12';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.12';
+import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.13';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.13';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.13';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -213,7 +213,7 @@ export function createBoard(canvas){
       const fired=active.get(effect.cell)??state.board[effect.cell];
       const size=TILE-11+(fired?.tier??1)*2;
       // Keep the launch origin attached to the shot angle and initial recoil, not the current head angle.
-      const from=fired?towerShotOrigin(fired,origin.x,origin.y,size,effect.aim,towerRecoil(fired,size,0)):origin;
+      const from=fired?towerShotOrigin(fired,origin.x,origin.y,size,effect.aim,towerRecoil(fired,size,0),effect.muzzleIndex??0):origin;
       const t=Math.min(1,q*3);
       const tip={x:from.x+(x-from.x)*t,y:from.y+(y-from.y)*t};
       ctx.globalAlpha=1-q;

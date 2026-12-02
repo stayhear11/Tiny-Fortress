@@ -20,3 +20,13 @@
 .tower-art--flame-t02::before{background-image:url("./art/towers/flame-t02-body.webp")}
 .tower-art--cannon-t02::before{background-image:url("./art/towers/cannon-t02-base.webp")}
 .tower-art--cannon-t02::after{background-image:url("./art/towers/cannon-t02-head.webp")}
+
+/* Tier 3: one 5-column base/body atlas per primary and shared aimed heads. */
+.tower-art--atlas::before{background-size:500% 100%;background-position:var(--atlas-x) center}
+.tower-art--bow-bow-t03::before,.tower-art--bow-frost-t03::before,.tower-art--bow-cannon-t03::before,.tower-art--bow-lightning-t03::before,.tower-art--bow-flame-t03::before{background-image:url("./art/towers/t03-bow-bases.webp")}
+.tower-art--bow-bow-t03::after,.tower-art--bow-frost-t03::after,.tower-art--bow-cannon-t03::after,.tower-art--bow-lightning-t03::after,.tower-art--bow-flame-t03::after{background-image:url("./art/towers/t03-bow-head.webp")}
+.tower-art--frost-bow-t03::before,.tower-art--frost-frost-t03::before,.tower-art--frost-cannon-t03::before,.tower-art--frost-lightning-t03::before,.tower-art--frost-flame-t03::before{background-image:url("./art/towers/t03-frost-bases.webp")}
+.tower-art--cannon-bow-t03::before,.tower-art--cannon-frost-t03::before,.tower-art--cannon-cannon-t03::before,.tower-art--cannon-lightning-t03::before,.tower-art--cannon-flame-t03::before{background-image:url("./art/towers/t03-cannon-bases.webp")}
+.tower-art--cannon-bow-t03::after,.tower-art--cannon-frost-t03::after,.tower-art--cannon-cannon-t03::after,.tower-art--cannon-lightning-t03::after,.tower-art--cannon-flame-t03::after{background-image:url("./art/towers/t03-cannon-head.webp")}
+.tower-art--lightning-bow-t03::before,.tower-art--lightning-frost-t03::before,.tower-art--lightning-cannon-t03::before,.tower-art--lightning-lightning-t03::before,.tower-art--lightning-flame-t03::before{background-image:url("./art/towers/t03-lightning-bases.webp")}
+.tower-art--flame-bow-t03::before,.tower-art--flame-frost-t03::before,.tower-art--flame-cannon-t03::before,.tower-art--flame-lightning-t03::before,.tower-art--flame-flame-t03::before{background-image:url("./art/towers/t03-flame-bases.webp")}

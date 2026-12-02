@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.12';
-import {createBoard} from './board.mjs?v=0.4.12';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.12';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.13';
+import {createBoard} from './board.mjs?v=0.4.13';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.13';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -18,6 +18,7 @@ function restore(mode,key) {
 const savedMode=store.get('active');
 let state=restore(Object.hasOwn(MODES,savedMode)?savedMode:'campaign',dateKey());
 let selected=null,hover=null,undoSnapshot=null,battle=null,effects=[];
+const shotVisualIndex=new Map();
 let lastFrame=performance.now(),combatTime=0;
 const cells=[], gate=byId('gate');
 const cellsLayer=byId('cells'), dragTower=byId('dragTower');
@@ -325,6 +326,7 @@ byId('launch').onclick=()=>{
   selected=null;
   battle=startBattle(state,currentWave());
   effects=[];
+  shotVisualIndex.clear();
   combatTime=0;
   say('적이 성문으로 진군합니다.');
   updateHud();updateControls();updateReport();
@@ -351,7 +353,9 @@ function tick(now) {
       combatTime-=1/60;
       step(battle,1/60);
       for(const event of battle.events){
-        effects.push({...event,ms:now});
+        const muzzleIndex=event.kind==='shot'?(shotVisualIndex.get(event.cell)??0):0;
+        if(event.kind==='shot')shotVisualIndex.set(event.cell,muzzleIndex+1);
+        effects.push({...event,ms:now,muzzleIndex});
         if(event.kind==='leak'){
           gate.classList.remove('flash');
           void gate.offsetWidth;
@@ -416,6 +420,7 @@ function resetView(next) {
   selected=null;
   hover=null;
   effects=[];
+  shotVisualIndex.clear();
   gate.classList.remove('flash');
   save();
   update();say(preparationMessage());
