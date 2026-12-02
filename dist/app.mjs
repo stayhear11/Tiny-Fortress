@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.6';
-import {createBoard} from './board.mjs?v=0.4.6';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.6';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.7';
+import {createBoard} from './board.mjs?v=0.4.7';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.7';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -178,15 +178,16 @@ function updateControls() {
   const offers=byId('offers');
   const wave=currentWave();
   const {offers:options,supportGrade,supportTier}=wave;
-  byId('reinforcementCount').textContent=state.used?'배치 완료':full?'빈칸 없음':options.length>1?'택 1':'';
   offers.hidden=state.used;
-  offers.closest('.controls').classList.toggle('compact-ready',state.used||options.length===1);
   const offerGrade=grade(supportGrade);
   const offerKey=[...options,supportTier,supportGrade].join(',');
   if(offers.dataset.types!==offerKey) {
     offers.dataset.types=offerKey;
-    offers.innerHTML=options.map(type=>'<button class="offer" data-type="'+type+'">'+towerArtMarkup(supportTower(type,wave))+'<span>'+
-      title(supportTower(type,wave))+'<small class="grade" style="--grade:'+offerGrade.color+'">'+supportTier+'단계 · '+offerGrade.name+'</small></span></button>').join('');
+    offers.innerHTML=options.map(type=>{
+      const tower=supportTower(type,wave);
+      return '<button class="offer" data-type="'+type+'" aria-label="지원 '+towerLabel(tower)+'">'+towerArtMarkup(tower)+
+        '<span class="offer-name" style="--grade:'+offerGrade.color+'"><small>지원</small>'+title(tower)+'</span></button>';
+    }).join('');
   }
   for(const button of offers.querySelectorAll('button')){
     button.disabled=locked||state.used||full;
@@ -218,7 +219,7 @@ function updateControls() {
   selectionInfo.hidden=!fusion;
   selectionInfo.textContent=fusion??'';
   towerDetails(placed,locked);
-  byId('gold').textContent=state.gold+' 골드';
+  byId('gold').textContent=state.gold.toLocaleString('ko-KR');
   byId('buyTower').disabled=locked||full||state.gold<ARROW_PRICE;
   byId('undo').disabled=locked||history.length===0;
   byId('launch').disabled=Boolean(battle);
@@ -235,7 +236,10 @@ function reportList(entries) {
 }
 function updateReport() {
   const entries=battle?.lost??state.last;
-  byId('report').hidden=entries.length===0;
+  const report=byId('report');
+  report.hidden=entries.length===0;
+  report.textContent='성문 피해 −'+entries.length;
+  report.setAttribute('aria-label',report.textContent+' · 피해 기록 열기');
 }
 byId('report').onclick=()=>{
   const entries=battle?.lost??state.last;
@@ -303,7 +307,7 @@ byId('buyTower').onclick=()=>{
   remember();
   selected=state.board.indexOf(null);
   state=next;
-  say('화살탑 구매 · −'+ARROW_PRICE+' 골드');
+  say('타워 건설 · −'+ARROW_PRICE+' 골드');
   updateControls();
 };
 byId('undo').onclick=()=>{
@@ -333,7 +337,7 @@ function finishBattle() {
   history=[];
   save();
   update();
-  const summary=count?'성문 피해 −'+count:'완벽 방어';
+  const summary=count?'방어 종료':'완벽 방어';
   const result=state.outcome||state.intermission?preparationMessage():summary;
   say(result+(reward?' · +'+reward+' 골드':''));
   if(state.outcome)showResult();
@@ -352,7 +356,6 @@ function tick(now) {
           gate.classList.remove('flash');
           void gate.offsetWidth;
           gate.classList.add('flash');
-          say('출구 돌파 · 성문 체력 −1');
           updateHud();updateReport();
         }
       }
@@ -382,7 +385,7 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
-  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 빈칸에 화살탑을 구매할 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
+  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설로 빈칸에 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
 byId('menu').onclick=showModes;
 navigation.querySelector('a').addEventListener('click',()=>{navigation.open=false;});
 document.addEventListener('pointerdown',event=>{
