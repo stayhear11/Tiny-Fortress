@@ -8,8 +8,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./art/icon-192.png">
 <link rel="apple-touch-icon" href="./art/icon-192.png">
-<link rel="stylesheet" href="./style.css">
-<link rel="stylesheet" href="./tower-art.css?v=0.8.1">
+<link rel="stylesheet" href="./style.css?v=0.9.0">
+<link rel="stylesheet" href="./tower-art.css?v=0.9.0">
 <title>한 칸 요새</title>
 </head>
 <body>
@@ -26,11 +26,11 @@
 <div class="layout">
   <section class="theater" aria-label="전장">
     <div class="scouting"><h2>이번 웨이브</h2><div id="scout" class="scout"></div></div>
-    <div class="board-frame">
+    <div class="board-slot"><div class="board-frame">
       <canvas id="field" width="492" height="492" aria-label="왼쪽 위 입구에서 4×4 설치 구역 외곽을 따라 왼쪽 아래 출구로 이어지는 전장"></canvas>
       <div id="cells" class="cells" aria-label="포탑 배치 칸"></div>
       <span id="gate" class="gate" aria-hidden="true">−1</span>
-    </div>
+    </div></div>
     <p id="fieldStatus" class="field-status" role="status"></p>
   </section>
   <aside class="controls" aria-label="준비 및 출격">
@@ -48,6 +48,6 @@
 </main>
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.8.1"></script>
+<script type="module" src="./app.mjs?v=0.9.0"></script>
 </body>
 </html>

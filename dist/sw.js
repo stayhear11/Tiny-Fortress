@@ -3,7 +3,7 @@ importScripts('./version.js');
 const CACHE_PREFIX='one-tile-fortress-';
 const CACHE=CACHE_PREFIX+GAME_VERSION;
 const CATALOG='./towers.html';
-const ASSETS=['./',CATALOG,'./catalog.css?v='+GAME_VERSION,'./catalog.mjs?v='+GAME_VERSION,'./tower-art.css?v='+GAME_VERSION,'./tower-art.mjs?v='+GAME_VERSION,'./style.css','./app.mjs?v='+GAME_VERSION,'./board.mjs?v='+GAME_VERSION,'./engine.mjs','./stages.mjs','./map.mjs','./towers.mjs','./manifest.webmanifest',
+const ASSETS=['./',CATALOG,'./catalog.css?v='+GAME_VERSION,'./catalog.mjs?v='+GAME_VERSION,'./tower-art.css?v='+GAME_VERSION,'./tower-art.mjs?v='+GAME_VERSION,'./style.css?v='+GAME_VERSION,'./app.mjs?v='+GAME_VERSION,'./board.mjs?v='+GAME_VERSION,'./engine.mjs?v='+GAME_VERSION,'./stages.mjs','./map.mjs','./towers.mjs','./manifest.webmanifest',
   ...['bow','cannon','frost','lightning','flame','foot','shield','runner'].map(type=>'./art/'+type+'.webp'),
   './art/tower-bases-2x.webp','./art/tower-heads-2x.webp',
   './art/icon-192.png','./art/icon-512.png'];

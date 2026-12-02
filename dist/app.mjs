@@ -1,7 +1,7 @@
-import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs';
-import {createBoard} from './board.mjs?v=0.8.1';
-import {towerArtMarkup} from './tower-art.mjs?v=0.8.1';
+import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.9.0';
+import {createBoard} from './board.mjs?v=0.9.0';
+import {towerArtMarkup} from './tower-art.mjs?v=0.9.0';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal');
@@ -180,6 +180,7 @@ function updateControls() {
   const {offers:options,supportGrade,supportTier}=wave;
   byId('reinforcementCount').textContent=state.used?'배치 완료':full?'빈칸 없음':options.length>1?'둘 중 하나':'지원 1기';
   offers.classList.toggle('single-offer',options.length===1);
+  offers.classList.toggle('is-used',state.used);
   const offerGrade=grade(supportGrade);
   const offerKey=[...options,supportTier,supportGrade].join(',');
   if(offers.dataset.types!==offerKey) {
@@ -215,6 +216,7 @@ function updateControls() {
   const dragged=gesture?.dragging?state.board[source]:placed;
   const target=dragged&&Number.isInteger(hover)&&hover!==source?state.board[hover]:null;
   const fusion=canFuse(dragged,target)?fusionPreview(dragged,target):null;
+  byId('selectionInfo').classList.toggle('is-fusion',Boolean(fusion));
   byId('selectionInfo').textContent=locked?(battle?'배치 확정 · 자동 전투 진행 중':'전투 종료'):
     fusion??(placed?'다른 타일로 드래그하거나 눌러 이동·합성하세요.':
     current?towerLabel(current)+' · '+describeTower(current):
@@ -329,13 +331,16 @@ byId('launch').onclick=()=>{
 };
 function finishBattle() {
   const count=battle.lost.length;
+  const previousGold=state.gold;
   state=finish(state,battle,plan().length);
+  const reward=state.gold-previousGold;
   battle=null;
   history=[];
   save();
   update();
   const summary=count?'성문 피해 −'+count:'완벽 방어';
-  say(state.outcome||state.intermission?preparationMessage():summary+' · '+preparationMessage());
+  const result=state.outcome||state.intermission?preparationMessage():summary;
+  say(result+(reward?' · +'+reward+' 골드':''));
   if(state.outcome)showResult();
 }
 function tick(now) {
@@ -381,7 +386,7 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
-  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 판매 골드로 빈칸에 화살탑을 구매할 수 있습니다.</p>');
+  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 빈칸에 화살탑을 구매할 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
 byId('menu').onclick=showModes;
 function showModes() {
   const today=dateKey();
@@ -413,7 +418,7 @@ function showResult() {
     grade(t.rarity).color+'">'+t.tier+'단계 · '+grade(t.rarity).name+'</span>':'')+'</div>').join('');
   const retry=state.outcome==='loss'&&state.checkpoint?'스테이지 '+stage.number+' 다시 도전':'처음부터 다시 도전';
   openModal('<h2>'+(state.outcome==='win'?'요새 방어 성공':'성문 함락')+'</h2><p>'+position+stage.wave+' / '+stage.size+
-    '웨이브 · 남은 성문 체력 '+state.hp+' / 5</p><div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
+    '웨이브 · 남은 성문 체력 '+state.hp+' / 5 · '+state.gold+' 골드</p><div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
     (state.last.length?reportList(state.last):'')+'<div class="modal-options"><button data-action="retry">'+retry+
     '</button><button data-action="modes">모드 선택</button></div>');
 }

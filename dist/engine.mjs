@@ -6,6 +6,10 @@ export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.
 
 export const MAX_TIER=5;
 export const ARROW_PRICE=100;
+export const STARTING_GOLD=100;
+export const CLEAR_GOLD=25;
+export const DEFEAT_GOLD=5;
+const SAVE_SCHEMA=6;
 export const salePercent=tower=>50+20*(tower.rarity-1);
 export const salePrice=tower=>Math.floor(ARROW_PRICE*2**(tower.tier-1)*salePercent(tower)/100);
 
@@ -98,7 +102,7 @@ const newSeed = (mode,key) => mode==='daily' ? Number(key.replaceAll('-','')) : 
 export function newGame(mode='campaign', key=dateKey()) {
   const board=Array(16).fill(null);
   if(mode==='drill') board[11]={type:'arrow',tier:1,rarity:1};
-  return {schema:5,mode,key,wave:0,hp:5,board,gold:0,used:false,last:[],outcome:null,
+  return {schema:SAVE_SCHEMA,mode,key,wave:0,hp:5,board,gold:STARTING_GOLD,used:false,last:[],outcome:null,
     seed:newSeed(mode,key),merges:0,intermission:false,checkpoint:null};
 }
 
@@ -128,9 +132,11 @@ export function restoreGame(saved,mode,key) {
     saved.wave<0||saved.wave>=wavesFor(mode,key).length||!Number.isInteger(saved.hp)||saved.hp<0||saved.hp>5) return newGame(mode,key);
   const last=Array.isArray(saved.last)?saved.last:[];
   const checkpointBoard=migrateBoard(saved.checkpoint?.board);
-  const gold=Number.isSafeInteger(saved.gold)&&saved.gold>=0?saved.gold:0;
-  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,gold:saved.checkpoint.gold??0}:null;
-  const migrated={...newGame(mode,key),...saved,schema:5,board,last,checkpoint,gold};
+  const legacyGrant=(saved.schema??0)<SAVE_SCHEMA?STARTING_GOLD:0;
+  const balance=value=>(Number.isSafeInteger(value)&&value>=0?value:0)+legacyGrant;
+  const gold=balance(saved.gold);
+  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,gold:balance(saved.checkpoint.gold)}:null;
+  const migrated={...newGame(mode,key),...saved,schema:SAVE_SCHEMA,board,last,checkpoint,gold};
   if(!saved.schema&&mode==='campaign'&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
     return finish({...migrated,outcome:null},{lost:last,hp:saved.hp},CAMPAIGN.length);
   }
@@ -283,6 +289,8 @@ export function finish(state,battle,total) {
   const outcome=hp===0?'loss':state.wave+1===total?'win':null;
   const wave=state.wave+Number(!outcome);
   const intermission=!outcome&&state.mode==='campaign'&&wave%STAGE_SIZE===0;
-  const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold:state.gold}:state.checkpoint;
-  return {...state,last,hp:intermission?5:hp,outcome,wave,used:false,intermission,checkpoint};
+  const reward=hp>0&&Number.isInteger(battle.defeated)?CLEAR_GOLD+battle.defeated*DEFEAT_GOLD:0;
+  const gold=state.gold+reward;
+  const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold}:state.checkpoint;
+  return {...state,last,hp:intermission?5:hp,outcome,wave,used:false,intermission,checkpoint,gold};
 }
