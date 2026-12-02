@@ -1,0 +1,42 @@
+{
+  "assets": {
+    "arrow-t01": {
+      "alpha_radius": [
+        0.4282276336833017,
+        0.4032339968926231
+      ],
+      "angle_recoil_cases": 720,
+      "result": "PASS"
+    },
+    "bow-t02": {
+      "alpha_radius": [
+        0.4468859264398466,
+        0.42188657391531204
+      ],
+      "angle_recoil_cases": 720,
+      "result": "PASS"
+    },
+    "frost-t02": {
+      "alpha_edges": "clear",
+      "result": "PASS"
+    },
+    "lightning-t02": {
+      "alpha_edges": "clear",
+      "result": "PASS"
+    },
+    "flame-t02": {
+      "alpha_edges": "clear",
+      "result": "PASS"
+    }
+  },
+  "sha256": {
+    "arrow-t01-base.webp": "5fba43608d269fe7ebd5eda8b3cb15dc2101e9ad3d2e551522b24ad1bc971723",
+    "arrow-t01-head.webp": "861e136fa5cf18d96bb3dffa38d755e759c7dff0aef514167c5c3efb8d89619d",
+    "bow-t02-base.webp": "e6bd917a4df7f6405931bd3d3c197eb8451becdb542eb26dce8028c8778c798f",
+    "bow-t02-head.webp": "fee1d15074cd0d42a92f98c6d658e7198050fd36ef406a140e37568b75ab86dc",
+    "frost-t02-body.webp": "7491e2f2b692194e0a60e90760adc28434ee4d5639ffab9376d5f59c3a9707b5",
+    "lightning-t02-body.webp": "aadec6aafded1c39035cea1507492412c0db130c04eb73f4b59604f4f24fe3c2",
+    "flame-t02-body.webp": "f713cd78f20c0729fc658385bada802af06f374799aba09170e6dc0d517e66fc"
+  },
+  "cannon": "unchanged previous validation"
+}

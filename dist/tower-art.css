@@ -8,6 +8,15 @@
 .tower-card .tower-art{width:min(100%,108px);max-width:100%}
 .design .tower-art{width:min(100%,213px);margin:auto}
 
-/* Pilot uses the same separated art in every UI preview. Keep the existing atlas as background fallback. */
-.tower-art--cannon-preview::before{background-image:url("./art/towers/cannon-t02-base.webp");background-size:100% 100%;background-position:center}
-.tower-art--cannon-preview::after{background-image:url("./art/towers/cannon-t02-head.webp");background-size:100% 100%;background-position:center}
+/* Shared AI asset path for catalog, support, merge, drag and result previews. */
+.tower-art--ai::before,.tower-art--ai::after{background-size:100% 100%;background-position:center}
+.tower-art--fixed::after{display:none}
+.tower-art--arrow-t01::before{background-image:url("./art/towers/arrow-t01-base.webp")}
+.tower-art--arrow-t01::after{background-image:url("./art/towers/arrow-t01-head.webp")}
+.tower-art--bow-t02::before{background-image:url("./art/towers/bow-t02-base.webp")}
+.tower-art--bow-t02::after{background-image:url("./art/towers/bow-t02-head.webp")}
+.tower-art--frost-t02::before{background-image:url("./art/towers/frost-t02-body.webp")}
+.tower-art--lightning-t02::before{background-image:url("./art/towers/lightning-t02-body.webp")}
+.tower-art--flame-t02::before{background-image:url("./art/towers/flame-t02-body.webp")}
+.tower-art--cannon-t02::before{background-image:url("./art/towers/cannon-t02-base.webp")}
+.tower-art--cannon-t02::after{background-image:url("./art/towers/cannon-t02-head.webp")}

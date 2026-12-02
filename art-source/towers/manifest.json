@@ -1,0 +1,192 @@
+{
+  "1:arrow": {
+    "type": "arrow",
+    "tier": 1,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "source": {
+      "size": [
+        1774,
+        887
+      ],
+      "span": 480,
+      "centers": {
+        "base": [
+          224,
+          215
+        ],
+        "head": [
+          665,
+          264
+        ]
+      }
+    },
+    "base": "./art/towers/arrow-t01-base.webp",
+    "head": "./art/towers/arrow-t01-head.webp",
+    "muzzles": [
+      [
+        0.5,
+        0.07083333333333336
+      ]
+    ],
+    "recoil": {
+      "distance": 0.025,
+      "durationMs": 150
+    }
+  },
+  "2:bow": {
+    "type": "bow",
+    "tier": 2,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "source": {
+      "size": [
+        1774,
+        887
+      ],
+      "span": 570,
+      "centers": {
+        "base": [
+          1108,
+          211
+        ],
+        "head": [
+          1552,
+          271
+        ]
+      }
+    },
+    "base": "./art/towers/bow-t02-base.webp",
+    "head": "./art/towers/bow-t02-head.webp",
+    "muzzles": [
+      [
+        0.5,
+        0.05263157894736842
+      ]
+    ],
+    "recoil": {
+      "distance": 0.025,
+      "durationMs": 150
+    }
+  },
+  "2:frost": {
+    "type": "frost",
+    "tier": 2,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "source": {
+      "size": [
+        1774,
+        887
+      ],
+      "span": 500,
+      "centers": {
+        "body": [
+          222,
+          645
+        ]
+      }
+    },
+    "body": "./art/towers/frost-t02-body.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "2:lightning": {
+    "type": "lightning",
+    "tier": 2,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "source": {
+      "size": [
+        1774,
+        887
+      ],
+      "span": 525,
+      "centers": {
+        "body": [
+          665,
+          646
+        ]
+      }
+    },
+    "body": "./art/towers/lightning-t02-body.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "2:flame": {
+    "type": "flame",
+    "tier": 2,
+    "mode": "fixed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "source": {
+      "size": [
+        1774,
+        887
+      ],
+      "span": 510,
+      "centers": {
+        "body": [
+          1108,
+          640
+        ]
+      }
+    },
+    "body": "./art/towers/flame-t02-body.webp",
+    "emitters": [
+      [
+        0.5,
+        0.5
+      ]
+    ]
+  },
+  "2:cannon": {
+    "type": "cannon",
+    "tier": 2,
+    "mode": "aimed",
+    "frameSize": 160,
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "muzzles": [
+      [
+        0.5,
+        0.09837962962962965
+      ]
+    ],
+    "recoil": {
+      "distance": 0.04,
+      "durationMs": 150
+    },
+    "base": "./art/towers/cannon-t02-base.webp",
+    "head": "./art/towers/cannon-t02-head.webp"
+  }
+}
