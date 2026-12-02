@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.21';
-import {createBoard} from './board.mjs?v=0.4.21';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.21';
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.22';
+import {createBoard} from './board.mjs?v=0.4.22';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.22';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -315,12 +315,17 @@ byId('launch').onclick=()=>{
   updateHud();updateControls();
 };
 function finishBattle() {
+  const previousGold=state.gold;
   state=finish(state,battle,plan().length);
+  const clearGold=state.gold-previousGold;
   battle=null;
   save();
   update();
-  say(preparationMessage());
-  if(state.outcome)showResult();
+  const reward=clearGold?'웨이브 클리어 · +'+clearGold+' 골드':'';
+  say(reward
+    ? reward+(state.intermission?' · 성문 수리 완료':'')
+    : preparationMessage());
+  if(state.outcome)showResult(reward);
 }
 function tick(now) {
   const dt=Math.min(1,(now-lastFrame)/1000);
@@ -421,14 +426,14 @@ function resetView(next) {
   save();
   update();say(preparationMessage());
 }
-function showResult() {
+function showResult(reward) {
   const stage=currentStage();
   const position=state.mode==='campaign'?'스테이지 '+stage.number+' / '+stage.count+' · ':'';
   const board=state.board.map(t=>'<div>'+ (t?towerArtMarkup(t)+'<span class="grade" style="--grade:'+
     grade(t.rarity).color+'">'+t.tier+'단계 · '+grade(t.rarity).name+'</span>':'')+'</div>').join('');
   const retry=state.outcome==='loss'&&state.checkpoint?'스테이지 '+stage.number+' 다시 도전':'처음부터 다시 도전';
   openModal('<h2>'+(state.outcome==='win'?'요새 방어 성공':'성문 함락')+'</h2><p>'+position+stage.wave+' / '+stage.size+
-    '웨이브 · 남은 성문 체력 '+state.hp+' / 5 · '+state.gold+' 골드</p><div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
+    '웨이브 · 남은 성문 체력 '+state.hp+' / 5 · '+state.gold+' 골드</p>'+(reward?'<p>'+reward+'</p>':'')+'<div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
     '<div class="modal-options"><button data-action="retry">'+retry+
     '</button><button data-action="modes">모드 선택</button></div>');
 }
