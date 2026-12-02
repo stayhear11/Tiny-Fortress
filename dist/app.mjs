@@ -1,8 +1,8 @@
 import {TOWERS,ENEMIES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.26';
-import {CAMPAIGN} from './stages.mjs?v=0.4.26';
-import {createBoard} from './board.mjs?v=0.4.26';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.26';
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.27';
+import {CAMPAIGN} from './stages.mjs?v=0.4.27';
+import {createBoard} from './board.mjs?v=0.4.27';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.27';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');

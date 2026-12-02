@@ -1,6 +1,6 @@
-import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.26';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.26';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.26';
+import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.27';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.27';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.27';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});

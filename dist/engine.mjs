@@ -1,8 +1,8 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.26';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.26';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.27';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.27';
 
-import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
-export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
+import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.27';
+export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.27';
 
 export const MAX_TIER=5;
 export const ARROW_PRICE=100;
@@ -65,10 +65,12 @@ const TIER_DAMAGE=[1,1.52,2.18,3.03,4.05];
 const growth = tower => tower.tier-1+.35*(tower.rarity-1);
 
 export function towerStats(tower) {
-  const {damage,cooldown,radius,reach}=TOWERS[tower.type];
+  const {damage,cooldown,radius,reach,properties}=TOWERS[tower.type];
+  const primary=properties?.[0]??tower.type;
+  const rangeGrowth=primary==='flame' ? .21 : radius ? .12 : .14;
   const extra=growth(tower);
   return {damage:damage*TIER_DAMAGE[tower.tier-1]*grade(tower.rarity).damage,cooldown:cooldown/(1+.06*extra),
-    range:radius?radius+.21*extra:reach+.23*extra};
+    range:(radius??reach)+rangeGrowth*extra};
 }
 
 export function mergeRoll(seed, count) {

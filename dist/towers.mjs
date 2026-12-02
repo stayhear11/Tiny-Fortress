@@ -4,13 +4,13 @@ const element = (names, damageType, attribute, asset, combat) => ({
 
 const elemental = {
   bow: element(['석궁탑','연노탑','공성 연노','요새 관통포'],'물리','관통','bow',
-    {damage:17,cooldown:.49,reach:2.35,pierce:2,color:'#80e0ae',description:'경로의 같은 직선 구간에서 적 둘을 관통하고 방패를 무시'}),
+    {damage:17,cooldown:.49,reach:1.80,pierce:2,color:'#80e0ae',description:'경로의 같은 직선 구간에서 적 둘을 관통하고 방패를 무시'}),
   frost: element(['냉기탑','빙결탑','극지탑','영구동토탑'],'마법','냉기','frost',
-    {damage:9,cooldown:.76,radius:1.37,slow:.52,color:'#7ad7ff',description:'주변의 적을 공격하고 강하게 감속'}),
+    {damage:9,cooldown:.76,radius:1.22,slow:.52,color:'#7ad7ff',description:'주변의 적을 공격하고 강하게 감속'}),
   cannon: element(['대포탑','곡사포대','중곡사포','공성 대포'],'물리','폭발','cannon',
-    {damage:31,cooldown:1.25,reach:2.5,splash:1.05,color:'#ffbd6c',description:'착탄 지점 주변에 폭발 피해'}),
+    {damage:31,cooldown:1.25,reach:1.90,splash:1.05,color:'#ffbd6c',description:'착탄 지점 주변에 폭발 피해'}),
   lightning: element(['전기탑','뇌전탑','폭뢰탑','천둥 첨탑'],'마법','전격','lightning',
-    {damage:20,cooldown:.75,reach:2.32,chain:3,color:'#bba8ff',description:'최대 3명에게 튕기는 연쇄 번개'}),
+    {damage:20,cooldown:.75,reach:1.72,chain:3,color:'#bba8ff',description:'최대 3명에게 튕기는 연쇄 번개'}),
   flame: element(['화염탑','화염기둥','용암탑','태양 화로'],'마법','화염','flame',
     {damage:11,cooldown:.72,radius:1.25,burn:11,color:'#ff9a75',description:'가까운 적을 태워 지속 피해'}),
 };
@@ -42,7 +42,7 @@ function rankedProfile(primary,secondary) {
 
 export const RANKED_TYPES=ELEMENT_TYPES.flatMap(primary=>ELEMENT_TYPES.map(secondary=>rankKey(primary,secondary)));
 export const TOWERS = {
-  arrow:{names:['화살탑'],damageType:'물리',attribute:'화살',assets:['bow'],damage:13,cooldown:.40,reach:2.12,
+  arrow:{names:['화살탑'],damageType:'물리',attribute:'화살',assets:['bow'],damage:13,cooldown:.40,reach:1.72,
     color:'#b2d5aa',description:'사거리 안의 적 하나에게 화살을 발사'},
   ...elemental,
   ...Object.fromEntries(RANKED_TYPES.map(key=>[key,rankedProfile(...key.split('-'))])),
