@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1619">
+<meta name="description" content="4×4 요새에서 네 갈래 진입로를 방어하는 모바일 전략 게임">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./art/icon-192.png">
+<link rel="apple-touch-icon" href="./art/icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<title>한 칸 요새</title>
+</head>
+<body>
+<main class="shell">
+<header class="top">
+  <div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>한 칸 요새</h1><p>모바일 전략 디펜스</p></div></div>
+  <div class="top-actions"><button id="help" class="icon" aria-label="게임 규칙">?</button><button id="menu" class="mode-button">모드 선택</button></div>
+</header>
+<section class="hud" aria-label="전투 상태">
+  <div class="hud-part"><span>성문 체력</span><div id="hearts" class="hearts"></div></div>
+  <div class="hud-part wave-info"><span id="modeName">10웨이브 도전</span><strong id="waveLabel"></strong><div id="progress" class="progress"></div></div>
+  <div class="phase" id="phase"></div>
+</section>
+<div class="layout">
+  <section class="theater" aria-label="전장">
+    <div class="section-title"><h2>적 진입 예고</h2><span>왼쪽부터 진입 순서</span></div>
+    <div id="scout" class="scout"></div>
+    <div class="board-frame">
+      <canvas id="field" width="760" height="832" aria-label="4×4 요새 전장"></canvas>
+      <div id="cells" class="cells" aria-label="포탑 배치 칸"></div>
+      <div id="gates" class="gates" aria-hidden="true"></div>
+    </div>
+    <p id="fieldStatus" class="field-status" role="status"></p>
+  </section>
+  <aside class="controls" aria-label="준비 및 출격">
+    <div class="section-title"><h2>지원 포탑</h2><span id="reinforcementCount"></span></div>
+    <div id="offers" class="offers"></div>
+    <p id="selectionInfo" class="selection" aria-live="polite"></p>
+    <div class="actions"><button id="undo" aria-label="마지막 배치 또는 합성 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div>
+    <div id="report" class="report" hidden></div>
+  </aside>
+</div>
+</main>
+<dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
