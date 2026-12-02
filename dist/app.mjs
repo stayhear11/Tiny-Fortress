@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,step,finish} from './engine.mjs?v=0.4.19';
-import {createBoard} from './board.mjs?v=0.4.19';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.19';
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.20';
+import {createBoard} from './board.mjs?v=0.4.20';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.20';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -30,10 +30,10 @@ for(let i=0;i<16;i++) {
   cell.dataset.index=i;
   cell.innerHTML='<span class="tile-tier" aria-hidden="true"></span><span class="tile-name" aria-hidden="true"></span>';
   cell.addEventListener('click',()=>useCell(i));
-  cell.addEventListener('pointerenter',()=>{if(!gesture){hover=i;if(!battle)updateControls();}});
-  cell.addEventListener('focus',()=>{hover=i;if(!battle)updateControls();});
-  cell.addEventListener('pointerleave',()=>{if(hover===i){hover=null;if(!battle)updateControls();}});
-  cell.addEventListener('blur',()=>{if(hover===i){hover=null;if(!battle)updateControls();}});
+  cell.addEventListener('pointerenter',()=>{if(!gesture){hover=i;updateControls();}});
+  cell.addEventListener('focus',()=>{hover=i;updateControls();});
+  cell.addEventListener('pointerleave',()=>{if(hover===i){hover=null;updateControls();}});
+  cell.addEventListener('blur',()=>{if(hover===i){hover=null;updateControls();}});
   cellsLayer.append(cell);
   cells.push(cell);
 }
@@ -49,7 +49,7 @@ cellsLayer.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||event.button!==0||gesture) return;
   suppressCellClick=false;
   const cell=event.target.closest('.cell');
-  if(!cell||cell.disabled||battle||state.outcome||placingTower) return;
+  if(!cell||cell.disabled||placingTower) return;
   const index=Number(cell.dataset.index);
   if(!state.board[index]) return;
   gesture={index,cell,id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false,target:null};
@@ -93,7 +93,7 @@ function finishGesture(event,drop) {
   cells[target]?.classList.remove('drop-fuse');
   dragTower.hidden=true;
   hover=null;
-  const destination=drop&&!battle&&!state.outcome?fusionTarget(event,index):null;
+  const destination=drop&&canEditBoard()?fusionTarget(event,index):null;
   if(destination!==null) applyFusion(index,destination);
   else updateControls();
 }
@@ -107,6 +107,7 @@ const plan=()=>activeWaves;
 const currentWave=()=>plan()[state.wave];
 const currentStage=()=>stageInfo(state.mode,state.wave,plan().length);
 const boardFull=()=>state.board.every(Boolean);
+const canEditBoard=()=>!state.outcome&&!battle?.done;
 const towerLabel=t=>title(t)+' · '+t.tier+'단계 · '+grade(t.rarity).name;
 function save() {
   store.set('active',state.mode);
@@ -114,6 +115,7 @@ function save() {
 }
 function say(message) {byId('fieldStatus').textContent=message;}
 function preparationMessage() {
+  if(battle)return '전투 중에도 타워를 건설하거나 합성할 수 있습니다.';
   if(state.outcome) return state.outcome==='win'?'성문을 지켰습니다.':'성문이 무너졌습니다.';
   if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
   if(state.mode==='drill') return [
@@ -174,12 +176,13 @@ function towerDetails(tower,locked) {
 }
 
 function updateControls() {
-  const locked=Boolean(battle||state.outcome);
+  const editingLocked=!canEditBoard();
+  const preparationLocked=Boolean(battle||state.outcome);
   const full=boardFull();
   cellsLayer.classList.toggle('placing-tower',placingTower);
   cells.forEach((button,i)=>{
     const tower=state.board[i];
-    button.disabled=locked;
+    button.disabled=editingLocked;
     button.toggleAttribute('data-occupied',Boolean(tower));
     const [tierTag,nameTag]=button.children;
     tierTag.hidden=nameTag.hidden=!tower;
@@ -202,38 +205,19 @@ function updateControls() {
   const selectionInfo=byId('selectionInfo');
   selectionInfo.hidden=!fusion;
   selectionInfo.textContent=fusion??'';
-  towerDetails(placed,locked);
+  towerDetails(placed,preparationLocked);
   byId('gold').textContent=state.gold.toLocaleString('ko-KR');
-  buyTower.disabled=locked||full||state.gold<ARROW_PRICE;
+  buyTower.disabled=editingLocked||full||state.gold<ARROW_PRICE;
   buyTower.setAttribute('aria-pressed',String(placingTower));
-  byId('undo').disabled=locked||!undoSnapshot;
+  byId('undo').disabled=preparationLocked||!undoSnapshot;
   byId('launch').disabled=Boolean(battle);
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
   byId('menu').disabled=Boolean(battle);
   byId('home').disabled=Boolean(battle);
 }
-function reportList(entries) {
-  const groups=new Map();
-  for(const e of entries) {
-    const label=ENEMIES[e.type].name+' · '+e.cause;
-    groups.set(label,(groups.get(label)??0)+1);
-  }
-  return '<ul>'+[...groups].map(([label,count])=>'<li>'+label+' <b>−'+count+'</b></li>').join('')+'</ul>';
-}
-function updateReport() {
-  const entries=battle?.lost??state.last;
-  const report=byId('report');
-  report.hidden=entries.length===0;
-  report.textContent='성문 피해 −'+entries.length;
-  report.setAttribute('aria-label',report.textContent+' · 피해 기록 열기');
-}
-byId('report').onclick=()=>{
-  const entries=battle?.lost??state.last;
-  openModal('<h2>출구 돌파 기록</h2>'+reportList(entries));
-};
-function update() {updateHud();renderScouting();updateControls();updateReport();}
+function update() {updateHud();renderScouting();updateControls();}
 function useCell(index) {
-  if(battle||state.outcome)return;
+  if(!canEditBoard())return;
   const tower=state.board[index];
   if(placingTower){
     if(tower){
@@ -242,8 +226,7 @@ function useCell(index) {
     }
     const next=buyArrow(state,index);
     if(!next)return;
-    remember();
-    state=next;
+    commitBoard(next);
     placingTower=false;
     selected=index;
     say('타워 건설 · −'+ARROW_PRICE+' 골드');
@@ -264,13 +247,27 @@ function remember() {
   undoSnapshot={board,merges,gold};
 }
 
+function commitBoard(next) {
+  if(battle){
+    const changed=new Set();
+    next.board.forEach((tower,cell)=>{
+      if(tower!==state.board[cell]){
+        changed.add(cell);
+        shotVisualIndex.delete(cell);
+      }
+    });
+    effects=effects.filter(effect=>effect.kind!=='shot'||!changed.has(effect.cell));
+    syncBattleTowers(battle,next.board);
+  }else remember();
+  state=next;
+}
+
 function applyFusion(source,index) {
   const board=fuseTowers(state.board,source,index,{
     roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
   });
   if(!board)return;
-  remember();
-  state={...state,board,merges:state.merges+1};
+  commitBoard({...state,board,merges:state.merges+1});
   selected=index;
   say(towerLabel(board[index])+' · 합성 완료');
   updateControls();
@@ -314,20 +311,15 @@ byId('launch').onclick=()=>{
   effects=[];
   shotVisualIndex.clear();
   combatTime=0;
-  say('적이 성문으로 진군합니다.');
-  updateHud();updateControls();updateReport();
+  say(preparationMessage());
+  updateHud();updateControls();
 };
 function finishBattle() {
-  const count=battle.lost.length;
-  const previousGold=state.gold;
   state=finish(state,battle,plan().length);
-  const reward=state.gold-previousGold;
   battle=null;
   save();
   update();
-  const summary=count?'방어 종료':'완벽 방어';
-  const result=state.outcome||state.intermission?preparationMessage():summary;
-  say(result+(reward?' · +'+reward+' 골드':''));
+  say(preparationMessage());
   if(state.outcome)showResult();
 }
 function tick(now) {
@@ -335,9 +327,10 @@ function tick(now) {
   lastFrame=now;
   if(battle&&!document.hidden){
     if(!battle.done)combatTime+=dt;
+    let earnedGold=0;
     while(combatTime>=1/60&&!battle.done){
       combatTime-=1/60;
-      step(battle,1/60);
+      earnedGold+=step(battle,1/60);
       for(const event of battle.events){
         const muzzleIndex=event.kind==='shot'?(shotVisualIndex.get(event.cell)??0):0;
         if(event.kind==='shot')shotVisualIndex.set(event.cell,muzzleIndex+1);
@@ -346,14 +339,18 @@ function tick(now) {
           gate.classList.remove('flash');
           void gate.offsetWidth;
           gate.classList.add('flash');
-          updateHud();updateReport();
+          updateHud();
         }
       }
     }
-    if(battle.done){
-      if(!battle.endedAt)battle.endedAt=now;
-      if(now-battle.endedAt>(battle.lost.length?700:420))finishBattle();
-    }
+    if(earnedGold)state={...state,gold:state.gold+earnedGold};
+    if(battle.done&&battle.endedAt===undefined){
+      battle.endedAt=now;
+      placingTower=false;
+      if(gesture)finishGesture({pointerId:gesture.id},false);
+      updateControls();
+    }else if(earnedGold)updateControls();
+    if(battle.done&&now-battle.endedAt>(battle.hp<state.hp?700:420))finishBattle();
   }
   effects=effects.filter(e=>now-e.ms<780);
   renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now);
@@ -371,12 +368,12 @@ const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWE
 byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '<p>적은 왼쪽 입구에서 위로 올라가 설치 구역의 네 면을 돌아 왼쪽 출구로 나갑니다. 포탑을 선택하면 닿는 길이 밝아집니다.</p>'+
   '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 건설한 포탑은 위치가 고정됩니다. 합성한 포탑은 대상 칸에 남습니다.</p>'+
-  '<p>준비 중 가장 최근 행동만 한 번 되돌릴 수 있습니다. 출격하면 준비 중 행동이 확정됩니다.</p>'+
+  '<p>전투 중에도 타워를 건설하고 합성할 수 있습니다. 되돌리기는 준비 중 가장 최근 행동에만 쓸 수 있습니다.</p>'+
   '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
-  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설을 누른 뒤 원하는 빈칸을 선택해 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
+  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설을 누른 뒤 원하는 빈칸을 선택해 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치 즉시 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
 byId('menu').onclick=showModes;
 byId('home').onclick=showHome;
 function showHome(){
@@ -432,7 +429,7 @@ function showResult() {
   const retry=state.outcome==='loss'&&state.checkpoint?'스테이지 '+stage.number+' 다시 도전':'처음부터 다시 도전';
   openModal('<h2>'+(state.outcome==='win'?'요새 방어 성공':'성문 함락')+'</h2><p>'+position+stage.wave+' / '+stage.size+
     '웨이브 · 남은 성문 체력 '+state.hp+' / 5 · '+state.gold+' 골드</p><div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
-    (state.last.length?reportList(state.last):'')+'<div class="modal-options"><button data-action="retry">'+retry+
+    '<div class="modal-options"><button data-action="retry">'+retry+
     '</button><button data-action="modes">모드 선택</button></div>');
 }
 byId('modalBody').addEventListener('click',event=>{

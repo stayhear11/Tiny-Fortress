@@ -54,7 +54,6 @@ h2{font-size:16px;letter-spacing:-.025em}
 @keyframes gate{0%{opacity:1;transform:translateY(4px)}75%{opacity:1}100%{opacity:0;transform:translateY(-21px)}}
 .field-feedback{display:flex;justify-content:center;align-items:center;gap:6px;min-height:24px;padding-top:3px}
 .field-status{line-height:1.35;color:#b3c3b8;font-size:12px;text-align:center}
-.report{flex:none;min-height:32px;padding:2px 6px;border:0;border-radius:5px;background:#422c27;color:#ffc2ae;font-size:11px;font-weight:750;text-decoration:underline;text-underline-offset:2px}
 .treasury{flex:1;align-self:center;padding-inline:5px;text-align:left;color:var(--gold);font-variant-numeric:tabular-nums}
 .treasury span{display:block;color:#bcc8b8;font-size:11px;line-height:1.2;white-space:nowrap}
 .treasury strong{display:block;font-size:16px;line-height:20px}

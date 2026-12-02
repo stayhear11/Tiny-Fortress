@@ -1,5 +1,5 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.19';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.19';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.20';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.20';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
 export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
@@ -100,7 +100,7 @@ const newSeed = (mode,key) => mode==='daily' ? Number(key.replaceAll('-','')) : 
 export function newGame(mode='campaign', key=dateKey()) {
   const board=Array(16).fill(null);
   if(mode==='drill') board[11]={type:'arrow',tier:1,rarity:1};
-  return {schema:SAVE_SCHEMA,mode,key,wave:0,hp:5,board,gold:STARTING_GOLD,last:[],outcome:null,
+  return {schema:SAVE_SCHEMA,mode,key,wave:0,hp:5,board,gold:STARTING_GOLD,outcome:null,
     seed:newSeed(mode,key),merges:0,intermission:false,checkpoint:null};
 }
 
@@ -128,15 +128,15 @@ export function restoreGame(saved,mode,key) {
   const board=migrateBoard(saved?.board);
   if(!saved||saved.mode!==mode||!board||!Number.isInteger(saved.wave)||
     saved.wave<0||saved.wave>=wavesFor(mode,key).length||!Number.isInteger(saved.hp)||saved.hp<0||saved.hp>5) return newGame(mode,key);
-  const last=Array.isArray(saved.last)?saved.last:[];
+  const {last: _oldReport,...progress}=saved;
   const checkpointBoard=migrateBoard(saved.checkpoint?.board);
   const legacyGrant=(saved.schema??0)<SAVE_SCHEMA?STARTING_GOLD:0;
   const balance=value=>(Number.isSafeInteger(value)&&value>=0?value:0)+legacyGrant;
   const gold=balance(saved.gold);
   const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,gold:balance(saved.checkpoint.gold)}:null;
-  const migrated={...newGame(mode,key),...saved,schema:SAVE_SCHEMA,board,last,checkpoint,gold};
+  const migrated={...newGame(mode,key),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold};
   if(!saved.schema&&mode==='campaign'&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
-    return finish({...migrated,outcome:null},{lost:last,hp:saved.hp},CAMPAIGN.length);
+    return finish({...migrated,outcome:null},{hp:saved.hp},CAMPAIGN.length);
   }
   return migrated;
 }
@@ -164,7 +164,7 @@ export function fuseTowers(board,source,target,{roll=0,typeRoll=0}={}) {
 export function retryGame(state) {
   if(state.mode!=='campaign'||!state.checkpoint||state.outcome!=='loss') return newGame(state.mode,state.key);
   const {wave,board,merges,gold}=state.checkpoint;
-  return {...state,wave,board,merges,gold,hp:5,last:[],outcome:null,intermission:true};
+  return {...state,wave,board,merges,gold,hp:5,outcome:null,intermission:true};
 }
 export function inRange(tower,cell,point) {
   return distance(towerPoint(cell),point)<=towerStats(tower).range;
@@ -177,8 +177,20 @@ export function spawnOrder(plan) {
 
 export function startBattle(state, plan) {
   const queue=spawnOrder(plan);
-  return {hp:state.hp, healthScale:plan.healthScale??1, speedScale:plan.speedScale??1, time:0, queue, enemies:[], lost:[], events:[], done:false, defeated:0,
-    towers:state.board.flatMap((tower,cell)=>tower?[{...tower,cell,origin:towerPoint(cell),range:towerStats(tower).range,cooldown:0,aim:null}]:[])};
+  const battle={hp:state.hp,healthScale:plan.healthScale??1,speedScale:plan.speedScale??1,
+    time:0,queue,enemies:[],events:[],done:false,towers:[]};
+  syncBattleTowers(battle,state.board);
+  return battle;
+}
+
+export function syncBattleTowers(battle,board) {
+  const active=new Map(battle.towers.map(tower=>[tower.cell,tower]));
+  battle.towers=board.flatMap((tower,cell)=>{
+    if(!tower)return [];
+    const previous=active.get(cell);
+    if(previous?.placement===tower)return [previous];
+    return [{...tower,placement:tower,cell,origin:towerPoint(cell),range:towerStats(tower).range,cooldown:0,aim:null}];
+  });
 }
 
 function attackTargets(enemies,targets,profile,extra) {
@@ -202,19 +214,19 @@ function attackTargets(enemies,targets,profile,extra) {
 }
 
 export function step(battle,dt) {
-  if(battle.done) return;
+  if(battle.done) return 0;
   battle.time+=dt;
   battle.events=[];
   while(battle.queue.length && battle.queue[0].at<=battle.time){
     const unit=battle.queue.shift();
     const hp=Math.round(ENEMIES[unit.type].hp*battle.healthScale);
-    battle.enemies.push({...unit,...roadPoint(0),progress:0,hp,maxHp:hp,slowed:0,burning:0,burnDps:0,hit:-1,resisted:0});
+    battle.enemies.push({...unit,...roadPoint(0),progress:0,hp,maxHp:hp,slowed:0,burning:0,burnDps:0,hit:-1});
   }
   for(const unit of battle.enemies) {
     if(unit.burning>0){
       unit.hp-=unit.burnDps*Math.min(dt,unit.burning);
       unit.burning=Math.max(0,unit.burning-dt);
-      if(unit.hp<=0){battle.defeated++;continue;}
+      if(unit.hp<=0)continue;
     }
     unit.slowed=Math.max(0,unit.slowed-dt);
     unit.progress+=dt*ENEMIES[unit.type].speed*2.75*battle.speedScale*(unit.slowed>0?unit.slowFactor:1);
@@ -243,7 +255,6 @@ export function step(battle,dt) {
     for(const target of hits) {
       const physical=damageType==='물리'?1:damageType==='물리·마법'?.5:0;
       const blocked=target.type==='shield'&&!pierce?damage*physical*(type==='arrow'?.48:.30):0;
-      target.resisted+=blocked;
       target.hp-=damage-blocked;
       target.hit=battle.time;
       impact.push({x:target.x,y:target.y});
@@ -257,32 +268,31 @@ export function step(battle,dt) {
         target.burnDps=target.burning>0?Math.max(dps,target.burnDps):dps;
         target.burning=Math.max(target.burning,1.55+.13*extra);
       }
-      if(target.hp<=0) battle.defeated++;
     }
     battle.events.push({kind:'shot',type,cell,aim:tower.aim,x:enemy.x,y:enemy.y,impact});
   }
+  let defeated=0;
   battle.enemies=battle.enemies.filter(unit=>{
-    if(unit.hp<=0) return false;
+    if(unit.hp<=0){
+      defeated++;
+      return false;
+    }
     if(unit.progress<ROAD_LENGTH) return true;
     if(battle.hp>0) {
       battle.hp--;
-      const cause=unit.resisted>=unit.hp?'방패가 물리 피해를 줄임':
-        unit.hp<unit.maxHp?'남은 체력을 마무리하지 못함':'공격이 닿지 않음';
-      battle.lost.push({type:unit.type,cause,hp:Math.ceil(unit.hp)});
       battle.events.push({kind:'leak',x:unit.x,y:unit.y});
     }
     return false;
   });
   battle.done= battle.hp===0 || (!battle.queue.length && !battle.enemies.length);
+  return defeated*DEFEAT_GOLD;
 }
 export function finish(state,battle,total) {
-  const last=battle.lost;
   const hp=battle.hp;
   const outcome=hp===0?'loss':state.wave+1===total?'win':null;
   const wave=state.wave+Number(!outcome);
   const intermission=!outcome&&state.mode==='campaign'&&wave%STAGE_SIZE===0;
-  const reward=hp>0&&Number.isInteger(battle.defeated)?CLEAR_GOLD+battle.defeated*DEFEAT_GOLD:0;
-  const gold=state.gold+reward;
+  const gold=state.gold+(battle.done&&hp>0?CLEAR_GOLD:0);
   const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold}:state.checkpoint;
-  return {...state,last,hp:intermission?5:hp,outcome,wave,intermission,checkpoint,gold};
+  return {...state,hp:intermission?5:hp,outcome,wave,intermission,checkpoint,gold};
 }
