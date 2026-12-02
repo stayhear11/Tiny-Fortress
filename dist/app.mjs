@@ -1,8 +1,8 @@
-import {TOWERS,ENEMIES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,stageClearReward} from './engine.mjs?v=0.4.28';
-import {CAMPAIGN} from './stages.mjs?v=0.4.28';
-import {createBoard} from './board.mjs?v=0.4.28';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.28';
+import {TOWERS,ENEMIES,enemyHealth,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,stageClearReward} from './engine.mjs?v=0.4.29';
+import {CAMPAIGN} from './stages.mjs?v=0.4.29';
+import {createBoard} from './board.mjs?v=0.4.29';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.29';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -144,12 +144,51 @@ function updatePhase() {
   phase.className='phase'+(nextWaveIn!==null?' intermission':
     state.outcome?' end':battle?' fight':state.intermission?' intermission':'');
 }
+const scout=byId('scout'), scoutDetails=byId('scoutDetails');
+let scoutButton=null;
+
+function closeScoutDetails() {
+  if(!scoutButton)return;
+  scoutButton.setAttribute('aria-expanded','false');
+  scoutButton=null;
+  scoutDetails.hidden=true;
+}
+
 function renderScouting() {
+  closeScoutDetails();
   const counts={};
   for(const type of currentWave().columns.flat()) counts[type]=(counts[type]??0)+1;
-  byId('scout').innerHTML=Object.entries(ENEMIES).filter(([type])=>counts[type]).map(([type,enemy])=>
-    '<div class="scout-unit"><img alt="" src="'+path(enemy.art??type)+'"><span>'+enemy.name+'</span><b>'+counts[type]+'</b></div>').join('');
+  scout.innerHTML=Object.entries(ENEMIES).filter(([type])=>counts[type]).map(([type,enemy])=>
+    '<button type="button" class="scout-unit" data-enemy="'+type+'" aria-expanded="false" aria-controls="scoutDetails"><img alt="" src="'+path(enemy.art??type)+'"><span>'+enemy.name+'</span><b>'+counts[type]+'</b></button>').join('');
 }
+
+scout.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-enemy]');
+  if(!button)return;
+  const wasOpen=scoutButton===button;
+  closeScoutDetails();
+  if(wasOpen)return;
+  scoutButton=button;
+  const type=button.dataset.enemy;
+  const {name,defense}=ENEMIES[type];
+  byId('scoutName').textContent=name;
+  byId('scoutHp').textContent=enemyHealth(type,currentWave().healthScale).toLocaleString('ko-KR');
+  byId('scoutDefense').textContent=defense
+    ?'물리 '+Math.round(defense.physical*100)+'% · 화살탑 '+Math.round(defense.arrow*100)+'% 감소'
+    :'피해 감소 0%';
+  byId('scoutDefenseNote').hidden=!defense;
+  byId('scoutGold').textContent=DEFEAT_GOLD+'골드';
+  scoutDetails.style.setProperty('--scout-anchor',button.offsetLeft+'px');
+  scoutDetails.hidden=false;
+  button.setAttribute('aria-expanded','true');
+});
+
+document.addEventListener('pointerdown',event=>{
+  if(scoutButton&&!scout.contains(event.target)&&!scoutDetails.contains(event.target))closeScoutDetails();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&scoutButton)closeScoutDetails();
+});
 function describeTower(tower) {
   const {damageType,attribute,description}=TOWERS[tower.type];
   return damageType+' / '+attribute+' · '+description;
