@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.18';
-import {createBoard} from './board.mjs?v=0.4.18';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.18';
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,step,finish} from './engine.mjs?v=0.4.19';
+import {createBoard} from './board.mjs?v=0.4.19';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.19';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -94,7 +94,7 @@ function finishGesture(event,drop) {
   dragTower.hidden=true;
   hover=null;
   const destination=drop&&!battle&&!state.outcome?fusionTarget(event,index):null;
-  if(destination!==null) applyMove(index,destination);
+  if(destination!==null) applyFusion(index,destination);
   else updateControls();
 }
 
@@ -250,13 +250,13 @@ function useCell(index) {
     updateControls();
     return;
   }
-  if(selected===null||selected===index) {
-    selected=selected===index?null:tower?index:null;
-    if(!tower&&selected===null)say('타워 건설 버튼으로 빈칸에 포탑을 놓으세요.');
-    updateControls();
+  if(selected!==index&&canFuse(state.board[selected],tower)){
+    applyFusion(selected,index);
     return;
   }
-  applyMove(selected,index);
+  selected=tower&&selected!==index?index:null;
+  if(!tower)say('타워 건설 버튼으로 빈칸에 포탑을 놓으세요.');
+  updateControls();
 }
 
 function remember() {
@@ -264,17 +264,15 @@ function remember() {
   undoSnapshot={board,merges,gold};
 }
 
-function applyMove(source,index) {
-  const tower=state.board[index];
-  const result=move(state.board,source,index,{
+function applyFusion(source,index) {
+  const board=fuseTowers(state.board,source,index,{
     roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
   });
-  if(!result)return;
+  if(!board)return;
   remember();
-  state={...state,board:result.board,merges:state.merges+Number(result.merged)};
+  state={...state,board,merges:state.merges+1};
   selected=index;
-  const label=towerLabel(state.board[index]);
-  say(result.merged?label+' · 합성 완료':tower?'두 포탑의 위치를 바꿨습니다.':label+' 이동 완료.');
+  say(towerLabel(board[index])+' · 합성 완료');
   updateControls();
 }
 byId('sellTower').onclick=()=>{
@@ -372,7 +370,7 @@ const towerName=(type,tier)=>title({type,tier});
 const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWERS[type].damageType+' / '+TOWERS[type].attribute+'</li>').join('');
 byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '<p>적은 왼쪽 입구에서 위로 올라가 설치 구역의 네 면을 돌아 왼쪽 출구로 나갑니다. 포탑을 선택하면 닿는 길이 밝아집니다.</p>'+
-  '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 드래그 중 초록색으로 표시된 타일에만 놓을 수 있습니다.</p>'+
+  '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 건설한 포탑은 위치가 고정됩니다. 합성한 포탑은 대상 칸에 남습니다.</p>'+
   '<p>준비 중 가장 최근 행동만 한 번 되돌릴 수 있습니다. 출격하면 준비 중 행동이 확정됩니다.</p>'+
   '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+

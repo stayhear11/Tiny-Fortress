@@ -1,5 +1,5 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.18';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.18';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.19';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.19';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
 export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
@@ -145,24 +145,20 @@ export function canFuse(a,b) {
   return Boolean(a&&b&&a.tier===b.tier&&a.tier<MAX_TIER);
 }
 
-export function move(board,source,target,{roll=0,typeRoll=0}={}) {
-  const tower=board[source];
-  if(!tower||source===target) return null;
-  const occupied=board[target];
-  const merged=canFuse(tower,occupied);
+export function fuseTowers(board,source,target,{roll=0,typeRoll=0}={}) {
+  if(!Number.isInteger(source)||!Number.isInteger(target)||source===target) return null;
+  const tower=board[source], occupied=board[target];
+  if(!canFuse(tower,occupied)) return null;
+  const outcomes=fusionOutcomes(tower.rarity,occupied.rarity);
+  let remaining=roll*100;
+  const result=outcomes.find(({percent})=>{remaining-=percent;return remaining<0;})??outcomes.at(-1);
+  const {types,weights}=fusionBlueprint(tower,occupied);
+  const fused={type:types[Math.floor(typeRoll*types.length)],tier:tower.tier+1,rarity:result.rarity};
+  if(weights)fused.weights=weights;
   const next=board.slice();
-  next[source]=merged?null:occupied;
-  next[target]=tower;
-  if(merged){
-    const outcomes=fusionOutcomes(tower.rarity,occupied.rarity);
-    let remaining=roll*100;
-    const result=outcomes.find(({percent})=>{remaining-=percent;return remaining<0;})??outcomes.at(-1);
-    const {types,weights}=fusionBlueprint(tower,occupied);
-    const fused={type:types[Math.floor(typeRoll*types.length)],tier:tower.tier+1,rarity:result.rarity};
-    if(weights)fused.weights=weights;
-    next[target]=fused;
-  }
-  return {board:next,merged};
+  next[source]=null;
+  next[target]=fused;
+  return next;
 }
 
 export function retryGame(state) {
