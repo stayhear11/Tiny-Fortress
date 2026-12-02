@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.17';
-import {createBoard} from './board.mjs?v=0.4.17';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.17';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.18';
+import {createBoard} from './board.mjs?v=0.4.18';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.18';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -18,10 +18,11 @@ function restore(mode,key) {
 const savedMode=store.get('active');
 let state=restore(Object.hasOwn(MODES,savedMode)?savedMode:'campaign',dateKey());
 let selected=null,hover=null,undoSnapshot=null,battle=null,effects=[];
+let placingTower=false;
 const shotVisualIndex=new Map();
 let lastFrame=performance.now(),combatTime=0;
 const cells=[], gate=byId('gate');
-const cellsLayer=byId('cells'), dragTower=byId('dragTower');
+const cellsLayer=byId('cells'), dragTower=byId('dragTower'), buyTower=byId('buyTower');
 let gesture=null, suppressCellClick=false;
 for(let i=0;i<16;i++) {
   const cell=document.createElement('button');
@@ -48,7 +49,7 @@ cellsLayer.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||event.button!==0||gesture) return;
   suppressCellClick=false;
   const cell=event.target.closest('.cell');
-  if(!cell||cell.disabled||battle||state.outcome) return;
+  if(!cell||cell.disabled||battle||state.outcome||placingTower) return;
   const index=Number(cell.dataset.index);
   if(!state.board[index]) return;
   gesture={index,cell,id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false,target:null};
@@ -175,6 +176,7 @@ function towerDetails(tower,locked) {
 function updateControls() {
   const locked=Boolean(battle||state.outcome);
   const full=boardFull();
+  cellsLayer.classList.toggle('placing-tower',placingTower);
   cells.forEach((button,i)=>{
     const tower=state.board[i];
     button.disabled=locked;
@@ -202,7 +204,8 @@ function updateControls() {
   selectionInfo.textContent=fusion??'';
   towerDetails(placed,locked);
   byId('gold').textContent=state.gold.toLocaleString('ko-KR');
-  byId('buyTower').disabled=locked||full||state.gold<ARROW_PRICE;
+  buyTower.disabled=locked||full||state.gold<ARROW_PRICE;
+  buyTower.setAttribute('aria-pressed',String(placingTower));
   byId('undo').disabled=locked||!undoSnapshot;
   byId('launch').disabled=Boolean(battle);
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
@@ -232,6 +235,21 @@ function update() {updateHud();renderScouting();updateControls();updateReport();
 function useCell(index) {
   if(battle||state.outcome)return;
   const tower=state.board[index];
+  if(placingTower){
+    if(tower){
+      say('타워를 건설할 빈칸을 선택하세요.');
+      return;
+    }
+    const next=buyArrow(state,index);
+    if(!next)return;
+    remember();
+    state=next;
+    placingTower=false;
+    selected=index;
+    say('타워 건설 · −'+ARROW_PRICE+' 골드');
+    updateControls();
+    return;
+  }
   if(selected===null||selected===index) {
     selected=selected===index?null:tower?index:null;
     if(!tower&&selected===null)say('타워 건설 버튼으로 빈칸에 포탑을 놓으세요.');
@@ -270,14 +288,12 @@ byId('sellTower').onclick=()=>{
   say(notice);
   updateControls();
 };
-byId('buyTower').onclick=()=>{
-  if(battle) return;
-  const next=buyArrow(state);
-  if(!next) return;
-  remember();
-  selected=state.board.indexOf(null);
-  state=next;
-  say('타워 건설 · −'+ARROW_PRICE+' 골드');
+buyTower.onclick=()=>{
+  if(buyTower.disabled)return;
+  if(gesture)finishGesture({pointerId:gesture.id},false);
+  placingTower=!placingTower;
+  selected=null;
+  say(placingTower?'타워를 건설할 빈칸을 선택하세요.':preparationMessage());
   updateControls();
 };
 byId('undo').onclick=()=>{
@@ -285,6 +301,7 @@ byId('undo').onclick=()=>{
   state={...state,...undoSnapshot};
   undoSnapshot=null;
   selected=null;
+  placingTower=false;
   say('마지막 수를 되돌렸습니다.');
   updateControls();
 };
@@ -294,6 +311,7 @@ byId('launch').onclick=()=>{
   if(gesture)finishGesture({pointerId:gesture.id},false);
   undoSnapshot=null;
   selected=null;
+  placingTower=false;
   battle=startBattle(state,currentWave());
   effects=[];
   shotVisualIndex.clear();
@@ -360,7 +378,7 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
-  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설로 빈칸에 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
+  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설을 누른 뒤 원하는 빈칸을 선택해 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
 byId('menu').onclick=showModes;
 byId('home').onclick=showHome;
 function showHome(){
@@ -401,6 +419,7 @@ function resetView(next) {
   undoSnapshot=null;
   selected=null;
   hover=null;
+  placingTower=false;
   effects=[];
   shotVisualIndex.clear();
   gate.classList.remove('flash');

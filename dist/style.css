@@ -47,6 +47,8 @@ h2{font-size:16px;letter-spacing:-.025em}
 .cell{border:0;border-radius:7px;background:transparent;position:relative;padding:0}
 .cell:not(:disabled):hover{box-shadow:inset 0 0 0 1px #d6e3a981}
 .cell:focus-visible{outline-offset:-3px}
+.placing-tower .cell:not([data-occupied]){background:#e2b96a20;box-shadow:inset 0 0 0 2px #e2b96a9c;cursor:crosshair}
+.placing-tower .cell:not([data-occupied]):hover{background:#e2b96a40}
 .gate{pointer-events:none;position:absolute;left:var(--exit-left);top:var(--exit-top);translate:-50% -50%;opacity:0;font-weight:900;color:#ffac94;text-shadow:0 1px 4px #000,0 1px 6px #000}
 .gate.flash{animation:gate .78s ease both}
 @keyframes gate{0%{opacity:1;transform:translateY(4px)}75%{opacity:1}100%{opacity:0;transform:translateY(-21px)}}
@@ -62,6 +64,7 @@ h2{font-size:16px;letter-spacing:-.025em}
 .tower-preview{position:absolute;inset-inline:0;bottom:calc(100% + 4px);z-index:3;pointer-events:none;display:grid;gap:4px}
 .selection{padding:4px 7px;border:1px solid #455546;border-radius:7px;background:#20312e;color:#c1ccba;font-size:12px;line-height:1.35}
 #buyTower{flex:none;min-width:62px;padding:2px 5px;white-space:nowrap;font-size:11px;line-height:1.2}
+#buyTower[aria-pressed=true]{border-color:#e2b96a;background:#3b482e;box-shadow:inset 0 0 0 1px #e2b96a}
 #arrowCost{display:block;color:#e3c58f;font-size:10px}
 #undo{width:44px;flex:none;display:grid;place-items:center;padding:0;color:#f0c98a;background:linear-gradient(#304239,#202f2c)}
 #undo svg{width:21px;height:21px}
