@@ -1,5 +1,5 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.20';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.20';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.21';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.21';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
 export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
@@ -28,10 +28,11 @@ export function buyArrow(state,index) {
   return {...state,board,gold:state.gold-ARROW_PRICE};
 }
 export const ENEMIES = {
-  foot: {name:'일반병', hp:34, speed:.59, color:'#ff9b82'},
-  shield: {name:'방패병', hp:79, speed:.46, color:'#ffcb82'},
-  runner: {name:'질주병', hp:24, speed:1.03, color:'#e2adff'},
+  foot: {name:'일반병', hp:34, color:'#ff9b82'},
+  shield: {name:'방패병', hp:79, color:'#ffcb82'},
+  runner: {name:'질주병', hp:24, color:'#e2adff'},
 };
+const BASE_BELT_SPEED=1.6225; // Tile widths per second at the original foot-soldier pace.
 const FIRST_STAGE = CAMPAIGN.slice(0,STAGE_SIZE);
 const DRILL = FIRST_STAGE.slice(0,3);
 export const MODES = {campaign:'스테이지 도전',drill:'3웨이브 훈련',daily:'오늘의 요새'};
@@ -177,7 +178,7 @@ export function spawnOrder(plan) {
 
 export function startBattle(state, plan) {
   const queue=spawnOrder(plan);
-  const battle={hp:state.hp,healthScale:plan.healthScale??1,speedScale:plan.speedScale??1,
+  const battle={hp:state.hp,healthScale:plan.healthScale??1,beltSpeed:BASE_BELT_SPEED*(plan.speedScale??1),
     time:0,queue,enemies:[],events:[],done:false,towers:[]};
   syncBattleTowers(battle,state.board);
   return battle;
@@ -229,7 +230,7 @@ export function step(battle,dt) {
       if(unit.hp<=0)continue;
     }
     unit.slowed=Math.max(0,unit.slowed-dt);
-    unit.progress+=dt*ENEMIES[unit.type].speed*2.75*battle.speedScale*(unit.slowed>0?unit.slowFactor:1);
+    unit.progress+=dt*battle.beltSpeed*(unit.slowed>0?unit.slowFactor:1);
     Object.assign(unit,roadPoint(unit.progress));
   }
   for(const tower of battle.towers) {

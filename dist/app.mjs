@@ -1,7 +1,7 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.20';
-import {createBoard} from './board.mjs?v=0.4.20';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.20';
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.21';
+import {createBoard} from './board.mjs?v=0.4.21';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.21';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -119,7 +119,7 @@ function preparationMessage() {
   if(state.outcome) return state.outcome==='win'?'성문을 지켰습니다.':'성문이 무너졌습니다.';
   if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
   if(state.mode==='drill') return [
-    '입구 쪽 외곽 도로를 막을 포탑을 배치하세요.',
+    '입구 쪽 컨베이어에 닿는 포탑을 배치하세요.',
     '화살탑 두 개를 합쳐 2단계 포탑을 만들어 보세요.',
     '사거리를 확인하고 방패병을 출구 전에 막으세요.',
   ][state.wave];
@@ -366,7 +366,7 @@ const oddsTable=FUSION_ODDS.map((row,gap)=>'<tr><th scope="row">'+(gap===3?'3단
 const towerName=(type,tier)=>title({type,tier});
 const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWERS[type].damageType+' / '+TOWERS[type].attribute+'</li>').join('');
 byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
-  '<p>적은 왼쪽 입구에서 위로 올라가 설치 구역의 네 면을 돌아 왼쪽 출구로 나갑니다. 포탑을 선택하면 닿는 길이 밝아집니다.</p>'+
+  '<p>출격하면 왼쪽 입구에서 나온 적이 컨베이어를 타고 왼쪽 출구까지 이동합니다. 모든 적은 같은 기본 속도로 이동하며, 냉기에 맞은 적은 잠시 느려집니다. 포탑을 선택하면 사거리에 든 구간이 밝아집니다.</p>'+
   '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 건설한 포탑은 위치가 고정됩니다. 합성한 포탑은 대상 칸에 남습니다.</p>'+
   '<p>전투 중에도 타워를 건설하고 합성할 수 있습니다. 되돌리기는 준비 중 가장 최근 행동에만 쓸 수 있습니다.</p>'+
   '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+

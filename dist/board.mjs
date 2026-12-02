@@ -1,9 +1,19 @@
-import {TOWERS,ENEMIES,inRange,towerStats} from './engine.mjs?v=0.4.20';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.20';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.20';
+import {TOWERS,ENEMIES,inRange,towerStats} from './engine.mjs?v=0.4.21';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.21';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.21';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
+const SLAT_SPACING=.25;
+const BELT_CYCLE=SLAT_SPACING*4;
+let routeDistance=0;
+const beltSegments=ROAD.slice(1).map((end,i)=>{
+  const start=ROAD[i];
+  const length=distance(start,end);
+  const segment={start,offset:routeDistance,length,dx:(end.x-start.x)/length,dy:(end.y-start.y)/length};
+  routeDistance+=length;
+  return segment;
+});
 const art={};
 for(const name of Object.keys(ENEMIES)){
   art[name]=new Image();
@@ -57,32 +67,19 @@ function terrain(surface){
   const points=ROAD.map(project);
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  for(const [width,color] of [[48,'#111c17'],[42,'#74725a'],[35,'#4a4938']]){
+  for(const [width,color] of [[49,'#10191a'],[44,'#75755e'],[39,'#302f26'],[34,'#171f20'],[29,'#293434']]){
     trace(ctx,points);
     ctx.strokeStyle=color;
     ctx.lineWidth=width;
     ctx.stroke();
   }
-  ctx.lineWidth=1;
-  for(let d=.36;d<ROAD_LENGTH-.3;d+=.33){
-    const p=roadPoint(d), {x,y}=project(p);
-    const vertical=ROAD[p.segment].x===ROAD[p.segment+1].x;
-    ctx.strokeStyle=d%1<.5?'#8f846245':'#2428207a';
-    trace(ctx,vertical?[{x:x-16,y},{x:x+16,y}]:[{x,y:y-16},{x,y:y+16}]);
-    ctx.stroke();
-  }
-  for(let d=.7;d<ROAD_LENGTH-.55;d+=1.35){
-    const p=roadPoint(d),{x,y}=project(p);
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(roadAngle(p.segment));
-    ctx.lineWidth=2;
-    ctx.strokeStyle='#f7ca7caa';
-    trace(ctx,[{x:-4,y:-5},{x:2,y:0},{x:-4,y:5}]);
-    ctx.stroke();
-    ctx.restore();
+  for(const point of points.slice(1,-1)){
+    ellipse(ctx,point.x,point.y,14,14,'#394644');
+    ellipse(ctx,point.x,point.y,8,8,'#25302f');
+    ellipse(ctx,point.x,point.y,3,3,'#ad9970');
   }
 
+  ctx.lineWidth=2;
   box(ctx,ORIGIN_X-7,ORIGIN_Y-7,TILE*MAP_SIZE+14,TILE*MAP_SIZE+14,7,'#192921','#73816b');
   for(let row=0;row<MAP_SIZE;row++){
     for(let col=0;col<MAP_SIZE;col++){
@@ -116,6 +113,28 @@ function terrain(surface){
   }
 }
 
+function drawBelt(ctx,travel){
+  // Draw each slat across its straight run. The corner plates cover the changes of direction.
+  const phase=travel%BELT_CYCLE;
+  for(const [group,stroke,width] of [[0,'#bc9c61',3],[1,'#536765',2],[2,'#536765',2],[3,'#536765',2]]){
+    ctx.beginPath();
+    for(const [i,{start,offset,length,dx,dy}] of beltSegments.entries()){
+      const lead=i===0?.22:.18;
+      const tail=i===beltSegments.length-1?.22:.18;
+      const first=((phase+group*SLAT_SPACING-offset)%BELT_CYCLE+BELT_CYCLE)%BELT_CYCLE;
+      for(let at=first;at<length-tail;at+=BELT_CYCLE){
+        if(at<lead)continue;
+        const {x,y}=project({x:start.x+dx*at,y:start.y+dy*at});
+        ctx.moveTo(x+dy*13,y-dx*13);
+        ctx.lineTo(x-dy*13,y+dx*13);
+      }
+    }
+    ctx.strokeStyle=stroke;
+    ctx.lineWidth=width;
+    ctx.stroke();
+  }
+}
+
 export function createBoard(canvas){
   const ctx=canvas.getContext('2d');
   const scenery=document.createElement('canvas');
@@ -129,6 +148,7 @@ export function createBoard(canvas){
   frame.setProperty('--exit-left',100*exit.x/WIDTH+'%');
   frame.setProperty('--exit-top',100*exit.y/HEIGHT+'%');
   let resolutionDirty=true, previousDpr=0;
+  let beltTravel=0, beltStart=0, beltBattle=null;
   new ResizeObserver(()=>{resolutionDirty=true;}).observe(canvas);
 
   function updateResolution(){
@@ -175,6 +195,14 @@ export function createBoard(canvas){
     updateResolution();
     ctx.drawImage(scenery,0,0,WIDTH,HEIGHT);
     ctx.lineCap='round';
+    if(battle){
+      if(battle!==beltBattle){
+        beltBattle=battle;
+        beltStart=beltTravel;
+      }
+      beltTravel=(beltStart+battle.time*battle.beltSpeed)%BELT_CYCLE;
+    }
+    drawBelt(ctx,beltTravel);
     const tower=state.board[selected];
     if(tower)highlight(tower,selected);
 
@@ -191,7 +219,7 @@ export function createBoard(canvas){
 
     for(const figure of battle?.enemies??[]){
       const {x,y}=project(figure);
-      const foot=y+10+Math.sin(ms/44+figure.at)*2;
+      const foot=y+10;
       const size=figure.type==='shield'?41:36;
       ellipse(ctx,x,foot,12,4,figure.burning?'#fb8048a0':figure.slowed?'#83def2a0':'#151a17aa');
       sprite(ctx,figure.type,x,foot,size,battle.time-figure.hit<.1?.65:1);
