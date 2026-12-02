@@ -99,3 +99,9 @@ dialog ul{padding-left:20px}
 }
 @media(max-width:365px){.shell{padding-inline:7px}.hud{gap:6px}.progress{gap:2px}.hearts{font-size:16px}.top-actions{gap:4px}.icon,.mode-button{min-height:40px}.icon{width:36px}}
 @media(prefers-reduced-motion:reduce){.gates span.flash{animation:none;opacity:1}}
+
+.phase.intermission{color:var(--gold);background:#493b27}
+.offer small.grade,.result-grid .grade{color:var(--grade)}
+.result-grid .grade{background:#101916ed;border-radius:4px;padding:1px 4px}
+.lineup img{min-width:0;max-width:100%;object-fit:contain}
+.lineup .unit{flex-shrink:1}

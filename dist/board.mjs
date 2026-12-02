@@ -1,4 +1,4 @@
-import {TOWERS,ENEMIES,inRange,towerY} from './engine.mjs';
+import {TOWERS,ENEMIES,inRange,towerY,grade} from './engine.mjs';
 
 const X=54, Y=136, W=163, H=138;
 const centerX=lane=>X+W*(lane+.5);
@@ -104,10 +104,10 @@ export function createBoard(canvas) {
     const phase=.58+.18*Math.sin(ms/200);
     box(ctx,X+(cell%4)*W+4,Y+Math.floor(cell/4)*H+4,W-8,H-8,8,null,'rgba(255,221,146,'+phase+')');
   }
-  return (state, battle, selected, hover, effects, ms) => {
+  return (state, battle, selected, hover, effects, ms, supportLevel) => {
     ctx.drawImage(scenery,0,0);
     const inspect=typeof selected==='number'?selected:hover;
-    const tower=typeof selected==='number'?state.board[selected]:selected&&Number.isInteger(hover)?{type:selected,level:1}:null;
+    const tower=typeof selected==='number'?state.board[selected]:selected&&Number.isInteger(hover)?{type:selected,level:supportLevel}:null;
     if(tower&&Number.isInteger(inspect))range(ctx,tower.type,tower.level,inspect,ms);
     if(!battle){
       for(let cell=0;cell<16;cell++){
@@ -126,11 +126,12 @@ export function createBoard(canvas) {
         const shot=effects.findLast(e=>e.kind==='shot'&&e.cell===fig.cell);
         const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*9:0;
         ellipse(ctx,cx,base+4,45,13,'#14221caa');
-        if(fig.level>1)ellipse(ctx,cx,base,44,12,'#e7bc6b89');
+        const badge=grade(fig.level);
+        if(fig.level>1)ellipse(ctx,cx,base,44,12,badge.color+'89');
         sprite(ctx,fig.type,cx,base+recoil,fig.level>1?109:99);
-        box(ctx,cx+27,base-26,29,24,5,fig.level>1?'#c19453':'#25342c','#dec188');
-        ctx.fillStyle=fig.level>1?'#241b12':'#f8d79c';
-        ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(fig.level),cx+41,base-9);
+        box(ctx,cx+19,base-26,52,25,5,'#15201e',badge.color);
+        ctx.fillStyle=badge.color;
+        ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText(badge.name,cx+45,base-8);
       }else{
         const cx=centerX(fig.lane)+Math.sin((fig.y+fig.at)*4)*11;
         const y=pointY(fig.y)+17+Math.sin(ms/42+fig.at)*3;
