@@ -1,10 +1,10 @@
 import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.4';
-import {createBoard} from './board.mjs?v=0.4.4';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.4';
+  newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs?v=0.4.5';
+import {createBoard} from './board.mjs?v=0.4.5';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.5';
 
 const byId=id=>document.getElementById(id);
-const canvas=byId('field'), dialog=byId('modal');
+const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
 const renderBoard=createBoard(canvas);
 const path=type=>'./art/'+(TOWERS[type]?.assets[0]??type)+'.webp';
 const store={
@@ -178,9 +178,9 @@ function updateControls() {
   const offers=byId('offers');
   const wave=currentWave();
   const {offers:options,supportGrade,supportTier}=wave;
-  byId('reinforcementCount').textContent=state.used?'배치 완료':full?'빈칸 없음':options.length>1?'둘 중 하나':'지원 1기';
-  offers.classList.toggle('single-offer',options.length===1);
-  offers.classList.toggle('is-used',state.used);
+  byId('reinforcementCount').textContent=state.used?'배치 완료':full?'빈칸 없음':options.length>1?'택 1':'';
+  offers.hidden=state.used;
+  offers.closest('.controls').classList.toggle('compact-ready',state.used||options.length===1);
   const offerGrade=grade(supportGrade);
   const offerKey=[...options,supportTier,supportGrade].join(',');
   if(offers.dataset.types!==offerKey) {
@@ -211,19 +211,15 @@ function updateControls() {
     button.setAttribute('aria-pressed',String(selected===i));
   });
   const placed=typeof selected==='number'?state.board[selected]:null;
-  const current=placed??(typeof selected==='string'?supportTower(selected,wave):null);
   const source=gesture?.dragging?gesture.index:selected;
   const dragged=gesture?.dragging?state.board[source]:placed;
   const target=dragged&&Number.isInteger(hover)&&hover!==source?state.board[hover]:null;
   const fusion=canFuse(dragged,target)?fusionPreview(dragged,target):null;
-  byId('selectionInfo').classList.toggle('is-fusion',Boolean(fusion));
-  byId('selectionInfo').textContent=locked?(battle?'배치 확정 · 자동 전투 진행 중':'전투 종료'):
-    fusion??(placed?'다른 타일로 드래그하거나 눌러 이동·합성하세요.':
-    current?towerLabel(current)+' · '+describeTower(current):
-    state.used?'포탑을 누르면 스펙과 사거리를 볼 수 있습니다.':full?'포탑을 합쳐 빈칸을 만들거나 지원 없이 출격하세요.':'포탑을 고르고 빈칸을 누르세요.');
+  const selectionInfo=byId('selectionInfo');
+  selectionInfo.hidden=!fusion;
+  selectionInfo.textContent=fusion??'';
   towerDetails(placed,locked);
   byId('gold').textContent=state.gold+' 골드';
-  byId('buyTower').textContent='화살탑 구매 · '+ARROW_PRICE+' 골드';
   byId('buyTower').disabled=locked||full||state.gold<ARROW_PRICE;
   byId('undo').disabled=locked||history.length===0;
   byId('launch').disabled=Boolean(battle)||(!state.outcome&&!state.used&&!full);
@@ -372,6 +368,7 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 function openModal(html) {
+  navigation.open=false;
   byId('modalBody').innerHTML=html;
   if(!dialog.open)dialog.showModal();
 }
@@ -380,7 +377,7 @@ const oddsTable=FUSION_ODDS.map((row,gap)=>'<tr><th scope="row">'+(gap===3?'3단
 const towerName=(type,tier)=>title({type,tier});
 const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWERS[type].damageType+' / '+TOWERS[type].attribute+'</li>').join('');
 byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
-  '<p>적은 왼쪽 위 입구에서 나와 설치 구역 위·오른쪽·아래를 돌아 왼쪽 아래 출구로 나갑니다. 포탑을 선택하면 닿는 길이 밝아집니다.</p>'+
+  '<p>적은 왼쪽 입구에서 위로 올라가 설치 구역의 네 면을 돌아 왼쪽 출구로 나갑니다. 포탑을 선택하면 닿는 길이 밝아집니다.</p>'+
   '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 합성할 수 있는 타일은 드래그하는 동안 초록색으로 표시됩니다.</p>'+
   '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
@@ -388,6 +385,15 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
   '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 빈칸에 화살탑을 구매할 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 '+CLEAR_GOLD+' · 처치당 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
 byId('menu').onclick=showModes;
+navigation.querySelector('a').addEventListener('click',()=>{navigation.open=false;});
+document.addEventListener('pointerdown',event=>{
+  if(navigation.open&&!navigation.contains(event.target))navigation.open=false;
+});
+navigation.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!navigation.open)return;
+  navigation.open=false;
+  navigation.querySelector('summary').focus();
+});
 function showModes() {
   const today=dateKey();
   const descriptions={campaign:'10웨이브씩 5개 스테이지를 방어',drill:'배치와 합성을 고정된 3웨이브로 연습',daily:today+' · 모두에게 같은 적과 지원 후보'};
@@ -434,6 +440,7 @@ byId('modalBody').addEventListener('click',event=>{
   }else if(button.dataset.action==='modes')showModes();
 });
 document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();});
+byId('arrowCost').textContent=ARROW_PRICE+' 골드';
 save();
 update();
 say(preparationMessage());

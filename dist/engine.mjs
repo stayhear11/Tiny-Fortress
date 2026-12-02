@@ -1,4 +1,4 @@
-import {ROAD_LENGTH,distance,roadPoint,towerPoint} from './map.mjs';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.5';
 import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
@@ -236,7 +236,7 @@ export function step(battle,dt) {
     const enemy=targets[0];
     const direction=Math.atan2(enemy.y-tower.origin.y,enemy.x-tower.origin.x)+Math.PI/2;
     // Turning takes the shortest arc, and a shot fires only once the mount faces its target.
-    tower.aim??=cell%4>=2?Math.PI/2:Math.floor(cell/4)>=2?Math.PI:0;
+    tower.aim??=towerFacing(cell);
     const difference=Math.atan2(Math.sin(direction-tower.aim),Math.cos(direction-tower.aim));
     const turn=15*dt;
     tower.aim+=Math.max(-turn,Math.min(turn,difference));

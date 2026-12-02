@@ -1,9 +1,9 @@
-import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.4';
-import {drawTower} from './tower-art.mjs?v=0.4.4';
-import {MAP_SIZE,ROAD,ROAD_LENGTH,roadPoint,towerPoint} from './map.mjs';
+import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs?v=0.4.5';
+import {drawTower} from './tower-art.mjs?v=0.4.5';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,roadAngle,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.5';
 
-const ORIGIN=82, TILE=80, BOARD_PIXELS=492;
-const project=({x,y})=>({x:ORIGIN+x*TILE,y:ORIGIN+y*TILE});
+const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
+const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
 const art={};
 for(const name of Object.keys(ENEMIES)){
   art[name]=new Image();
@@ -41,18 +41,18 @@ function trace(ctx,points){
 
 function terrain(surface){
   const ctx=surface.getContext('2d');
-  ctx.setTransform(surface.width/BOARD_PIXELS,0,0,surface.height/BOARD_PIXELS,0,0);
-  const gradient=ctx.createLinearGradient(0,0,0,BOARD_PIXELS);
+  ctx.setTransform(surface.width/WIDTH,0,0,surface.height/HEIGHT,0,0);
+  const gradient=ctx.createLinearGradient(0,0,0,HEIGHT);
   gradient.addColorStop(0,'#263a33');
   gradient.addColorStop(1,'#15251f');
   ctx.fillStyle=gradient;
-  ctx.fillRect(0,0,BOARD_PIXELS,BOARD_PIXELS);
+  ctx.fillRect(0,0,WIDTH,HEIGHT);
 
   let seed=64179;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<480;i++){
     ctx.fillStyle=i%3?'#9fa98520':'#0e171b38';
-    ctx.fillRect(6+rand()*480,6+rand()*480,2+rand()*8,1+rand()*3);
+    ctx.fillRect(6+rand()*(WIDTH-12),6+rand()*(HEIGHT-12),2+rand()*8,1+rand()*3);
   }
   const points=ROAD.map(project);
   ctx.lineJoin='round';
@@ -66,16 +66,16 @@ function terrain(surface){
   ctx.lineWidth=1;
   for(let d=.36;d<ROAD_LENGTH-.3;d+=.33){
     const p=roadPoint(d), {x,y}=project(p);
-    const vertical=p.segment===1;
+    const vertical=ROAD[p.segment].x===ROAD[p.segment+1].x;
     ctx.strokeStyle=d%1<.5?'#8f846245':'#2428207a';
     trace(ctx,vertical?[{x:x-16,y},{x:x+16,y}]:[{x,y:y-16},{x,y:y+16}]);
     ctx.stroke();
   }
-  for(const d of [.72,2.1,3.5,4.8,6.1,7.5,8.9,10,11.35,12.8,14.1,15]){
+  for(let d=.7;d<ROAD_LENGTH-.55;d+=1.35){
     const p=roadPoint(d),{x,y}=project(p);
     ctx.save();
     ctx.translate(x,y);
-    ctx.rotate([0,Math.PI/2,Math.PI][p.segment]);
+    ctx.rotate(roadAngle(p.segment));
     ctx.lineWidth=2;
     ctx.strokeStyle='#f7ca7caa';
     trace(ctx,[{x:-4,y:-5},{x:2,y:0},{x:-4,y:5}]);
@@ -83,41 +83,55 @@ function terrain(surface){
     ctx.restore();
   }
 
-  box(ctx,ORIGIN-7,ORIGIN-7,TILE*MAP_SIZE+14,TILE*MAP_SIZE+14,7,'#192921','#73816b');
+  box(ctx,ORIGIN_X-7,ORIGIN_Y-7,TILE*MAP_SIZE+14,TILE*MAP_SIZE+14,7,'#192921','#73816b');
   for(let row=0;row<MAP_SIZE;row++){
     for(let col=0;col<MAP_SIZE;col++){
-      const x=ORIGIN+col*TILE,y=ORIGIN+row*TILE;
+      const x=ORIGIN_X+col*TILE,y=ORIGIN_Y+row*TILE;
       box(ctx,x+1,y+1,TILE-2,TILE-2,5,'#2f4235','#62745e');
       box(ctx,x+5,y+5,TILE-10,TILE-10,4,(row+col)%2?'#3b503f':'#425744');
       for(let n=0;n<16;n++){
         ctx.fillStyle=n%3?'#9eaa782a':'#16271d38';
-        ctx.fillRect(x+8+rand()*64,y+8+rand()*64,2+rand()*9,1+rand()*2);
+        ctx.fillRect(x+8+rand()*(TILE-20),y+8+rand()*(TILE-20),2+rand()*9,1+rand()*2);
       }
       ctx.strokeStyle='#d6dfb125';
-      trace(ctx,[{x:x+35,y:y+40},{x:x+45,y:y+40}]);
+      const cx=x+TILE/2,cy=y+TILE/2;
+      trace(ctx,[{x:cx-5,y:cy},{x:cx+5,y:cy}]);
       ctx.stroke();
-      trace(ctx,[{x:x+40,y:y+35},{x:x+40,y:y+45}]);
+      trace(ctx,[{x:cx,y:cy-5},{x:cx,y:cy+5}]);
       ctx.stroke();
     }
   }
 
-  for(const [index,label,color] of [[0,'입구','#b8e5ac'],[3,'출구','#ffb39c']]){
+  for(const [index,label,color] of [[0,'입구','#b8e5ac'],[points.length-1,'출구','#ffb39c']]){
     const {x,y}=points[index];
-    box(ctx,x-10,y-20,20,40,4,'#252d23',color);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(roadAngle(Math.min(index,points.length-2)));
+    box(ctx,-10,-20,20,40,4,'#252d23',color);
     for(const offset of [-10,0,10]){
       ctx.strokeStyle=color;
-      trace(ctx,[{x:x-6,y:y+offset},{x:x+6,y:y+offset}]);ctx.stroke();
+      trace(ctx,[{x:-6,y:offset},{x:6,y:offset}]);ctx.stroke();
     }
+    ctx.restore();
     ctx.font='bold 15px system-ui';
     ctx.fillStyle=color;
     ctx.textAlign='left';
-    ctx.fillText(label,x+14,y+(index===0?-23:33));
+    ctx.fillText(label,x+29,y+5);
   }
 }
 
 export function createBoard(canvas){
   const ctx=canvas.getContext('2d');
   const scenery=document.createElement('canvas');
+  const frame=canvas.parentElement.style;
+  const exit=project(ROAD.at(-1));
+  frame.setProperty('--field-ratio',WIDTH+' / '+HEIGHT);
+  frame.setProperty('--grid-left',100*ORIGIN_X/WIDTH+'%');
+  frame.setProperty('--grid-top',100*ORIGIN_Y/HEIGHT+'%');
+  frame.setProperty('--grid-width',100*TILE*MAP_SIZE/WIDTH+'%');
+  frame.setProperty('--grid-height',100*TILE*MAP_SIZE/HEIGHT+'%');
+  frame.setProperty('--exit-left',100*exit.x/WIDTH+'%');
+  frame.setProperty('--exit-top',100*exit.y/HEIGHT+'%');
   let resolutionDirty=true, previousDpr=0;
   new ResizeObserver(()=>{resolutionDirty=true;}).observe(canvas);
 
@@ -130,7 +144,7 @@ export function createBoard(canvas){
     const height=Math.max(1,Math.round(canvas.clientHeight*dpr));
     canvas.width=scenery.width=width;
     canvas.height=scenery.height=height;
-    ctx.setTransform(width/BOARD_PIXELS,0,0,height/BOARD_PIXELS,0,0);
+    ctx.setTransform(width/WIDTH,0,0,height/HEIGHT,0,0);
     ctx.imageSmoothingQuality='high';
     terrain(scenery);
   }
@@ -163,7 +177,7 @@ export function createBoard(canvas){
 
   return (state,battle,selected,hover,effects,ms,wave)=>{
     updateResolution();
-    ctx.drawImage(scenery,0,0,BOARD_PIXELS,BOARD_PIXELS);
+    ctx.drawImage(scenery,0,0,WIDTH,HEIGHT);
     ctx.lineCap='round';
     const inspect=typeof selected==='number'?selected:hover;
     const tower=typeof selected==='number'?state.board[selected]:selected?supportTower(selected,wave):null;
@@ -175,8 +189,8 @@ export function createBoard(canvas){
       const {x,y}=project(towerPoint(cell));
       const shot=effects.findLast(effect=>effect.kind==='shot'&&effect.cell===cell);
       const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*5:0;
-      const aim=active.get(cell)?.aim??(cell%4>=2?Math.PI/2:Math.floor(cell/4)>=2?Math.PI:0);
-      const size=69+figure.tier*2;
+      const aim=active.get(cell)?.aim??towerFacing(cell);
+      const size=TILE-11+figure.tier*2;
       drawTower(ctx,figure,x,y,size,aim,recoil);
     });
 

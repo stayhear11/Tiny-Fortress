@@ -8,46 +8,57 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./art/icon-192.png">
 <link rel="apple-touch-icon" href="./art/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=0.4.4">
-<link rel="stylesheet" href="./tower-art.css?v=0.4.4">
+<link rel="stylesheet" href="./style.css?v=0.4.5">
+<link rel="stylesheet" href="./tower-art.css?v=0.4.5">
 <title>한 칸 요새</title>
 </head>
 <body>
 <main class="shell">
-<header class="top">
-  <div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>한 칸 요새</h1><p>모바일 전략 디펜스</p></div></div>
-  <div class="top-actions"><a class="mode-button catalog-link" href="./towers.html" target="_blank" rel="noopener">포탑 도감</a><button id="help" class="icon" aria-label="게임 규칙">?</button><button id="menu" class="mode-button">모드 선택</button></div>
-</header>
-<section class="hud" aria-label="전투 상태">
+<nav class="hud" aria-label="전투 상태 및 메뉴">
   <div class="hud-part"><span>성문 체력</span><div id="hearts" class="hearts"></div></div>
   <div class="hud-part wave-info"><span id="modeName">10웨이브 도전</span><strong id="waveLabel"></strong><div id="progress" class="progress"></div></div>
   <div class="phase" id="phase"></div>
-</section>
+  <details id="navigation" class="navigation">
+    <summary class="icon" aria-label="게임 메뉴" aria-controls="navigationLinks"><span class="menu-glyph" aria-hidden="true"></span></summary>
+    <div id="navigationLinks" class="navigation-links">
+      <a href="./towers.html" target="_blank" rel="noopener">포탑 도감</a>
+      <button id="help">게임 규칙</button>
+      <button id="menu">모드 선택</button>
+    </div>
+  </details>
+</nav>
 <div class="layout">
   <section class="theater" aria-label="전장">
     <div class="scouting"><h2>이번 웨이브</h2><div id="scout" class="scout"></div></div>
     <div class="board-slot"><div class="board-frame">
-      <canvas id="field" width="492" height="492" aria-label="왼쪽 위 입구에서 4×4 설치 구역 외곽을 따라 왼쪽 아래 출구로 이어지는 전장"></canvas>
+      <canvas id="field" width="576" height="464" aria-label="왼쪽 입구에서 출발해 설치 구역의 네 면을 돌아 왼쪽 출구로 이어지는 전장"></canvas>
       <div id="cells" class="cells" aria-label="포탑 배치 칸"></div>
       <span id="gate" class="gate" aria-hidden="true">−1</span>
     </div></div>
     <p id="fieldStatus" class="field-status" role="status"></p>
   </section>
   <aside class="controls" aria-label="준비 및 출격">
-    <div class="section-title"><h2>지원 포탑</h2><span id="reinforcementCount"></span></div>
-    <div id="offers" class="offers"></div>
-    <p id="selectionInfo" class="selection" aria-live="polite"></p>
+    <div class="preparation">
+      <div class="reinforcements">
+        <div class="section-title"><h2>지원 포탑</h2><span id="reinforcementCount"></span></div>
+        <div id="offers" class="offers"></div>
+      </div>
+      <div class="shop">
+        <strong id="gold"></strong>
+        <button id="buyTower" class="shop-button">화살탑 구매 <span id="arrowCost"></span></button>
+      </div>
+    </div>
+    <p id="selectionInfo" class="selection" role="status" hidden></p>
     <section id="towerDetails" class="tower-details" aria-label="선택한 포탑" hidden>
       <div id="towerStats"></div>
       <button id="sellTower" class="shop-button"></button>
     </section>
-    <div class="control-footer"><div class="shop"><strong id="gold"></strong><button id="buyTower" class="shop-button">화살탑 구매</button></div>
-    <div class="actions"><button id="report" class="shop-button" hidden>피해 기록</button><button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div></div>
+    <div class="actions"><button id="report" class="shop-button" hidden>피해 기록</button><button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div>
   </aside>
 </div>
 </main>
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.4.4"></script>
+<script type="module" src="./app.mjs?v=0.4.5"></script>
 </body>
 </html>
