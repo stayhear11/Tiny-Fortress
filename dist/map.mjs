@@ -2,14 +2,17 @@
 export const MAP_SIZE=4;
 export const FIELD={width:576,height:464,tile:76,originX:136,originY:80};
 const OFFSCREEN_LEFT=(-FIELD.originX-32)/FIELD.tile;
+const SIDE_CLEARANCE=.62;
+const LEFT_BELT=-SIDE_CLEARANCE;
+const RIGHT_BELT=MAP_SIZE+SIDE_CLEARANCE;
 export const ROAD=[
   {x:OFFSCREEN_LEFT,y:1.14},
-  {x:-1.32,y:1.14},
-  {x:-1.32,y:-.55},
-  {x:5.32,y:-.55},
-  {x:5.32,y:4.55},
-  {x:-1.32,y:4.55},
-  {x:-1.32,y:2.86},
+  {x:LEFT_BELT,y:1.14},
+  {x:LEFT_BELT,y:-.55},
+  {x:RIGHT_BELT,y:-.55},
+  {x:RIGHT_BELT,y:4.55},
+  {x:LEFT_BELT,y:4.55},
+  {x:LEFT_BELT,y:2.86},
   {x:OFFSCREEN_LEFT,y:2.86},
 ];
 const segments=ROAD.slice(1).map((to,i)=>{

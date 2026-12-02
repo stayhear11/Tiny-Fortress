@@ -1,8 +1,8 @@
-import {TOWERS,ENEMIES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.25';
-import {CAMPAIGN} from './stages.mjs?v=0.4.25';
-import {createBoard} from './board.mjs?v=0.4.25';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.25';
+import {TOWERS,ENEMIES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.26';
+import {CAMPAIGN} from './stages.mjs?v=0.4.26';
+import {createBoard} from './board.mjs?v=0.4.26';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.26';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -15,6 +15,7 @@ const store={
 let state=restoreGame(store.get('campaign'));
 let selected=null,hover=null,undoSnapshot=null,battle=null,effects=[];
 let placingTower=false;
+let previewCell=null;
 const WAVE_BREAK_SECONDS=3;
 let nextWaveIn=null;
 const shotVisualIndex=new Map();
@@ -47,18 +48,20 @@ cellsLayer.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||event.button!==0||gesture) return;
   suppressCellClick=false;
   const cell=event.target.closest('.cell');
-  if(!cell||cell.disabled||placingTower) return;
+  if(!cell||cell.disabled)return;
   const index=Number(cell.dataset.index);
-  if(!state.board[index]) return;
-  gesture={index,cell,id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false,target:null};
+  const preview=placingTower&&previewCell===index;
+  if(!preview&&(placingTower||!state.board[index]))return;
+  gesture={index,cell,preview,id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false,target:null};
   cell.setPointerCapture(event.pointerId);
 });
 
-function fusionTarget(event,source) {
+function dragTarget(event,{index,preview}) {
   const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest('.cell');
   if(!cell||!cellsLayer.contains(cell))return null;
   const target=Number(cell.dataset.index);
-  return target!==source&&canFuse(state.board[source],state.board[target])?target:null;
+  if(preview)return state.board[target]===null?target:null;
+  return target!==index&&canFuse(state.board[index],state.board[target])?target:null;
 }
 
 cellsLayer.addEventListener('pointermove',event=>{
@@ -67,23 +70,25 @@ cellsLayer.addEventListener('pointermove',event=>{
     if(Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<8) return;
     gesture.dragging=true;
     gesture.cell.classList.add('drag-source');
-    dragTower.innerHTML=towerArtMarkup(state.board[gesture.index]);
+    dragTower.innerHTML=towerArtMarkup(gesture.preview?BUILD_TOWER:state.board[gesture.index]);
+    dragTower.classList.toggle('drag-preview',gesture.preview);
     dragTower.hidden=false;
   }
   dragTower.style.left=event.clientX+'px';
   dragTower.style.top=event.clientY+'px';
-  const target=fusionTarget(event,gesture.index);
+  const target=dragTarget(event,gesture);
   if(target===gesture.target&&hover===target) return;
   cells[gesture.target]?.classList.remove('drop-fuse');
   gesture.target=target;
   hover=target;
-  cells[target]?.classList.add('drop-fuse');
+  if(!gesture.preview)cells[target]?.classList.add('drop-fuse');
   updateControls();
 });
 
 function finishGesture(event,drop) {
   if(!gesture||gesture.id!==event.pointerId) return;
-  const {index,cell,dragging,target}=gesture;
+  const active=gesture;
+  const {index,cell,dragging,target,preview}=active;
   gesture=null;
   if(!dragging) return;
   suppressCellClick=true;
@@ -91,8 +96,12 @@ function finishGesture(event,drop) {
   cells[target]?.classList.remove('drop-fuse');
   dragTower.hidden=true;
   hover=null;
-  const destination=drop&&canEditBoard()?fusionTarget(event,index):null;
-  if(destination!==null) applyFusion(index,destination);
+  const destination=drop&&canEditBoard()?dragTarget(event,active):null;
+  if(destination!==null&&!preview){
+    applyFusion(index,destination);
+    return;
+  }
+  if(destination!==null&&placingTower&&previewCell===index)showBuildPreview(destination);
   else updateControls();
 }
 
@@ -178,10 +187,12 @@ function updateControls() {
   const preparationLocked=stageRunning()||Boolean(state.outcome);
   const full=boardFull();
   cellsLayer.classList.toggle('placing-tower',placingTower);
+  const candidate=gesture?.preview&&gesture.dragging?gesture.target:previewCell;
   cells.forEach((button,i)=>{
     const tower=state.board[i];
     button.disabled=editingLocked;
     button.toggleAttribute('data-occupied',Boolean(tower));
+    button.toggleAttribute('data-build-preview',i===candidate);
     const [tierTag,nameTag]=button.children;
     tierTag.hidden=nameTag.hidden=!tower;
     if(tower){
@@ -192,8 +203,8 @@ function updateControls() {
       if(nameTag.textContent!==name)nameTag.textContent=name;
       if(nameTag.style.getPropertyValue('--grade')!==color)nameTag.style.setProperty('--grade',color);
     }
-    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):'빈칸'));
-    button.setAttribute('aria-pressed',String(selected===i));
+    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):i===candidate?'타워 건설 미리보기':'빈칸'));
+    button.setAttribute('aria-pressed',String(selected===i||candidate===i));
   });
   const placed=typeof selected==='number'?state.board[selected]:null;
   const source=gesture?.dragging?gesture.index:selected;
@@ -212,6 +223,12 @@ function updateControls() {
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':nextWaveIn!==null?'다음 웨이브':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
 }
 function update() {updateHud();renderScouting();updateControls();}
+function showBuildPreview(index) {
+  previewCell=index;
+  say('끌어서 위치를 바꾸거나 같은 칸을 한 번 더 눌러 건설하세요.');
+  updateControls();
+}
+
 function useCell(index) {
   if(!canEditBoard())return;
   const tower=state.board[index];
@@ -220,10 +237,15 @@ function useCell(index) {
       say('타워를 건설할 빈칸을 선택하세요.');
       return;
     }
+    if(previewCell!==index){
+      showBuildPreview(index);
+      return;
+    }
     const next=buyArrow(state,index);
     if(!next)return;
     commitBoard(next);
     placingTower=false;
+    previewCell=null;
     selected=index;
     say('타워 건설 · −'+ARROW_PRICE+' 골드');
     updateControls();
@@ -284,16 +306,19 @@ buyTower.onclick=()=>{
   if(buyTower.disabled)return;
   if(gesture)finishGesture({pointerId:gesture.id},false);
   placingTower=!placingTower;
+  previewCell=null;
   selected=null;
   say(placingTower?'타워를 건설할 빈칸을 선택하세요.':preparationMessage());
   updateControls();
 };
 byId('undo').onclick=()=>{
   if(!undoSnapshot||stageRunning()||state.outcome)return;
+  if(gesture)finishGesture({pointerId:gesture.id},false);
   state={...state,...undoSnapshot};
   undoSnapshot=null;
   selected=null;
   placingTower=false;
+  previewCell=null;
   say('마지막 수를 되돌렸습니다.');
   updateControls();
 };
@@ -304,6 +329,7 @@ byId('launch').onclick=()=>{
   undoSnapshot=null;
   selected=null;
   placingTower=false;
+  previewCell=null;
   startWave();
 };
 function startWave() {
@@ -330,7 +356,13 @@ function finishBattle() {
   say(reward
     ? reward+(state.intermission?' · 성문 수리 완료':'')
     : preparationMessage());
-  if(state.outcome)showResult(reward);
+  if(state.outcome){
+    if(gesture)finishGesture({pointerId:gesture.id},false);
+    placingTower=false;
+    previewCell=null;
+    updateControls();
+    showResult(reward);
+  }
 }
 function tick(now) {
   const dt=Math.min(1,(now-lastFrame)/1000);
@@ -363,7 +395,9 @@ function tick(now) {
     else updatePhase();
   }
   effects=effects.filter(e=>now-e.ms<780);
-  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now);
+  const movingPreview=Boolean(gesture?.preview&&gesture.dragging);
+  const previewTarget=movingPreview?gesture.target:previewCell;
+  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now,previewTarget,movingPreview,document.hidden?0:dt);
   requestAnimationFrame(tick);
 }
 function openModal(html) {
@@ -383,7 +417,7 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
-  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설을 누른 뒤 원하는 빈칸을 선택해 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 기본 '+CLEAR_GOLD+' · 처치 즉시 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
+  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설을 누른 뒤 빈칸을 선택하면 미리 볼 수 있습니다. 미리보기는 끌어서 옮길 수 있으며, 같은 칸을 한 번 더 누르면 건설됩니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 기본 '+CLEAR_GOLD+' · 처치 즉시 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
 byId('home').onclick=()=>resetView(newGame());
 navigation.querySelector('a').addEventListener('click',()=>{navigation.open=false;});
 document.addEventListener('pointerdown',event=>{
@@ -407,6 +441,7 @@ function resetView(next) {
   selected=null;
   hover=null;
   placingTower=false;
+  previewCell=null;
   effects=[];
   shotVisualIndex.clear();
   gate.classList.remove('flash');

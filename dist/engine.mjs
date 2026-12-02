@@ -1,11 +1,12 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.25';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.25';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.26';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.26';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
 export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
 
 export const MAX_TIER=5;
 export const ARROW_PRICE=100;
+export const BUILD_TOWER=Object.freeze({type:'arrow',tier:1,rarity:1});
 export const STARTING_GOLD=100;
 export const CLEAR_GOLD=25;
 export const DEFEAT_GOLD=5;
@@ -24,7 +25,7 @@ export function sellTower(state,index) {
 export function buyArrow(state,index) {
   if(!Number.isInteger(index)||state.board[index]!==null||state.gold<ARROW_PRICE||state.outcome) return null;
   const board=state.board.slice();
-  board[index]={type:'arrow',tier:1,rarity:1};
+  board[index]={...BUILD_TOWER};
   return {...state,board,gold:state.gold-ARROW_PRICE};
 }
 export const ENEMIES = {

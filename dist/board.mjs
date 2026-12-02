@@ -1,6 +1,6 @@
-import {TOWERS,ENEMIES,inRange,towerStats} from './engine.mjs?v=0.4.25';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.25';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.25';
+import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.26';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.26';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.26';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -223,7 +223,7 @@ export function createBoard(canvas){
   frame.setProperty('--exit-left',100*18/WIDTH+'%');
   frame.setProperty('--exit-top',100*exit.y/HEIGHT+'%');
   let resolutionDirty=true, previousDpr=0;
-  let beltTravel=0, beltStart=0, beltBattle=null;
+  let beltTravel=0, beltStart=0, beltSpeed=0, beltBattle=null;
   new ResizeObserver(()=>{resolutionDirty=true;}).observe(canvas);
 
   function updateResolution(){
@@ -266,7 +266,7 @@ export function createBoard(canvas){
     box(ctx,center.x-TILE/2+2,center.y-TILE/2+2,TILE-4,TILE-4,6,null,'#ffe6a1');
   }
 
-  return (state,battle,selected,effects,ms)=>{
+  return (state,battle,selected,effects,ms,previewCell,movingPreview,elapsed)=>{
     updateResolution();
     ctx.drawImage(scenery,0,0,WIDTH,HEIGHT);
     ctx.lineCap='round';
@@ -274,12 +274,25 @@ export function createBoard(canvas){
       if(battle!==beltBattle){
         beltBattle=battle;
         beltStart=beltTravel;
+        beltSpeed=battle.beltSpeed*TILE;
       }
-      beltTravel=(beltStart+battle.time*battle.beltSpeed*TILE)%BELT_CYCLE;
+      beltTravel=(beltStart+battle.time*beltSpeed)%BELT_CYCLE;
+    }else{
+      beltTravel=(beltTravel+elapsed*beltSpeed)%BELT_CYCLE;
     }
     drawBelt(ctx,slats,beltTravel);
     const tower=state.board[selected];
     if(tower)highlight(tower,selected);
+    if(previewCell!==null){
+      highlight(BUILD_TOWER,previewCell);
+      if(!movingPreview){
+        const {x,y}=project(towerPoint(previewCell));
+        ctx.save();
+        ctx.globalAlpha=.5;
+        drawTower(ctx,BUILD_TOWER,x,y,TILE-11+BUILD_TOWER.tier*2,towerFacing(previewCell));
+        ctx.restore();
+      }
+    }
 
     const active=new Map(battle?.towers.map(tower=>[tower.cell,tower])??[]);
     state.board.forEach((figure,cell)=>{

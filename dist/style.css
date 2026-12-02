@@ -49,6 +49,8 @@ h2{font-size:16px;letter-spacing:-.025em}
 .cell:focus-visible{outline-offset:-3px}
 .placing-tower .cell:not([data-occupied]){background:#e2b96a20;box-shadow:inset 0 0 0 2px #e2b96a9c;cursor:crosshair}
 .placing-tower .cell:not([data-occupied]):hover{background:#e2b96a40}
+.placing-tower .cell[data-build-preview]{touch-action:none;cursor:grab;box-shadow:inset 0 0 0 2px #ffe6a1}
+.drag-tower.drag-preview{opacity:.5}
 .wave-announcement{position:absolute;top:9%;left:50%;translate:-50% 0;z-index:2;pointer-events:none;padding:.25em .75em;border:1px solid #c99e62;border-radius:6px;background:#14221ff2;color:#ffe7b3;font-size:clamp(18px,5vw,30px);font-weight:900;letter-spacing:.13em;white-space:nowrap;box-shadow:0 3px 12px #07100dbb}
 .gate{pointer-events:none;position:absolute;left:var(--exit-left);top:var(--exit-top);translate:-50% -50%;opacity:0;font-weight:900;color:#ffac94;text-shadow:0 1px 4px #000,0 1px 6px #000}
 .gate.flash{animation:gate .78s ease both}
