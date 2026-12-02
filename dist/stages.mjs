@@ -1,4 +1,4 @@
-const TYPES = {a:'foot', b:'shield', c:'runner'};
+const TYPES = {a:'foot', b:'shield', c:'runner', d:'heavy', e:'charger', f:'captain'};
 
 export function wave(...lanes) {
   return {columns:lanes.map(lane=>Array.from(lane,type=>TYPES[type]))};
@@ -30,31 +30,31 @@ export const STAGE_WAVES = [
     wave('babb','caca','aabaa','bcbc'),
   ],
   [
-    wave('bcb','','ccac','abb'),
+    wave('bcb','','ccac','abd'),
     wave('cc','bbaa','aab','bbc'),
     wave('abcc','bbc','cb','aaab'),
     wave('bbab','ccac','baa','aba'),
-    wave('ccbc','aaaa','babb','ac'),
+    wave('ccbc','aaaa','badb','ac'),
     wave('caba','bbaa','caac','bbb'),
     wave('bacb','ccc','ababa','bcac'),
     wave('bcac','abbb','ccc','aaba'),
     wave('bbaa','acbca','abb','cacc'),
-    wave('bbabb','cacca','ababaa','bcccb'),
+    wave('bbadb','cacca','ababaa','bcccd'),
   ],
   [
-    wave('cccb','bbba','acaa','abab'),
+    wave('cceb','bbda','acaa','abab'),
     wave('baab','cbbc','acac','babb'),
     wave('babb','cccac','aabab','cbac'),
     wave('ccab','aabca','bbabb','cacc'),
-    wave('aabba','baabc','bcb','cccb'),
+    wave('aadba','baabe','bcb','cccb'),
     wave('bbcab','caccc','bbab','acbc'),
     wave('bcacb','bbaaba','cccab','aabb'),
     wave('abbaa','cbcab','ccacb','abbb'),
     wave('bbaabb','ccab','bcbcb','acaaba'),
-    wave('babbab','cabccc','aabbaba','bccacb'),
+    wave('babdab','cabcec','aabbaba','bcdace'),
   ],
   [
-    wave('bbabc','cacab','ababa','ccabc'),
+    wave('bbdbc','caeab','ababa','ccabf'),
     wave('ccacc','bcbab','cbaac','aabbba'),
     wave('abbba','ccbac','bbaba','cbccc'),
     wave('babbab','acccb','bacba','bbcca'),
@@ -63,12 +63,12 @@ export const STAGE_WAVES = [
     wave('babbba','cccabc','bcbacb','acabb'),
     wave('ccbccb','bbabba','aabbac','bbcbca'),
     wave('bbcbab','abbabb','cbcacc','acbacb'),
-    wave('babbabb','ccbaccb','aabbbab','bcabccb'),
+    wave('babdadb','cebaccb','aabbbab','bcabcff'),
   ],
 ];
 
 export const STAGE_SIZE = STAGE_WAVES[0].length;
-const THREAT = [[1,1],[1.2,1.02],[1.43,1.05],[1.67,1.08],[1.93,1.11]];
+const THREAT = [[1,1],[1.55,1.02],[2.2,1.05],[3,1.08],[4.1,1.11]];
 
 let previousCount=0;
 export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map((plan,index)=>{

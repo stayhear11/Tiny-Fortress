@@ -1,6 +1,6 @@
-import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.27';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.27';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.27';
+import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.28';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.28';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.28';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -19,7 +19,7 @@ const beltSegments=beltPoints.slice(1).map((end,i)=>{
   return segment;
 });
 const art={};
-for(const name of Object.keys(ENEMIES)){
+for(const name of new Set(Object.entries(ENEMIES).map(([type,enemy])=>enemy.art??type))){
   art[name]=new Image();
   art[name].src='./art/'+name+'.webp';
 }
@@ -308,11 +308,12 @@ export function createBoard(canvas){
     for(const figure of battle?.enemies??[]){
       const {x,y}=project(figure);
       const foot=y+10;
-      const size=figure.type==='shield'?41:36;
+      const enemy=ENEMIES[figure.type];
+      const size=enemy.size??36;
       ellipse(ctx,x,foot,12,4,figure.burning?'#fb8048a0':figure.slowed?'#83def2a0':'#151a17aa');
-      sprite(ctx,figure.type,x,foot,size,battle.time-figure.hit<.1?.65:1);
+      sprite(ctx,enemy.art??figure.type,x,foot,size,battle.time-figure.hit<.1?.65:1);
       box(ctx,x-13,foot-size-4,26,4,2,'#211b1b');
-      box(ctx,x-13,foot-size-4,26*Math.max(0,figure.hp/figure.maxHp),4,2,figure.slowed?'#7ee6fd':'#ff8e75');
+      box(ctx,x-13,foot-size-4,26*Math.max(0,figure.hp/figure.maxHp),4,2,figure.slowed?'#7ee6fd':enemy.art?enemy.color:'#ff8e75');
     }
 
     for(const effect of effects){

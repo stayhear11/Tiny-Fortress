@@ -1,8 +1,8 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.27';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.27';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.28';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.28';
 
-import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.27';
-export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.27';
+import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.28';
+export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.28';
 
 export const MAX_TIER=5;
 export const ARROW_PRICE=100;
@@ -30,8 +30,11 @@ export function buyArrow(state,index) {
 }
 export const ENEMIES = {
   foot: {name:'일반병', hp:34, color:'#ff9b82'},
-  shield: {name:'방패병', hp:79, color:'#ffcb82'},
+  shield: {name:'방패병', hp:79, color:'#ffcb82', shielded:true, size:41},
   runner: {name:'질주병', hp:24, color:'#e2adff'},
+  heavy: {name:'중갑병', hp:108, art:'shield', shielded:true, size:47, color:'#f2cb72'},
+  charger: {name:'돌격병', hp:48, art:'runner', size:43, color:'#f4a0ef'},
+  captain: {name:'지휘관', hp:86, art:'foot', size:48, color:'#ef9767'},
 };
 const BASE_BELT_SPEED=1.6225; // Tile widths per second at the original foot-soldier pace.
 export const GRADES = [
@@ -237,7 +240,7 @@ export function step(battle,dt) {
     const impact=[];
     for(const target of hits) {
       const physical=damageType==='물리'?1:damageType==='물리·마법'?.5:0;
-      const blocked=target.type==='shield'&&!pierce?damage*physical*(type==='arrow'?.48:.30):0;
+      const blocked=ENEMIES[target.type].shielded&&!pierce?damage*physical*(type==='arrow'?.48:.30):0;
       target.hp-=damage-blocked;
       target.hit=battle.time;
       impact.push({x:target.x,y:target.y});
@@ -270,12 +273,16 @@ export function step(battle,dt) {
   battle.done= battle.hp===0 || (!battle.queue.length && !battle.enemies.length);
   return defeated*DEFEAT_GOLD;
 }
+export function stageClearReward(wave) {
+  return (wave+1)%STAGE_SIZE===0 ? 100*(wave+1)/STAGE_SIZE : 0;
+}
+
 export function finish(state,battle,total) {
   const hp=battle.hp;
   const outcome=hp===0?'loss':state.wave+1===total?'win':null;
   const wave=state.wave+Number(!outcome);
   const intermission=!outcome&&wave%STAGE_SIZE===0;
-  const gold=state.gold+(battle.done&&hp>0?(battle.clearGold??CLEAR_GOLD):0);
+  const gold=state.gold+(battle.done&&hp>0?(battle.clearGold??CLEAR_GOLD)+stageClearReward(state.wave):0);
   const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold}:state.checkpoint;
   return {...state,hp:intermission?5:hp,outcome,wave,intermission,checkpoint,gold};
 }
