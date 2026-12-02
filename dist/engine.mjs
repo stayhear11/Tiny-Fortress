@@ -1,5 +1,5 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.23';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.23';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.24';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.24';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
 export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs';
@@ -33,9 +33,6 @@ export const ENEMIES = {
   runner: {name:'질주병', hp:24, color:'#e2adff'},
 };
 const BASE_BELT_SPEED=1.6225; // Tile widths per second at the original foot-soldier pace.
-const FIRST_STAGE = CAMPAIGN.slice(0,STAGE_SIZE);
-const DRILL = FIRST_STAGE.slice(0,3);
-export const MODES = {campaign:'스테이지 도전',drill:'3웨이브 훈련',daily:'오늘의 요새'};
 export const GRADES = [
   {name:'일반',color:'#fff',damage:1},
   {name:'레어',color:'#8df39c',damage:1.14},
@@ -59,8 +56,7 @@ export function fusionOutcomes(a,b) {
   return row.map(([change,percent])=>({rarity:Math.max(1,Math.min(MAX_GRADE,high+change)),percent}));
 }
 
-export function stageInfo(mode,wave,total=STAGE_SIZE) {
-  if(mode!=='campaign') return {number:1,count:1,wave:wave+1,size:total};
+export function stageInfo(wave) {
   return {number:Math.floor(wave/STAGE_SIZE)+1,count:STAGE_WAVES.length,wave:wave%STAGE_SIZE+1,size:STAGE_SIZE};
 }
 
@@ -82,27 +78,9 @@ export function mergeRoll(seed, count) {
   return ((roll^(roll>>>15))>>>0)/4294967296;
 }
 
-export function dateKey(date = new Date()) {
-  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
-}
-export function wavesFor(mode, key) {
-  if(mode==='drill') return DRILL;
-  if(mode!=='daily') return CAMPAIGN;
-  let seed=Number(key.replaceAll('-',''))>>>0;
-  const next = limit => {seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed / 4294967296 * limit);};
-  return FIRST_STAGE.map(entry=>{
-    const offset=next(4);
-    const columns=entry.columns.map((_,i)=>[...entry.columns[(i+offset)%4]]);
-    return {...entry,columns};
-  });
-}
-const newSeed = (mode,key) => mode==='daily' ? Number(key.replaceAll('-','')) : Math.floor(Math.random()*4294967296);
-
-export function newGame(mode='campaign', key=dateKey()) {
-  const board=Array(16).fill(null);
-  if(mode==='drill') board[11]={type:'arrow',tier:1,rarity:1};
-  return {schema:SAVE_SCHEMA,mode,key,wave:0,hp:5,board,gold:STARTING_GOLD,outcome:null,
-    seed:newSeed(mode,key),merges:0,intermission:false,checkpoint:null};
+export function newGame() {
+  return {schema:SAVE_SCHEMA,mode:'campaign',wave:0,hp:5,board:Array(16).fill(null),gold:STARTING_GOLD,outcome:null,
+    seed:Math.floor(Math.random()*4294967296),merges:0,intermission:false,checkpoint:null};
 }
 
 function migrateBoard(board) {
@@ -125,18 +103,18 @@ function migrateBoard(board) {
     (t.type==='arrow'?t.tier===1:t.tier===2?TOWERS[t.type].names.length===4:TOWERS[t.type].names.length===3)))?towers:null;
 }
 
-export function restoreGame(saved,mode,key) {
+export function restoreGame(saved) {
   const board=migrateBoard(saved?.board);
-  if(!saved||saved.mode!==mode||!board||!Number.isInteger(saved.wave)||
-    saved.wave<0||saved.wave>=wavesFor(mode,key).length||!Number.isInteger(saved.hp)||saved.hp<0||saved.hp>5) return newGame(mode,key);
+  if(!saved||saved.mode!=='campaign'||!board||!Number.isInteger(saved.wave)||
+    saved.wave<0||saved.wave>=CAMPAIGN.length||!Number.isInteger(saved.hp)||saved.hp<0||saved.hp>5) return newGame();
   const {last: _oldReport,...progress}=saved;
   const checkpointBoard=migrateBoard(saved.checkpoint?.board);
   const legacyGrant=(saved.schema??0)<SAVE_SCHEMA?STARTING_GOLD:0;
   const balance=value=>(Number.isSafeInteger(value)&&value>=0?value:0)+legacyGrant;
   const gold=balance(saved.gold);
   const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,gold:balance(saved.checkpoint.gold)}:null;
-  const migrated={...newGame(mode,key),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold};
-  if(!saved.schema&&mode==='campaign'&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
+  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold};
+  if(!saved.schema&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
     return finish({...migrated,outcome:null},{hp:saved.hp},CAMPAIGN.length);
   }
   return migrated;
@@ -163,7 +141,7 @@ export function fuseTowers(board,source,target,{roll=0,typeRoll=0}={}) {
 }
 
 export function retryGame(state) {
-  if(state.mode!=='campaign'||!state.checkpoint||state.outcome!=='loss') return newGame(state.mode,state.key);
+  if(!state.checkpoint||state.outcome!=='loss') return newGame();
   const {wave,board,merges,gold}=state.checkpoint;
   return {...state,wave,board,merges,gold,hp:5,outcome:null,intermission:true};
 }
@@ -172,7 +150,8 @@ export function inRange(tower,cell,point) {
 }
 
 export function spawnOrder(plan) {
-  const batches=plan.columns.map((column,group)=>column.map((type,index)=>({type,group,at:.24+group*.17+index*.71})));
+  const interval=plan.spawnInterval??.71;
+  const batches=plan.columns.map((column,group)=>column.map((type,index)=>({type,group,at:.24+group*.17+index*interval})));
   return batches.flat().sort((a,b)=>a.at-b.at);
 }
 
@@ -292,7 +271,7 @@ export function finish(state,battle,total) {
   const hp=battle.hp;
   const outcome=hp===0?'loss':state.wave+1===total?'win':null;
   const wave=state.wave+Number(!outcome);
-  const intermission=!outcome&&state.mode==='campaign'&&wave%STAGE_SIZE===0;
+  const intermission=!outcome&&wave%STAGE_SIZE===0;
   const gold=state.gold+(battle.done&&hp>0?(battle.clearGold??CLEAR_GOLD):0);
   const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold}:state.checkpoint;
   return {...state,hp:intermission?5:hp,outcome,wave,intermission,checkpoint,gold};

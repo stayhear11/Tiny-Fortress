@@ -1,7 +1,8 @@
-import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,dateKey,wavesFor,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.23';
-import {createBoard} from './board.mjs?v=0.4.23';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.23';
+import {TOWERS,ENEMIES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish} from './engine.mjs?v=0.4.24';
+import {CAMPAIGN} from './stages.mjs?v=0.4.24';
+import {createBoard} from './board.mjs?v=0.4.24';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.24';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -11,12 +12,7 @@ const store={
   get(key) {try{return JSON.parse(localStorage.getItem('fortress.v1.'+key));}catch{return null;}},
   set(key,value) {try{localStorage.setItem('fortress.v1.'+key,JSON.stringify(value));}catch{}},
 };
-const storageKey=(mode,date)=>mode==='daily'?'daily.'+date:mode;
-function restore(mode,key) {
-  return restoreGame(store.get(storageKey(mode,key)),mode,key);
-}
-const savedMode=store.get('active');
-let state=restore(Object.hasOwn(MODES,savedMode)?savedMode:'campaign',dateKey());
+let state=restoreGame(store.get('campaign'));
 let selected=null,hover=null,undoSnapshot=null,battle=null,effects=[];
 let placingTower=false;
 const shotVisualIndex=new Map();
@@ -102,27 +98,19 @@ cellsLayer.addEventListener('pointerup',event=>finishGesture(event,true));
 cellsLayer.addEventListener('pointercancel',event=>finishGesture(event,false));
 cellsLayer.addEventListener('lostpointercapture',event=>finishGesture(event,false));
 
-let activeWaves=wavesFor(state.mode,state.key);
-const plan=()=>activeWaves;
-const currentWave=()=>plan()[state.wave];
-const currentStage=()=>stageInfo(state.mode,state.wave,plan().length);
+const currentWave=()=>CAMPAIGN[state.wave];
+const currentStage=()=>stageInfo(state.wave);
 const boardFull=()=>state.board.every(Boolean);
 const canEditBoard=()=>!state.outcome&&!battle?.done;
 const towerLabel=t=>title(t)+' · '+t.tier+'단계 · '+grade(t.rarity).name;
 function save() {
-  store.set('active',state.mode);
-  store.set(storageKey(state.mode,state.key),state);
+  store.set('campaign',state);
 }
 function say(message) {byId('fieldStatus').textContent=message;}
 function preparationMessage() {
   if(battle)return '전투 중에도 타워를 건설하거나 합성할 수 있습니다.';
   if(state.outcome) return state.outcome==='win'?'성문을 지켰습니다.':'성문이 무너졌습니다.';
   if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
-  if(state.mode==='drill') return [
-    '입구 쪽 컨베이어에 닿는 포탑을 배치하세요.',
-    '화살탑 두 개를 합쳐 2단계 포탑을 만들어 보세요.',
-    '컨베이어의 사각지대를 확인하고 적을 출구 전에 막으세요.',
-  ][state.wave];
   return state.wave===0?'타워를 건설하거나 바로 출격하세요.':'적의 예고를 보고 배치를 조정하세요.';
 }
 function updateHud() {
@@ -130,7 +118,7 @@ function updateHud() {
   const heart=byId('hearts');
   heart.setAttribute('aria-label','성문 체력 '+hp+' / 5');
   heart.innerHTML=Array.from({length:5},(_,i)=>'<span aria-hidden="true" class="'+(i>=hp?'empty':'')+'">♥</span>').join('');
-  byId('modeName').textContent=state.mode==='campaign'?'스테이지 '+stage.number+' / '+stage.count:MODES[state.mode];
+  byId('modeName').textContent='스테이지 '+stage.number+' / '+stage.count;
   byId('waveLabel').textContent=stage.wave+' / '+stage.size;
   byId('progress').innerHTML=Array.from({length:stage.size},(_,i)=>'<i class="'+(i===stage.wave-1?'current':i<stage.wave-1?'past':'')+'"></i>').join('');
   const phase=byId('phase');
@@ -212,8 +200,6 @@ function updateControls() {
   byId('undo').disabled=preparationLocked||!undoSnapshot;
   byId('launch').disabled=Boolean(battle);
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
-  byId('menu').disabled=Boolean(battle);
-  byId('home').disabled=Boolean(battle);
 }
 function update() {updateHud();renderScouting();updateControls();}
 function useCell(index) {
@@ -316,7 +302,7 @@ byId('launch').onclick=()=>{
 };
 function finishBattle() {
   const previousGold=state.gold;
-  state=finish(state,battle,plan().length);
+  state=finish(state,battle,CAMPAIGN.length);
   const clearGold=state.gold-previousGold;
   battle=null;
   save();
@@ -379,17 +365,7 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
   '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
   '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설을 누른 뒤 원하는 빈칸을 선택해 기본 포탑을 놓을 수 있습니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 기본 '+CLEAR_GOLD+' · 처치 즉시 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
-byId('menu').onclick=showModes;
-byId('home').onclick=showHome;
-function showHome(){
-  if(battle)return;
-  save();
-  openModal('<h2>처음으로</h2><p>현재 진행을 유지하고 모드를 선택하거나, 현재 모드를 처음부터 시작할 수 있습니다.</p><div class="modal-options"><button data-action="modes">모드 선택<small>현재 진행 유지</small></button><button data-action="restart-confirm">처음부터 다시 시작<small>현재 모드의 진행 초기화</small></button><button data-action="continue">계속 플레이</button></div>');
-}
-function showRestartConfirm(){
-  if(battle)return;
-  openModal('<h2>처음부터 다시 시작할까요?</h2><p>현재 모드의 포탑, 골드, 웨이브 진행이 초기화됩니다. 다른 모드의 저장 데이터는 유지됩니다.</p><div class="modal-options"><button data-action="restart">초기화하고 다시 시작</button><button data-action="home">취소</button></div>');
-}
+byId('home').onclick=()=>resetView(newGame());
 navigation.querySelector('a').addEventListener('click',()=>{navigation.open=false;});
 document.addEventListener('pointerdown',event=>{
   if(navigation.open&&!navigation.contains(event.target))navigation.open=false;
@@ -399,23 +375,13 @@ navigation.addEventListener('keydown',event=>{
   navigation.open=false;
   navigation.querySelector('summary').focus();
 });
-function showModes() {
-  if(battle)return;
-  save();
-  const today=dateKey();
-  const descriptions={campaign:'10웨이브씩 5개 스테이지를 방어',drill:'배치와 합성을 고정된 3웨이브로 연습',daily:today+' · 모두에게 같은 적 편성'};
-  const options=Object.entries(MODES).map(([mode,name])=>{
-    const saved=restore(mode,today);
-    const stage=stageInfo(mode,saved.wave);
-    const position=mode==='campaign'?'스테이지 '+stage.number+' · '+stage.wave+'웨이브':stage.wave+'웨이브';
-    const label=saved.outcome?' · 결과':saved.wave>0?' · '+position+' 이어하기':'';
-    return '<button data-mode="'+mode+'">'+name+label+'<small>'+descriptions[mode]+'</small></button>';
-  }).join('');
-  openModal('<h2>모드 선택</h2><div class="modal-options">'+options+'</div>');
-}
 function resetView(next) {
+  if(gesture)finishGesture({pointerId:gesture.id},false);
+  battle=null;
+  combatTime=0;
+  navigation.open=false;
+  if(dialog.open)dialog.close();
   state=next;
-  activeWaves=wavesFor(state.mode,state.key);
   undoSnapshot=null;
   selected=null;
   hover=null;
@@ -428,31 +394,17 @@ function resetView(next) {
 }
 function showResult(reward) {
   const stage=currentStage();
-  const position=state.mode==='campaign'?'스테이지 '+stage.number+' / '+stage.count+' · ':'';
+  const position='스테이지 '+stage.number+' / '+stage.count+' · ';
   const board=state.board.map(t=>'<div>'+ (t?towerArtMarkup(t)+'<span class="grade" style="--grade:'+
     grade(t.rarity).color+'">'+t.tier+'단계 · '+grade(t.rarity).name+'</span>':'')+'</div>').join('');
   const retry=state.outcome==='loss'&&state.checkpoint?'스테이지 '+stage.number+' 다시 도전':'처음부터 다시 도전';
   openModal('<h2>'+(state.outcome==='win'?'요새 방어 성공':'성문 함락')+'</h2><p>'+position+stage.wave+' / '+stage.size+
     '웨이브 · 남은 성문 체력 '+state.hp+' / 5 · '+state.gold+' 골드</p>'+(reward?'<p>'+reward+'</p>':'')+'<div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
     '<div class="modal-options"><button data-action="retry">'+retry+
-    '</button><button data-action="modes">모드 선택</button></div>');
+    '</button></div>');
 }
 byId('modalBody').addEventListener('click',event=>{
-  const button=event.target.closest('button');
-  if(!button)return;
-  if(button.dataset.mode) {
-    const mode=button.dataset.mode,key=dateKey();
-    if(mode!==state.mode||(mode==='daily'&&key!==state.key))resetView(restore(mode,key));
-    if(state.outcome)showResult();else dialog.close();
-  }else if(button.dataset.action==='retry'){
-    resetView(retryGame(state));dialog.close();
-  }else if(button.dataset.action==='modes')showModes();
-  else if(button.dataset.action==='home')showHome();
-  else if(button.dataset.action==='restart-confirm')showRestartConfirm();
-  else if(button.dataset.action==='restart'){
-    if(battle)return;
-    resetView(newGame(state.mode,state.key));dialog.close();
-  }else if(button.dataset.action==='continue')dialog.close();
+  if(event.target.closest('[data-action="retry"]'))resetView(retryGame(state));
 });
 document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();});
 byId('arrowCost').textContent=ARROW_PRICE+' 골드';

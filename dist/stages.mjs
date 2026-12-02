@@ -6,15 +6,15 @@ export function wave(...lanes) {
 
 export const STAGE_WAVES = [
   [
-    wave('aa','','',''),
-    {...wave('aaa','','',''),clearGold:50},
-    wave('aaaa','','',''),
-    wave('b','','',''),
-    wave('','acc','aa',''),
-    wave('bb','','c','aa'),
-    wave('','b','ccc','ab'),
-    wave('ba','aa','c','aaaa'),
-    wave('aa','bb','ac','bbc'),
+    wave('aaaaaa','','',''),
+    {...wave('aaaaaaa','','',''),clearGold:50},
+    wave('aaaaaaaa','','',''),
+    wave('aaaacaaaa','','',''),
+    wave('aaaaacaaab','','',''),
+    wave('aabaa','aaaa','','ac'),
+    wave('aaab','aaaa','ca','ab'),
+    wave('baaa','aaaa','ca','aab'),
+    wave('aaaa','bbaa','ac','abba'),
     wave('bab','ccc','abaa','aabba'),
   ],
   [
@@ -70,7 +70,21 @@ export const STAGE_WAVES = [
 export const STAGE_SIZE = STAGE_WAVES[0].length;
 const THREAT = [[1,1],[1.2,1.02],[1.43,1.05],[1.67,1.08],[1.93,1.11]];
 
-export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map(plan=>{
+let previousCount=0;
+export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map((plan,index)=>{
   const [healthScale,speedScale]=THREAT[stage];
-  return {...plan,healthScale,speedScale};
+  if(stage===0){
+    previousCount=plan.columns.flat().length;
+    return {...plan,healthScale,speedScale,spawnInterval:1.02};
+  }
+  const columns=plan.columns.map(column=>column.slice());
+  const minimum=Math.max(previousCount,16+Math.floor(((stage-1)*STAGE_SIZE+index)/3));
+  let count=columns.flat().length;
+  while(count<minimum){
+    const shortest=columns.reduce((a,b)=>a.length<=b.length?a:b);
+    shortest.push('foot');
+    count++;
+  }
+  previousCount=count;
+  return {...plan,columns,healthScale,speedScale};
 }));
