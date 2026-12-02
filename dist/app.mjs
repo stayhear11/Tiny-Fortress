@@ -1,4 +1,4 @@
-import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionType,fusionOutcomes,dateKey,wavesFor,stageInfo,
+import {TOWERS,ENEMIES,MODES,MAX_TIER,FUSION_ODDS,grade,title,towerStats,supportTower,canFuse,fusionTypes,fusionOutcomes,ELEMENT_TYPES,HYBRID_RECIPES,dateKey,wavesFor,stageInfo,
   newGame,restoreGame,retryGame,mergeRoll,move,startBattle,step,finish} from './engine.mjs';
 import {createBoard} from './board.mjs';
 
@@ -53,7 +53,7 @@ function preparationMessage() {
   if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
   if(state.mode==='drill') return [
     '1열을 막을 포탑을 빈칸에 배치하세요.',
-    '1단계 석궁탑 두 개를 합쳐 2단계 중석궁을 만들어 보세요.',
+    '화살탑 두 개를 합쳐 2단계 포탑을 만들어 보세요.',
     '1열의 방패병과 4열의 일반병을 함께 막으세요.',
   ][state.wave];
   return state.wave===0?'포탑을 고르고 빈칸을 누르세요.':'적의 예고를 보고 배치를 조정하세요.';
@@ -83,23 +83,25 @@ function renderScouting() {
   }).join('');
 }
 function describeTower(tower) {
-  if(tower.type==='bow'&&tower.tier>1) return '같은 열 전방 공격 · 방패 관통';
-  return TOWERS[tower.type].description;
+  const {damageType,attribute,description}=TOWERS[tower.type];
+  return damageType+' / '+attribute+' · '+description;
 }
 function fusionPreview(a,b) {
-  const result={type:fusionType(a.type,b.type),tier:a.tier+1};
+  const types=fusionTypes(a,b);
+  const result=types.length===1?title({type:types[0],tier:a.tier+1}):'무작위 2단계 포탑 · 5종 각 20%';
   const totals=new Map();
   for(const {rarity,percent} of fusionOutcomes(a.rarity,b.rarity)) totals.set(rarity,(totals.get(rarity)??0)+percent);
   const grades=[...totals].sort(([a],[b])=>a-b).map(([rarity,percent])=>grade(rarity).name+' '+percent+'%');
-  return title(result)+' · '+result.tier+'단계 · '+grades.join(' / ');
+  return result+' · '+(a.tier+1)+'단계 · '+grades.join(' / ');
 }
 function updateControls() {
   const locked=Boolean(battle||state.outcome);
   const full=boardFull();
-  byId('reinforcementCount').textContent=state.used?'배치 완료':full?'빈칸 없음':'둘 중 하나';
   const offers=byId('offers');
   const wave=currentWave();
   const {offers:options,supportGrade,supportTier}=wave;
+  byId('reinforcementCount').textContent=state.used?'배치 완료':full?'빈칸 없음':options.length>1?'둘 중 하나':'지원 1기';
+  offers.classList.toggle('single-offer',options.length===1);
   const offerGrade=grade(supportGrade);
   const offerKey=[...options,supportTier,supportGrade].join(',');
   if(offers.dataset.types!==offerKey) {
@@ -154,7 +156,9 @@ function useCell(index) {
     return;
   }
   const support=typeof selected==='string'?supportTower(selected,currentWave()):null;
-  const result=move(state.board,selected,index,{support,roll:mergeRoll(state.seed,state.merges)});
+  const result=move(state.board,selected,index,{
+    support,roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
+  });
   if(!result){
     say('지원 포탑은 빈칸에 놓으세요.');
     return;
@@ -239,15 +243,16 @@ function openModal(html) {
 }
 const oddsTable=FUSION_ODDS.map((row,gap)=>'<tr><th scope="row">'+(gap===3?'3단계 이상':gap===0?'같은 등급':gap+'단계 차이')+
   '</th>'+[0,-1,-2,1].map(change=>'<td>'+(row.find(([delta])=>delta===change)?.[1]??0)+'%</td>').join('')+'</tr>').join('');
-byId('help').onclick=()=>openModal('<h2>포탑 합성</h2><p>같은 단계의 포탑 두 개를 합치면 1단계 올라갑니다. '+MAX_TIER+
-  '단계가 최고입니다. 등급은 일반 → 레어 → 유니크 → 레전드 → 신화 순입니다.</p><ul>'+
-  '<li>석궁 + 대포 → 관통 쇠뇌 · 방패를 뚫고 두 대상을 공격</li>'+
-  '<li>석궁 + 냉기 → 서리 석궁 · 빠르게 공격하고 감속</li>'+
-  '<li>대포 + 냉기 → 서리 박격포 · 여러 적에게 폭발 피해와 감속</li>'+
-  '<li>2단계 이상에서 세 계열이 모이면 폭풍탑 계열 · 주변 여러 열을 공격하고 감속</li>'+
-  '</ul><p>아래 확률은 두 재료 중 높은 등급을 기준으로 합니다. 일반과 신화에서 벗어나는 결과는 해당 경계 등급에 합산됩니다.</p>'+
+const towerName=(type,tier)=>title({type,tier});
+const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWERS[type].damageType+' / '+TOWERS[type].attribute+'</li>').join('');
+const recipeRows=HYBRID_RECIPES.map(([a,b,result])=>'<tr><td>'+towerName(a,2)+' + '+towerName(b,2)+'</td><td>'+towerName(result,3)+'</td></tr>').join('');
+byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
+  '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
+  '</ul><p>2단계 같은 종류끼리는 해당 계열의 3단계로, 서로 다른 종류끼리는 아래 포탑으로 합성됩니다. 3~4단계에서는 같은 종류를 합쳐 최대 '+
+  MAX_TIER+'단계까지 올릴 수 있습니다.</p><table class="fusion-odds"><thead><tr><th>2단계 재료</th><th>3단계 결과</th></tr></thead><tbody>'+
+  recipeRows+'</tbody></table><p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 일반과 신화에서 벗어나는 결과는 경계 등급에 합산됩니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
-  '</tbody></table><p>합성을 되돌려도 같은 순번의 판정은 유지됩니다. 다른 단계의 포탑을 겹치면 두 포탑의 위치를 바꿉니다.</p>');
+  '</tbody></table><p>되돌려도 같은 순번의 포탑 종류와 등급 판정은 유지됩니다. 합성할 수 없는 포탑을 겹치면 위치를 바꿉니다.</p>');
 byId('menu').onclick=showModes;
 function showModes() {
   const today=dateKey();

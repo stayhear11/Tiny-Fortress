@@ -1,10 +1,10 @@
-import {TOWERS,BASE_TYPES,ENEMIES,inRange,towerY,grade,supportTower} from './engine.mjs';
+import {TOWERS,ELEMENT_TYPES,ENEMIES,inRange,towerY,grade,supportTower} from './engine.mjs';
 
 const X=54, Y=136, W=163, H=138;
 const centerX=lane=>X+W*(lane+.5);
 const pointY=y=>Y+H*y;
 const sprites={};
-for(const type of [...BASE_TYPES,...Object.keys(ENEMIES)]) {
+for(const type of [...ELEMENT_TYPES,...Object.keys(ENEMIES)]) {
   const image=new Image();
   image.src='./art/'+type+'.webp';
   sprites[type]=image;
@@ -141,7 +141,7 @@ export function createBoard(canvas) {
         const cx=centerX(fig.lane)+Math.sin((fig.y+fig.at)*4)*11;
         const y=pointY(fig.y)+17+Math.sin(ms/42+fig.at)*3;
         const size=fig.type==='shield'?74:64;
-        ellipse(ctx,cx,y+2,23,8,fig.slowed?'#83def2a0':'#151a17aa');
+        ellipse(ctx,cx,y+2,23,8,fig.burning?'#fb8048a0':fig.slowed?'#83def2a0':'#151a17aa');
         const hit=battle.time-fig.hit<.1;
         sprite(ctx,fig.type,cx,y,size,hit?.65:1);
         box(ctx,cx-22,y-size-7,44,6,3,'#211b1b');
@@ -160,13 +160,33 @@ export function createBoard(canvas) {
         const t=Math.min(1,q*3);
         ctx.strokeStyle=TOWERS[effect.type].color;
         ctx.beginPath();ctx.moveTo(fromX+(x-fromX)*Math.max(0,t-.27),fromY+(y-fromY)*Math.max(0,t-.27));
-        ctx.lineTo(fromX+(x-fromX)*t,fromY+(y-fromY)*t);ctx.stroke();
+        const tipX=fromX+(x-fromX)*t,tipY=fromY+(y-fromY)*t;
+        ctx.lineTo(tipX,tipY);ctx.stroke();
+        if(effect.type==='arrow'){
+          const angle=Math.atan2(y-fromY,x-fromX);
+          ctx.fillStyle=TOWERS.arrow.color;
+          ctx.beginPath();ctx.moveTo(tipX,tipY);
+          ctx.lineTo(tipX-13*Math.cos(angle-.35),tipY-13*Math.sin(angle-.35));
+          ctx.lineTo(tipX-13*Math.cos(angle+.35),tipY-13*Math.sin(angle+.35));
+          ctx.closePath();ctx.fill();
+        }
         if(TOWERS[effect.type].splash&&q>.23){
           const color=TOWERS[effect.type].color;
           ellipse(ctx,x,y,15+q*75,9+q*49,color+'5c');ellipse(ctx,x,y,12+q*31,9+q*18,color+'aa');
         }
       }else{
         ctx.beginPath();ctx.ellipse(x,y,16+q*60,9+q*47,0,0,Math.PI*2);ctx.strokeStyle=TOWERS[effect.type].color;ctx.stroke();
+      }
+      if(effect.kind==='shot'&&TOWERS[effect.type].chain&&q>.18){
+        ctx.strokeStyle=TOWERS[effect.type].color;
+        ctx.beginPath();
+        for(const target of effect.impact.slice(1)){
+          const targetX=centerX(target.lane),targetY=pointY(target.y);
+          ctx.moveTo(x,y);
+          ctx.lineTo((x+targetX)/2+10,(y+targetY)/2-12);
+          ctx.lineTo(targetX,targetY);
+        }
+        ctx.stroke();
       }
       ctx.globalAlpha=1;
     }

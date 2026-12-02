@@ -109,3 +109,5 @@ dialog ul{padding-left:20px}
 dialog:has(.fusion-odds){max-height:calc(100dvh - 36px);overflow:auto}
 .fusion-odds{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
 .fusion-odds th,.fusion-odds td{border-bottom:1px solid #41554a;padding:5px 3px;text-align:center}
+
+.offers.single-offer{grid-template-columns:1fr}
