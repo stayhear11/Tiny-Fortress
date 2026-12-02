@@ -1,7 +1,7 @@
 import {ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs';
 
 export const ATLAS_GRID=9;
-export const ATLAS_FRAME=80;
+export const ATLAS_FRAME=160;
 export const TOWER_ART=[
   {type:'arrow',tier:1},
   ...ELEMENT_TYPES.map(type=>({type,tier:2})),
@@ -11,8 +11,8 @@ const frameIndex=new Map(TOWER_ART.map(({type,tier},index)=>[tier+':'+type,index
 const baseImage=typeof Image==='undefined'?null:new Image();
 const headImage=typeof Image==='undefined'?null:new Image();
 if(baseImage){
-  baseImage.src='./art/tower-bases.webp';
-  headImage.src='./art/tower-heads.webp';
+  baseImage.src='./art/tower-bases-2x.webp';
+  headImage.src='./art/tower-heads-2x.webp';
 }
 
 function frame(tower){

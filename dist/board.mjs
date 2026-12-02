@@ -1,8 +1,8 @@
 import {TOWERS,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs';
-import {drawTower} from './tower-art.mjs';
+import {drawTower} from './tower-art.mjs?v=0.8.1';
 import {MAP_SIZE,ROAD,ROAD_LENGTH,roadPoint,towerPoint} from './map.mjs';
 
-const ORIGIN=82, TILE=80;
+const ORIGIN=82, TILE=80, BOARD_PIXELS=492;
 const project=({x,y})=>({x:ORIGIN+x*TILE,y:ORIGIN+y*TILE});
 const art={};
 for(const name of Object.keys(ENEMIES)){
@@ -41,11 +41,12 @@ function trace(ctx,points){
 
 function terrain(surface){
   const ctx=surface.getContext('2d');
-  const gradient=ctx.createLinearGradient(0,0,0,surface.height);
+  ctx.setTransform(surface.width/BOARD_PIXELS,0,0,surface.height/BOARD_PIXELS,0,0);
+  const gradient=ctx.createLinearGradient(0,0,0,BOARD_PIXELS);
   gradient.addColorStop(0,'#263a33');
   gradient.addColorStop(1,'#15251f');
   ctx.fillStyle=gradient;
-  ctx.fillRect(0,0,surface.width,surface.height);
+  ctx.fillRect(0,0,BOARD_PIXELS,BOARD_PIXELS);
 
   let seed=64179;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -117,9 +118,22 @@ function terrain(surface){
 export function createBoard(canvas){
   const ctx=canvas.getContext('2d');
   const scenery=document.createElement('canvas');
-  scenery.width=canvas.width;
-  scenery.height=canvas.height;
-  terrain(scenery);
+  let resolutionDirty=true, previousDpr=0;
+  new ResizeObserver(()=>{resolutionDirty=true;}).observe(canvas);
+
+  function updateResolution(){
+    const dpr=Math.min(3,window.devicePixelRatio||1);
+    if(!resolutionDirty&&previousDpr===dpr)return;
+    resolutionDirty=false;
+    previousDpr=dpr;
+    const width=Math.max(1,Math.round(canvas.clientWidth*dpr));
+    const height=Math.max(1,Math.round(canvas.clientHeight*dpr));
+    canvas.width=scenery.width=width;
+    canvas.height=scenery.height=height;
+    ctx.setTransform(width/BOARD_PIXELS,0,0,height/BOARD_PIXELS,0,0);
+    ctx.imageSmoothingQuality='high';
+    terrain(scenery);
+  }
 
   function highlight(tower,cell){
     const radius=towerStats(tower).range*TILE;
@@ -148,7 +162,8 @@ export function createBoard(canvas){
   }
 
   return (state,battle,selected,hover,effects,ms,wave)=>{
-    ctx.drawImage(scenery,0,0);
+    updateResolution();
+    ctx.drawImage(scenery,0,0,BOARD_PIXELS,BOARD_PIXELS);
     ctx.lineCap='round';
     const inspect=typeof selected==='number'?selected:hover;
     const tower=typeof selected==='number'?state.board[selected]:selected?supportTower(selected,wave):null;

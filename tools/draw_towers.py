@@ -9,7 +9,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-SIZE, GRID, SCALE = 80, 9, 3
+SIZE, GRID, SCALE = 80, 9, 4
+FRAME = 160
 MID = SIZE / 2
 COLORS = {
     "arrow": (160, 203, 111), "bow": (153, 216, 119), "frost": (105, 197, 250),
@@ -45,31 +46,36 @@ class Layer:
 
     def plate(self, points, color):
         self.poly([(x, y+2) for x, y in points], tint(color, .39), (20, 24, 23))
-        self.poly(points, color, tint(color, .58))
-        self.line([points[-1], *points[:2]], tint(color, 1.42))
+        self.poly(points, color, tint(color, .66))
+        center = tuple(sum(point[i] for point in points)/len(points) for i in (0, 1))
+        for index, (x, y) in enumerate(points):
+            after = points[(index+1)%len(points)]
+            factor = 1.20 if (y+after[1])/2<center[1] else .91
+            self.poly([center, (x,y), after], tint(color, factor))
+        self.line([points[-1], *points[:2]], tint(color, 1.55), 1.25)
 
     def encoded(self):
-        return self.image.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+        return self.image.resize((FRAME, FRAME), Image.Resampling.LANCZOS)
 
 
 def foundation(layer, tier, primary, secondary, rng):
-    gold = (139, 112, 72)
-    stone = tint(primary, .31)
+    gold = (187, 147, 85)
+    stone = tuple(round(a*.33+b*.67) for a,b in zip(primary,(117,125,133)))
     radius = 21 + 1.8*tier
     corners = 4 if tier == 1 else 6 if tier < 4 else 8
     phase = (math.pi/4 if corners in (4, 8) else 0) + rng.choice([0, math.pi/corners])
     layer.circle(41, 43, radius+4, (12, 15, 14, 115))
     layer.plate(ring(corners, radius+2, phase), stone)
-    layer.plate(ring(corners, radius-2, phase), tint(stone, 1.52))
-    layer.poly(ring(corners, radius-5, phase), tint(stone, .57), gold)
+    layer.plate(ring(corners, radius-2, phase), tint(stone, 1.29))
+    layer.poly(ring(corners, radius-5, phase), tint(stone, .65), gold)
     for n, (x, y) in enumerate(ring(2*tier+2, radius-2.5, phase)):
         light = primary if n % 2 == 0 else secondary
         angle = math.atan2(y-MID, x-MID)
         if tier >= 3:
             dx, dy = math.cos(angle), math.sin(angle)
             layer.line([(x-dx*8,y-dy*8),(x+dx*3,y+dy*3)], tint(light, .49), 3)
-            layer.line([(x-dx*7,y-dy*7),(x+dx,y+dy)], tint(light, .90))
-        layer.circle(x,y,1.2+tier*.18,tint(light,.72), tint(light,1.30))
+            layer.line([(x-dx*7,y-dy*7),(x+dx,y+dy)], tint(light, 1.20))
+        layer.circle(x,y,1.2+tier*.18,tint(light,.94), tint(light,1.53))
     if tier >= 4:
         for x,y in ring(4,radius+1,phase):
             layer.plate(ring(4,4+tier*.4,phase,x,y),tint(secondary,.62))
@@ -83,15 +89,15 @@ def tube(layer, x, top, foot, width, metal, light):
     layer.plate([(x-width-1,top),(x-width-1,top+3),(x+width+1,top+3),(x+width+1,top)],light)
 
 
-def weapon(layer, kind, tier, primary, secondary, rng):
-    alloy = tuple(round(a*.48+b*.52) for a,b in zip(primary,(110,99,77)))
+def weapon(layer, kind, secondary_kind, tier, primary, secondary, rng):
+    alloy = tuple(round(a*.48+b*.52) for a,b in zip(primary,(190,167,126)))
     layer.plate(ring(6,11+tier*1.15,0), alloy)
     if kind in ("arrow","bow"):
         span = 14+2.8*tier
         limb = [(MID-span,29),(MID-span+3,24),(MID-10,26),(MID,29),
                 (MID+10,26),(MID+span-3,24),(MID+span,29),(MID+10,34),(MID,34),(MID-10,34)]
-        layer.plate(limb,tint(primary,.58))
-        layer.line([(MID-span+2,28),(MID,43),(MID+span-2,28)],(231,211,163))
+        layer.plate(limb,tint(primary,.92))
+        layer.line([(MID-span+2,28),(MID,43),(MID+span-2,28)],(252,232,185),1.4)
         tube(layer,MID,14-tier,49,3+tier*.25,alloy,primary)
         layer.poly([(MID,9-tier),(MID-4,17-tier),(MID+4,17-tier)],tint(primary,1.39))
         if tier >= 4:
@@ -135,7 +141,19 @@ def weapon(layer, kind, tier, primary, secondary, rng):
                 width = 4+rng.randrange(4)
                 layer.plate([(x-width,y-2),(x+width,y-2),(x+width-2,y+3),(x-width+2,y+3)],
                             tint(secondary,.40+index*.17))
-                layer.circle(x,y,1.2+index*.24,tint(secondary,1.35))
+                highlight = tint(secondary,1.34)
+            if secondary_kind == "frost":
+                layer.poly([(x,y-5),(x+3,y-1),(x,y+4),(x-3,y-1)], highlight, secondary)
+            elif secondary_kind == "lightning":
+                layer.line([(x+2,y-4),(x-2,y),(x+1,y),(x-1,y+3)],highlight,1.6)
+            elif secondary_kind == "flame":
+                layer.poly([(x,y-5),(x+3,y),(x+1,y+3),(x-2,y+2),(x-3,y)],highlight)
+                layer.circle(x,y+1,1.15,(255,228,127))
+            elif secondary_kind == "cannon":
+                layer.circle(x,y,2.75,highlight)
+                layer.circle(x,y,1.25,(61,45,38))
+            else:
+                layer.line([(x-3,y+1),(x,y-2),(x+3,y+1)],highlight,1.7)
     for n, (x,y) in enumerate(ring(tier+2,7+tier*.9,rng.choice([0,.4,.8]))):
         if n%2 or y>42:
             layer.circle(x,y,1.2,tint(secondary,1.52),tint(primary,.35))
@@ -151,7 +169,7 @@ console.log(JSON.stringify(TOWER_ART.map(item => ({...item,name:title(item)}))))
 
 
 def main():
-    bases = Image.new("RGBA", (SIZE*GRID, SIZE*GRID))
+    bases = Image.new("RGBA", (FRAME*GRID, FRAME*GRID))
     heads = Image.new("RGBA", bases.size)
     for index, tower in enumerate(roster()):
         kind, _, second = tower["type"].partition("-")
@@ -163,12 +181,12 @@ def main():
             secondary = tint(secondary, .91+rng.randrange(19)/100)
         base, head = Layer(), Layer()
         foundation(base,tier,primary,secondary,rng)
-        weapon(head,kind,tier,primary,secondary,rng)
-        location = (index%GRID*SIZE,index//GRID*SIZE)
+        weapon(head,kind,second or kind,tier,primary,secondary,rng)
+        location = (index%GRID*FRAME,index//GRID*FRAME)
         bases.paste(base.encoded(),location)
         heads.paste(head.encoded(),location)
     for name,atlas in [("tower-bases",bases),("tower-heads",heads)]:
-        atlas.save(ROOT/"dist"/"art"/f"{name}.webp",quality=88,method=6)
+        atlas.save(ROOT/"dist"/"art"/f"{name}-2x.webp",quality=96,method=6,alpha_quality=100)
 
 
 if __name__ == "__main__":

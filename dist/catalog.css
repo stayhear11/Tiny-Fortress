@@ -24,9 +24,9 @@ h1{font-size:clamp(29px,7vw,48px);letter-spacing:-.055em;line-height:1.15}
 .matrix th:first-child{width:clamp(36px,8vw,65px)}
 .matrix .axis{line-height:1.15;color:var(--muted)}
 .matrix td{padding:0;vertical-align:top}
-.tower-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;width:100%;height:100%;padding:4px 2px;gap:2px;border-radius:7px;border:1px solid #59725c;background:radial-gradient(ellipse at 50% 75%,#35493a 0%,#23332b 63%,#1c2924 100%)}
-.tower-card:hover{border-color:var(--gold);background:#344838}
-.tower-card strong{font-size:clamp(10px,2.5vw,14px);line-height:1.2;min-height:2.4em;overflow-wrap:anywhere}
+.tower-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;width:100%;height:100%;padding:4px 2px;gap:3px;border-radius:7px;border:1px solid #7d8d70;background:radial-gradient(ellipse at 50% 33%,#637666 0%,#3a5145 52%,#25382f 88%)}
+.tower-card:hover{border-color:var(--gold);background:radial-gradient(ellipse at 50% 34%,#79876b,#35493a 82%)}
+.tower-card strong{font-size:clamp(10px,2.5vw,14px);line-height:1.2;min-height:2.4em;overflow-wrap:anywhere;text-shadow:0 1px 2px #10221b}
 dialog{position:relative;width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 24px);border:1px solid #87977b;border-radius:11px;padding:0;background:#23332b;overflow:auto;color:inherit}
 dialog::backdrop{background:#0a110ed9}
 dialog form{position:absolute;right:7px;top:7px;z-index:2}
