@@ -1,0 +1,49 @@
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#121c19;color:#f4eee0;--line:#4d604f;--muted:#b8c6b7;--gold:#e7be78}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#314339,transparent 65%);min-height:100dvh}
+h1,h2,p{margin:0}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffe1a1;outline-offset:2px}
+.catalog{max-width:940px;margin:auto;padding:clamp(12px,3vw,26px)}
+.catalog-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px}
+.catalog-top p{color:var(--gold);font-size:13px;font-weight:750}
+h1{font-size:clamp(29px,7vw,48px);letter-spacing:-.055em;line-height:1.15}
+.catalog-top a{color:#f1d49f;text-decoration:none;background:#202f28;border:1px solid var(--line);padding:8px 11px;border-radius:8px;font-size:13px;white-space:nowrap}
+.tiers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:16px}
+.tiers button{background:#1c2a24;border:1px solid var(--line);border-radius:8px;min-height:39px;padding:3px;font-size:13px;font-weight:750}
+.tiers button[aria-pressed=true]{background:#ead09a;color:#213024;border-color:#eddbb0}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.section-head h2{font-size:clamp(17px,4vw,23px)}
+.section-head span,.rule{color:var(--muted);font-size:13px}
+.rule{line-height:1.5;margin:5px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,47%),1fr));gap:5px}
+.cards:has(> :only-child){grid-template-columns:minmax(140px,205px)}
+.matrix{width:100%;table-layout:fixed;border-spacing:4px}
+.matrix th{font-size:clamp(10px,2.6vw,13px);background:#1d2c26;color:#dfe9d9;border-radius:5px;padding:3px}
+.matrix th:first-child{width:clamp(36px,8vw,65px)}
+.matrix .axis{line-height:1.15;color:var(--muted)}
+.matrix td{padding:0;vertical-align:top}
+.tower-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;width:100%;height:100%;padding:4px 2px;gap:2px;border-radius:7px;border:1px solid #59725c;background:radial-gradient(ellipse at 50% 75%,#35493a 0%,#23332b 63%,#1c2924 100%)}
+.tower-card:hover{border-color:var(--gold);background:#344838}
+.tower-card strong{font-size:clamp(10px,2.5vw,14px);line-height:1.2;min-height:2.4em;overflow-wrap:anywhere}
+.art{height:clamp(38px,8vw,73px);width:100%;position:relative;isolation:isolate}
+.art img{position:absolute;inset:auto 0 0;margin:auto;width:88%;height:93%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 2px 3px #101812a0)}
+.art img.support{transform:translateX(26%);height:65%;width:69%;bottom:7%;opacity:.86}
+dialog{position:relative;width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 24px);border:1px solid #87977b;border-radius:11px;padding:0;background:#23332b;overflow:auto;color:inherit}
+dialog::backdrop{background:#0a110ed9}
+dialog form{position:absolute;right:7px;top:7px;z-index:2}
+dialog form button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:#182820;font-size:22px}
+.design{padding:10px 22px 0;background:radial-gradient(ellipse at 50% 85%,#5c7050,#1b2c25 68%);border-bottom:1px solid var(--line)}
+.design .art{height:clamp(122px,38vw,206px);max-width:260px;margin:auto}
+.detail-copy{padding:12px 15px}
+.attribute{font-size:12px;color:var(--gold);font-weight:750}
+.detail-copy h2{font-size:23px;margin:2px 0 5px}
+.detail-copy p{line-height:1.4;margin-bottom:6px}
+.detail-copy label{font-size:13px;color:var(--muted)}
+.detail-copy select{margin-left:4px;background:#15231c;border:1px solid var(--line);padding:3px 5px;border-radius:4px}
+.detail-copy dl{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0 0}
+.detail-copy dl div{background:#192922;padding:6px;border-radius:5px}
+.detail-copy dt{color:var(--muted);font-size:12px}
+.detail-copy dd{margin:2px 0 0;font-weight:750;font-size:14px}
+@media(max-width:420px){.matrix{border-spacing:2px}.catalog{padding-inline:7px}.tower-card{padding-inline:1px}}
