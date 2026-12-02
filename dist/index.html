@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1619">
-<meta name="description" content="4×4 요새에서 네 갈래 진입로를 방어하는 모바일 전략 게임">
+<meta name="description" content="4×4 요새 외곽의 길을 방어하는 모바일 전략 게임">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./art/icon-192.png">
 <link rel="apple-touch-icon" href="./art/icon-192.png">
@@ -24,12 +24,11 @@
 </section>
 <div class="layout">
   <section class="theater" aria-label="전장">
-    <div class="section-title"><h2>적 진입 예고</h2><span>왼쪽부터 진입 순서</span></div>
-    <div id="scout" class="scout"></div>
+    <div class="scouting"><h2>이번 웨이브</h2><div id="scout" class="scout"></div></div>
     <div class="board-frame">
-      <canvas id="field" width="760" height="832" aria-label="4×4 요새 전장"></canvas>
+      <canvas id="field" width="492" height="492" aria-label="왼쪽 위 입구에서 4×4 설치 구역 외곽을 따라 왼쪽 아래 출구로 이어지는 전장"></canvas>
       <div id="cells" class="cells" aria-label="포탑 배치 칸"></div>
-      <div id="gates" class="gates" aria-hidden="true"></div>
+      <span id="gate" class="gate" aria-hidden="true">−1</span>
     </div>
     <p id="fieldStatus" class="field-status" role="status"></p>
   </section>
@@ -41,9 +40,8 @@
       <div id="towerStats"></div>
       <button id="sellTower" class="shop-button"></button>
     </section>
-    <div class="shop"><strong id="gold"></strong><button id="buyTower" class="shop-button">화살탑 구매</button></div>
-    <div class="actions"><button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div>
-    <div id="report" class="report" hidden></div>
+    <div class="control-footer"><div class="shop"><strong id="gold"></strong><button id="buyTower" class="shop-button">화살탑 구매</button></div>
+    <div class="actions"><button id="report" class="shop-button" hidden>피해 기록</button><button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 수 되돌리기">↶</button><button id="launch" class="launch">출격</button></div></div>
   </aside>
 </div>
 </main>

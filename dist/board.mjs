@@ -1,186 +1,215 @@
-import {TOWERS,ELEMENT_TYPES,ENEMIES,inRange,towerY,supportTower} from './engine.mjs';
+import {TOWERS,ELEMENT_TYPES,ENEMIES,inRange,supportTower,towerStats} from './engine.mjs';
+import {MAP_SIZE,ROAD,ROAD_LENGTH,roadPoint,towerPoint} from './map.mjs';
 
-const X=54, Y=136, W=163, H=138;
-const centerX=lane=>X+W*(lane+.5);
-const pointY=y=>Y+H*y;
-const sprites={};
-for(const type of [...ELEMENT_TYPES,...Object.keys(ENEMIES)]) {
-  const image=new Image();
-  image.src='./art/'+type+'.webp';
-  sprites[type]=image;
+const ORIGIN=82, TILE=80;
+const project=({x,y})=>({x:ORIGIN+x*TILE,y:ORIGIN+y*TILE});
+const art={};
+for(const name of [...ELEMENT_TYPES,...Object.keys(ENEMIES)]){
+  art[name]=new Image();
+  art[name].src='./art/'+name+'.webp';
 }
-function sprite(ctx,type,x,y,size,alpha=1) {
-  const im=sprites[type];
-  if(!im.complete||!im.naturalWidth) {
-    ctx.fillStyle=(TOWERS[type]||ENEMIES[type]).color;
-    ctx.beginPath();ctx.arc(x,y-size*.35,size*.22,0,Math.PI*2);ctx.fill();
-    return;
-  }
-  const scale=size/Math.max(im.width,im.height);
-  const w=im.width*scale,h=im.height*scale;
+
+function sprite(ctx,type,x,y,size,alpha=1){
+  const image=art[type];
+  if(!image?.naturalWidth) return;
+  const scale=size/Math.max(image.width,image.height);
+  const w=image.width*scale,h=image.height*scale;
   ctx.globalAlpha=alpha;
-  ctx.drawImage(im,x-w/2,y-h,w,h);
+  ctx.drawImage(image,x-w/2,y-h,w,h);
   ctx.globalAlpha=1;
 }
+
 function box(ctx,x,y,w,h,r,fill,stroke) {
-  ctx.beginPath();ctx.roundRect(x,y,w,h,r);
+  ctx.beginPath();
+  ctx.roundRect(x,y,w,h,r);
   if(fill){ctx.fillStyle=fill;ctx.fill();}
   if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}
 }
-function ellipse(ctx,x,y,rx,ry,color) {
-  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+
+function ellipse(ctx,x,y,rx,ry,color){
+  ctx.beginPath();
+  ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  ctx.fillStyle=color;
+  ctx.fill();
 }
 
-export function createBoard(canvas) {
+function trace(ctx,points){
+  ctx.beginPath();
+  points.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+}
+
+function terrain(surface){
+  const ctx=surface.getContext('2d');
+  const gradient=ctx.createLinearGradient(0,0,0,surface.height);
+  gradient.addColorStop(0,'#263a33');
+  gradient.addColorStop(1,'#15251f');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,surface.width,surface.height);
+
+  let seed=64179;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<480;i++){
+    ctx.fillStyle=i%3?'#9fa98520':'#0e171b38';
+    ctx.fillRect(6+rand()*480,6+rand()*480,2+rand()*8,1+rand()*3);
+  }
+  const points=ROAD.map(project);
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  for(const [width,color] of [[48,'#111c17'],[42,'#74725a'],[35,'#4a4938']]){
+    trace(ctx,points);
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.stroke();
+  }
+  ctx.lineWidth=1;
+  for(let d=.36;d<ROAD_LENGTH-.3;d+=.33){
+    const p=roadPoint(d), {x,y}=project(p);
+    const vertical=p.segment===1;
+    ctx.strokeStyle=d%1<.5?'#8f846245':'#2428207a';
+    trace(ctx,vertical?[{x:x-16,y},{x:x+16,y}]:[{x,y:y-16},{x,y:y+16}]);
+    ctx.stroke();
+  }
+  for(const d of [.72,2.1,3.5,4.8,6.1,7.5,8.9,10,11.35,12.8,14.1,15]){
+    const p=roadPoint(d),{x,y}=project(p);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate([0,Math.PI/2,Math.PI][p.segment]);
+    ctx.lineWidth=2;
+    ctx.strokeStyle='#f7ca7caa';
+    trace(ctx,[{x:-4,y:-5},{x:2,y:0},{x:-4,y:5}]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  box(ctx,ORIGIN-7,ORIGIN-7,TILE*MAP_SIZE+14,TILE*MAP_SIZE+14,7,'#192921','#73816b');
+  for(let row=0;row<MAP_SIZE;row++){
+    for(let col=0;col<MAP_SIZE;col++){
+      const x=ORIGIN+col*TILE,y=ORIGIN+row*TILE;
+      box(ctx,x+1,y+1,TILE-2,TILE-2,5,'#2f4235','#62745e');
+      box(ctx,x+5,y+5,TILE-10,TILE-10,4,(row+col)%2?'#3b503f':'#425744');
+      for(let n=0;n<16;n++){
+        ctx.fillStyle=n%3?'#9eaa782a':'#16271d38';
+        ctx.fillRect(x+8+rand()*64,y+8+rand()*64,2+rand()*9,1+rand()*2);
+      }
+      ctx.strokeStyle='#d6dfb125';
+      trace(ctx,[{x:x+35,y:y+40},{x:x+45,y:y+40}]);
+      ctx.stroke();
+      trace(ctx,[{x:x+40,y:y+35},{x:x+40,y:y+45}]);
+      ctx.stroke();
+    }
+  }
+
+  for(const [index,label,color] of [[0,'입구','#b8e5ac'],[3,'출구','#ffb39c']]){
+    const {x,y}=points[index];
+    box(ctx,x-10,y-20,20,40,4,'#252d23',color);
+    for(const offset of [-10,0,10]){
+      ctx.strokeStyle=color;
+      trace(ctx,[{x:x-6,y:y+offset},{x:x+6,y:y+offset}]);ctx.stroke();
+    }
+    ctx.font='bold 15px system-ui';
+    ctx.fillStyle=color;
+    ctx.textAlign='left';
+    ctx.fillText(label,x+14,y+(index===0?-23:33));
+  }
+}
+
+export function createBoard(canvas){
   const ctx=canvas.getContext('2d');
   const scenery=document.createElement('canvas');
   scenery.width=canvas.width;
   scenery.height=canvas.height;
-  const s=scenery.getContext('2d');
-  const gradient=s.createLinearGradient(0,0,0,832);
-  gradient.addColorStop(0,'#1b2a25');gradient.addColorStop(.53,'#283931');gradient.addColorStop(1,'#141e22');
-  s.fillStyle=gradient;s.fillRect(0,0,760,832);
-  let seed=64179;
-  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
-  for(let lane=0;lane<4;lane++){
-    const px=X+lane*W;
-    box(s,px+7,42,W-14,104,9,'#303933','#506052');
-    s.fillStyle='#3b493b';s.fillRect(px+17,48,W-34,74);
-    s.fillStyle='#14201e';s.fillRect(px+16,52,W-32,50);
-    s.strokeStyle='#657160';s.lineWidth=2;
-    s.beginPath();s.moveTo(px+60,101);s.lineTo(px+81,113);s.lineTo(px+103,101);s.stroke();
-    s.fillStyle='#c2c9a9';s.font='bold 23px system-ui';s.textAlign='center';
-    s.fillText(String(lane+1),centerX(lane),84);
-  }
-  for(let cell=0;cell<16;cell++){
-    const lane=cell%4,row=Math.floor(cell/4),x=X+lane*W,y=Y+row*H;
-    const shade=(row+lane)%2;
-    box(s,x+2,y+2,W-4,H-4,8,shade?'#34453a':'#3b4c3e','#637260');
-    box(s,x+8,y+8,W-16,H-16,5,shade?'#3b4b3e':'#425344','#323f36');
-    for(let n=0;n<24;n++){
-      const px=x+11+random()*(W-22),py=y+12+random()*(H-24);
-      s.fillStyle=n%4===0?'#96a37522':'#04161120';
-      s.fillRect(px,py,2+random()*13,1+random()*2);
+  terrain(scenery);
+
+  function highlight(tower,cell){
+    const radius=towerStats(tower).range*TILE;
+    const center=project(towerPoint(cell));
+    const color=TOWERS[tower.type].color;
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.arc(center.x,center.y,radius,0,Math.PI*2);
+    ctx.fillStyle=color+'16';ctx.fill();
+    ctx.strokeStyle=color+'80';ctx.stroke();
+    // Show the portions of the road this tower can actually hit.
+    ctx.lineWidth=12;
+    ctx.strokeStyle=color+'bf';
+    ctx.beginPath();
+    let drawing=false;
+    for(let d=0;d<=ROAD_LENGTH+.02;d+=.035){
+      const point=roadPoint(d);
+      if(inRange(tower,cell,point)){
+        const p=project(point);
+        if(drawing)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);
+        drawing=true;
+      }else drawing=false;
     }
-    s.strokeStyle='#bcc78b25';s.lineWidth=2;
-    s.beginPath();s.moveTo(x+W/2-8,y+H-20);s.lineTo(x+W/2,y+H-15);s.lineTo(x+W/2+8,y+H-20);s.stroke();
-  }
-  for(let side of [8,714]){
-    box(s,side,95,38,637,8,'#37413d','#657267');
-    for(let y=105;y<725;y+=34){
-      box(s,side+3,y,31,29,3,y%3?'#48504a':'#51564b','#273531');
-      s.fillStyle='#89918355';s.fillRect(side+6,y+4,20,2);
-    }
-  }
-  box(s,26,694,708,89,10,'#2b3536','#727568');
-  box(s,26,687,708,25,7,'#576059','#7d8172');
-  for(let i=0;i<17;i++){
-    const px=29+i*42;
-    box(s,px,677,33,27,3,i%2?'#62695e':'#74786a','#363f39');
-  }
-  for(let lane=0;lane<4;lane++){
-    const cx=centerX(lane);
-    box(s,cx-43,720,86,55,[29,29,4,4],'#131c1e','#8a8065');
-    box(s,cx-34,727,68,48,[25,25,2,2],'#302d24','#504638');
-    for(let i=-2;i<=2;i++){s.fillStyle='#aa87564f';s.fillRect(cx+i*12-2,741-(2-Math.abs(i))*5,4,34+(2-Math.abs(i))*5);}
-    s.fillStyle='#b7a77c';s.font='bold 16px system-ui';s.textAlign='center';s.fillText(String(lane+1),cx,803);
+    ctx.stroke();
+    box(ctx,center.x-TILE/2+2,center.y-TILE/2+2,TILE-4,TILE-4,6,null,'#ffe6a1');
   }
 
-  function range(ctx,tower,cell,ms) {
-    const color=TOWERS[tower.type].color;
-    ctx.save();
-    ctx.beginPath();ctx.rect(X,40,W*4,648);ctx.clip();
-    for(let lane=0;lane<4;lane++){
-      let start=null;
-      for(let p=-.7;p<=4.01;p+=.025){
-        if(inRange(tower,cell,lane,p)){if(start===null)start=p;continue;}
-        if(start===null)continue;
-        box(ctx,X+lane*W+10,pointY(start),W-20,Math.max(1,(p-start)*H),12,color+'46',color+'a0');
-        start=null;
-      }
-      if(start!==null) box(ctx,X+lane*W+10,pointY(start),W-20,(4-start)*H,12,color+'46',color+'a0');
-    }
-    ctx.restore();
-    const phase=.58+.18*Math.sin(ms/200);
-    box(ctx,X+(cell%4)*W+4,Y+Math.floor(cell/4)*H+4,W-8,H-8,8,null,'rgba(255,221,146,'+phase+')');
-  }
-  return (state, battle, selected, hover, effects, ms, wave) => {
+  return (state,battle,selected,hover,effects,ms,wave)=>{
     ctx.drawImage(scenery,0,0);
+    ctx.lineCap='round';
     const inspect=typeof selected==='number'?selected:hover;
-    const tower=typeof selected==='number'?state.board[selected]:selected&&Number.isInteger(hover)?supportTower(selected,wave):null;
-    if(tower&&Number.isInteger(inspect))range(ctx,tower,inspect,ms);
-    if(!battle){
-      for(let cell=0;cell<16;cell++){
-        const held=state.board[cell];
-        if(held||!selected&&selected!==0)continue;
-        const x=centerX(cell%4),y=Y+(Math.floor(cell/4)+.5)*H;
-        ctx.strokeStyle='#d3e4a862';ctx.lineWidth=2;ctx.beginPath();
-        ctx.moveTo(x-10,y);ctx.lineTo(x+10,y);ctx.moveTo(x,y-10);ctx.lineTo(x,y+10);ctx.stroke();
-      }
+    const tower=typeof selected==='number'?state.board[selected]:selected?supportTower(selected,wave):null;
+    if(tower&&Number.isInteger(inspect))highlight(tower,inspect);
+
+    state.board.forEach((figure,cell)=>{
+      if(!figure)return;
+      const {x,y}=project(towerPoint(cell));
+      const shot=effects.findLast(effect=>effect.kind==='shot'&&effect.cell===cell);
+      const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*5:0;
+      const {assets,color}=TOWERS[figure.type];
+      const size=50+figure.tier*3;
+      ellipse(ctx,x,y+25,24,7,'#15241cbb');
+      if(figure.tier>1)ellipse(ctx,x,y+23,23,6,color+'70');
+      assets.slice(1).forEach((asset,i)=>sprite(ctx,asset,x+(i===0?15:-15),y+17+recoil,size*.68,.9));
+      sprite(ctx,assets[0],x,y+25+recoil,size);
+    });
+
+    for(const figure of battle?.enemies??[]){
+      const {x,y}=project(figure);
+      const foot=y+10+Math.sin(ms/44+figure.at)*2;
+      const size=figure.type==='shield'?41:36;
+      ellipse(ctx,x,foot,12,4,figure.burning?'#fb8048a0':figure.slowed?'#83def2a0':'#151a17aa');
+      sprite(ctx,figure.type,x,foot,size,battle.time-figure.hit<.1?.65:1);
+      box(ctx,x-13,foot-size-4,26,4,2,'#211b1b');
+      box(ctx,x-13,foot-size-4,26*Math.max(0,figure.hp/figure.maxHp),4,2,figure.slowed?'#7ee6fd':'#ff8e75');
     }
-    const towers=state.board.flatMap((t,cell)=>t?[{...t,cell,y:towerY(cell),isTower:true}]:[]);
-    const figures=towers.concat(battle?.enemies ?? []).sort((a,b)=>a.y-b.y);
-    for(const fig of figures){
-      if(fig.isTower){
-        const cx=centerX(fig.cell%4),base=pointY(fig.y)+20;
-        const shot=effects.findLast(e=>e.kind==='shot'&&e.cell===fig.cell);
-        const recoil=shot?Math.max(0,1-(ms-shot.ms)/150)*9:0;
-        ellipse(ctx,cx,base+4,45,13,'#14221caa');
-        const {assets,color}=TOWERS[fig.type];
-        if(fig.tier>1||fig.rarity>1)ellipse(ctx,cx,base,44,12,color+'89');
-        const size=88+fig.tier*5;
-        assets.slice(1).forEach((asset,index)=>sprite(ctx,asset,cx+(index===0?28:-28),base-14+recoil,size*.68,.9));
-        sprite(ctx,assets[0],cx,base+recoil,size);
-      }else{
-        const cx=centerX(fig.lane)+Math.sin((fig.y+fig.at)*4)*11;
-        const y=pointY(fig.y)+17+Math.sin(ms/42+fig.at)*3;
-        const size=fig.type==='shield'?74:64;
-        ellipse(ctx,cx,y+2,23,8,fig.burning?'#fb8048a0':fig.slowed?'#83def2a0':'#151a17aa');
-        const hit=battle.time-fig.hit<.1;
-        sprite(ctx,fig.type,cx,y,size,hit?.65:1);
-        box(ctx,cx-22,y-size-7,44,6,3,'#211b1b');
-        box(ctx,cx-22,y-size-7,44*Math.max(0,fig.hp/fig.maxHp),6,3,fig.slowed?'#7ee6fd':'#ff8e75');
-      }
-    }
+
     for(const effect of effects){
       const q=(ms-effect.ms)/(effect.kind==='leak'?770:400);
       if(q<0||q>=1)continue;
-      const x=centerX(effect.lane),y=pointY(effect.y);
-      ctx.globalAlpha=1-q;ctx.lineWidth=3;
+      const {x,y}=project(effect);
       if(effect.kind==='leak'){
-        box(ctx,X+W*effect.lane+5,Y+3*H,W-10,H+85,9,'#ff4f3b49','#ff947a');
-      }else if(TOWERS[effect.type].reach){
-        const fromX=centerX(effect.cell%4),fromY=pointY(towerY(effect.cell))-34;
-        const t=Math.min(1,q*3);
-        ctx.strokeStyle=TOWERS[effect.type].color;
-        ctx.beginPath();ctx.moveTo(fromX+(x-fromX)*Math.max(0,t-.27),fromY+(y-fromY)*Math.max(0,t-.27));
-        const tipX=fromX+(x-fromX)*t,tipY=fromY+(y-fromY)*t;
-        ctx.lineTo(tipX,tipY);ctx.stroke();
-        if(effect.type==='arrow'){
-          const angle=Math.atan2(y-fromY,x-fromX);
-          ctx.fillStyle=TOWERS.arrow.color;
-          ctx.beginPath();ctx.moveTo(tipX,tipY);
-          ctx.lineTo(tipX-13*Math.cos(angle-.35),tipY-13*Math.sin(angle-.35));
-          ctx.lineTo(tipX-13*Math.cos(angle+.35),tipY-13*Math.sin(angle+.35));
-          ctx.closePath();ctx.fill();
-        }
-        if(TOWERS[effect.type].splash&&q>.23){
-          const color=TOWERS[effect.type].color;
-          ellipse(ctx,x,y,15+q*75,9+q*49,color+'5c');ellipse(ctx,x,y,12+q*31,9+q*18,color+'aa');
-        }
-      }else{
-        ctx.beginPath();ctx.ellipse(x,y,16+q*60,9+q*47,0,0,Math.PI*2);ctx.strokeStyle=TOWERS[effect.type].color;ctx.stroke();
+        ellipse(ctx,x+4,y,14+q*16,18+q*16,'#fa674450');
+        continue;
       }
-      if(effect.kind==='shot'&&TOWERS[effect.type].chain&&q>.18){
-        ctx.strokeStyle=TOWERS[effect.type].color;
-        ctx.beginPath();
-        for(const target of effect.impact.slice(1)){
-          const targetX=centerX(target.lane),targetY=pointY(target.y);
-          ctx.moveTo(x,y);
-          ctx.lineTo((x+targetX)/2+10,(y+targetY)/2-12);
-          ctx.lineTo(targetX,targetY);
-        }
+      const profile=TOWERS[effect.type];
+      const from=project(towerPoint(effect.cell));
+      const t=Math.min(1,q*3);
+      const tip={x:from.x+(x-from.x)*t,y:from.y+(y-from.y)*t};
+      ctx.globalAlpha=1-q;
+      ctx.strokeStyle=profile.color;
+      ctx.lineWidth=2.5;
+      if(profile.reach){
+        trace(ctx,[{x:from.x+(x-from.x)*Math.max(0,t-.27),y:from.y+(y-from.y)*Math.max(0,t-.27)},tip]);
         ctx.stroke();
+        if(effect.type==='arrow'){
+          const angle=Math.atan2(y-from.y,x-from.x);
+          trace(ctx,[tip,{x:tip.x-9*Math.cos(angle-.35),y:tip.y-9*Math.sin(angle-.35)},
+            {x:tip.x-9*Math.cos(angle+.35),y:tip.y-9*Math.sin(angle+.35)}]);
+          ctx.closePath();ctx.fillStyle=profile.color;ctx.fill();
+        }
+      }
+      if(profile.splash||profile.radius)ellipse(ctx,x,y,9+q*40,6+q*24,profile.color+'6e');
+      if(profile.chain&&q>.18){
+        let origin={x,y};
+        for(const hit of effect.impact.slice(1)){
+          const target=project(hit);
+          trace(ctx,[origin,{x:(origin.x+target.x)/2+5,y:(origin.y+target.y)/2-9},target]);
+          ctx.stroke();
+          origin=target;
+        }
       }
       ctx.globalAlpha=1;
     }

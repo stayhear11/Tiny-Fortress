@@ -1,3 +1,4 @@
+import {ROAD_LENGTH,distance,roadPoint,towerPoint} from './map.mjs';
 import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs';
 
 import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs';
@@ -167,26 +168,25 @@ export function retryGame(state) {
   const {wave,board,merges,gold}=state.checkpoint;
   return {...state,wave,board,merges,gold,used:false,hp:5,last:[],outcome:null,intermission:true};
 }
-export const towerY = cell => Math.floor(cell/4)+.66;
-export function inRange(tower,cell,lane,y) {
-  const dx=lane-cell%4, dy=y-towerY(cell);
-  const {radius,reach}=TOWERS[tower.type];
-  const extra=growth(tower);
-  if(radius) return Math.hypot(dx*1.15,dy)<=radius+.21*extra;
-  return dx===0&&dy<=((TOWERS[tower.type].properties?.[0]??tower.type)==='cannon'?.26:.02)&&dy>=-(reach+.23*extra);
+export function inRange(tower,cell,point) {
+  return distance(towerPoint(cell),point)<=towerStats(tower).range;
 }
+
+export function spawnOrder(plan) {
+  const batches=plan.columns.map((column,group)=>column.map((type,index)=>({type,group,at:.24+group*.17+index*.71})));
+  return batches.flat().sort((a,b)=>a.at-b.at);
+}
+
 export function startBattle(state, plan) {
-  const queue=plan.columns.flatMap((entries,lane)=>entries.map((type,index)=>({
-    type,lane,at:.24+lane*.12+index*.71,
-  }))).sort((a,b)=>a.at-b.at);
+  const queue=spawnOrder(plan);
   return {hp:state.hp, healthScale:plan.healthScale??1, speedScale:plan.speedScale??1, time:0, queue, enemies:[], lost:[], events:[], done:false, defeated:0,
-    towers:state.board.flatMap((tower,cell)=>tower?[{...tower,cell,cooldown:0}]:[])};
+    towers:state.board.flatMap((tower,cell)=>tower?[{...tower,cell,origin:towerPoint(cell),range:towerStats(tower).range,cooldown:0}]:[])};
 }
-const distance = (a,b) => Math.hypot((a.lane-b.lane)*1.15,a.y-b.y);
 
 function attackTargets(enemies,targets,profile,extra) {
   const first=targets[0];
-  const hits=new Set(profile.radius?targets:targets.slice(0,profile.pierce??1));
+  const aligned=profile.pierce?targets.filter(enemy=>enemy.segment===first.segment):targets;
+  const hits=new Set(profile.radius?targets:aligned.slice(0,profile.pierce??1));
   if(profile.splash){
     for(const enemy of enemies) if(distance(enemy,first)<profile.splash+.15*extra) hits.add(enemy);
   }
@@ -210,7 +210,7 @@ export function step(battle,dt) {
   while(battle.queue.length && battle.queue[0].at<=battle.time){
     const unit=battle.queue.shift();
     const hp=Math.round(ENEMIES[unit.type].hp*battle.healthScale);
-    battle.enemies.push({...unit,y:-.72,hp,maxHp:hp,slowed:0,burning:0,burnDps:0,hit:-1,resisted:0});
+    battle.enemies.push({...unit,...roadPoint(0),progress:0,hp,maxHp:hp,slowed:0,burning:0,burnDps:0,hit:-1,resisted:0});
   }
   for(const unit of battle.enemies) {
     if(unit.burning>0){
@@ -219,13 +219,14 @@ export function step(battle,dt) {
       if(unit.hp<=0){battle.defeated++;continue;}
     }
     unit.slowed=Math.max(0,unit.slowed-dt);
-    unit.y+=dt*ENEMIES[unit.type].speed*battle.speedScale*(unit.slowed>0?unit.slowFactor:1);
+    unit.progress+=dt*ENEMIES[unit.type].speed*2.75*battle.speedScale*(unit.slowed>0?unit.slowFactor:1);
+    Object.assign(unit,roadPoint(unit.progress));
   }
   for(const tower of battle.towers) {
     tower.cooldown-=dt;
     if(tower.cooldown>0) continue;
     const {type,cell}=tower;
-    const targets=battle.enemies.filter(e=>e.hp>0&&inRange(tower,cell,e.lane,e.y)).sort((a,b)=>b.y-a.y);
+    const targets=battle.enemies.filter(e=>e.hp>0&&e.progress<ROAD_LENGTH&&distance(tower.origin,e)<=tower.range).sort((a,b)=>b.progress-a.progress);
     if(!targets.length) continue;
     const enemy=targets[0];
     const {damage,cooldown}=towerStats(tower);
@@ -233,7 +234,7 @@ export function step(battle,dt) {
     const {pierce,slow,burn,damageType}=profile;
     const extra=growth(tower);
     tower.cooldown=cooldown;
-    const hits=attackTargets(battle.enemies.filter(e=>e.hp>0),targets,profile,extra);
+    const hits=attackTargets(battle.enemies.filter(e=>e.hp>0&&e.progress<ROAD_LENGTH),targets,profile,extra);
     const impact=[];
     for(const target of hits) {
       const physical=damageType==='물리'?1:damageType==='물리·마법'?.5:0;
@@ -241,7 +242,7 @@ export function step(battle,dt) {
       target.resisted+=blocked;
       target.hp-=damage-blocked;
       target.hit=battle.time;
-      impact.push({lane:target.lane,y:target.y});
+      impact.push({x:target.x,y:target.y});
       if(slow) {
         const factor=Math.max(.28,slow-.035*extra);
         target.slowFactor=target.slowed>0?Math.min(factor,target.slowFactor):factor;
@@ -254,17 +255,17 @@ export function step(battle,dt) {
       }
       if(target.hp<=0) battle.defeated++;
     }
-    battle.events.push({kind:'shot',type,cell,lane:enemy.lane,y:enemy.y,impact});
+    battle.events.push({kind:'shot',type,cell,x:enemy.x,y:enemy.y,impact});
   }
   battle.enemies=battle.enemies.filter(unit=>{
     if(unit.hp<=0) return false;
-    if(unit.y<4.1) return true;
+    if(unit.progress<ROAD_LENGTH) return true;
     if(battle.hp>0) {
       battle.hp--;
       const cause=unit.resisted>=unit.hp?'방패가 물리 피해를 줄임':
         unit.hp<unit.maxHp?'남은 체력을 마무리하지 못함':'공격이 닿지 않음';
-      battle.lost.push({lane:unit.lane,type:unit.type,cause,hp:Math.ceil(unit.hp)});
-      battle.events.push({kind:'leak',lane:unit.lane,y:4.1});
+      battle.lost.push({type:unit.type,cause,hp:Math.ceil(unit.hp)});
+      battle.events.push({kind:'leak',x:unit.x,y:unit.y});
     }
     return false;
   });

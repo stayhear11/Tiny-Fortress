@@ -4,7 +4,7 @@ const element = (names, damageType, attribute, asset, combat) => ({
 
 const elemental = {
   bow: element(['석궁탑','연노탑','공성 연노','요새 관통포'],'물리','관통','bow',
-    {damage:17,cooldown:.49,reach:2.35,pierce:2,color:'#80e0ae',description:'같은 열의 적 둘을 관통하고 방패를 무시'}),
+    {damage:17,cooldown:.49,reach:2.35,pierce:2,color:'#80e0ae',description:'경로의 같은 직선 구간에서 적 둘을 관통하고 방패를 무시'}),
   frost: element(['냉기탑','빙결탑','극지탑','영구동토탑'],'마법','냉기','frost',
     {damage:9,cooldown:.76,radius:1.37,slow:.52,color:'#7ad7ff',description:'주변의 적을 공격하고 강하게 감속'}),
   cannon: element(['대포탑','곡사포대','중곡사포','공성 대포'],'물리','폭발','cannon',
@@ -43,7 +43,7 @@ function rankedProfile(primary,secondary) {
 export const RANKED_TYPES=ELEMENT_TYPES.flatMap(primary=>ELEMENT_TYPES.map(secondary=>rankKey(primary,secondary)));
 export const TOWERS = {
   arrow:{names:['화살탑'],damageType:'물리',attribute:'화살',assets:['bow'],damage:13,cooldown:.40,reach:2.12,
-    color:'#b2d5aa',description:'같은 열 전방의 적 하나에게 화살을 발사'},
+    color:'#b2d5aa',description:'사거리 안의 적 하나에게 화살을 발사'},
   ...elemental,
   ...Object.fromEntries(RANKED_TYPES.map(key=>[key,rankedProfile(...key.split('-'))])),
 };

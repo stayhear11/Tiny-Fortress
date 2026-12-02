@@ -18,14 +18,14 @@ const savedMode=store.get('active');
 let state=restore(Object.hasOwn(MODES,savedMode)?savedMode:'campaign',dateKey());
 let selected=null,hover=null,history=[],battle=null,effects=[];
 let lastFrame=performance.now(),combatTime=0;
-const cells=[], gates=[];
+const cells=[], gate=byId('gate');
 const cellsLayer=byId('cells'), dragTower=byId('dragTower');
 let gesture=null, suppressCellClick=false;
 for(let i=0;i<16;i++) {
   const cell=document.createElement('button');
   cell.className='cell';
   cell.dataset.index=i;
-  cell.innerHTML='<span class="cell-tag" aria-hidden="true"></span>';
+  cell.innerHTML='<span class="tile-badge tile-tier" aria-hidden="true"></span><span class="tile-badge tile-grade" aria-hidden="true"></span>';
   cell.addEventListener('click',()=>useCell(i));
   cell.addEventListener('pointerenter',()=>{if(!gesture){hover=i;if(!battle)updateControls();}});
   cell.addEventListener('focus',()=>{hover=i;if(!battle)updateControls();});
@@ -101,13 +101,6 @@ cellsLayer.addEventListener('pointerup',event=>finishGesture(event,true));
 cellsLayer.addEventListener('pointercancel',event=>finishGesture(event,false));
 cellsLayer.addEventListener('lostpointercapture',event=>finishGesture(event,false));
 
-for(let i=0;i<4;i++){
-  const gate=document.createElement('span');
-  gate.textContent='−1';
-  byId('gates').append(gate);
-  gates.push(gate);
-}
-
 let activeWaves=wavesFor(state.mode,state.key);
 const plan=()=>activeWaves;
 const currentWave=()=>plan()[state.wave];
@@ -123,9 +116,9 @@ function preparationMessage() {
   if(state.outcome) return state.outcome==='win'?'성문을 지켰습니다.':'성문이 무너졌습니다.';
   if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
   if(state.mode==='drill') return [
-    '1열을 막을 포탑을 빈칸에 배치하세요.',
+    '입구 쪽 외곽 도로를 막을 포탑을 배치하세요.',
     '화살탑 두 개를 합쳐 2단계 포탑을 만들어 보세요.',
-    '1열의 방패병과 4열의 일반병을 함께 막으세요.',
+    '사거리를 확인하고 방패병을 출구 전에 막으세요.',
   ][state.wave];
   return state.wave===0?'포탑을 고르고 빈칸을 누르세요.':'적의 예고를 보고 배치를 조정하세요.';
 }
@@ -142,16 +135,10 @@ function updateHud() {
   phase.className='phase'+(state.outcome?' end':battle?' fight':state.intermission?' intermission':'');
 }
 function renderScouting() {
-  byId('scout').innerHTML=currentWave().columns.map((queue,i)=>{
-    const groups=[];
-    for(const type of queue){
-      const previous=groups.at(-1);
-      if(previous?.type===type)previous.count++;
-      else groups.push({type,count:1});
-    }
-    const units=groups.map(({type,count})=>'<span class="unit" title="'+ENEMIES[type].name+' '+count+'마리"><img alt="'+ENEMIES[type].name+'" src="'+path(type)+'"><b>'+count+'</b></span>').join('');
-    return '<div class="lane'+(groups.length?'':' quiet')+'"><strong>'+(i+1)+'열</strong><div class="lineup">'+(units||'—')+'</div></div>';
-  }).join('');
+  const counts={};
+  for(const type of currentWave().columns.flat()) counts[type]=(counts[type]??0)+1;
+  byId('scout').innerHTML=Object.entries(ENEMIES).filter(([type])=>counts[type]).map(([type,enemy])=>
+    '<div class="scout-unit"><img alt="" src="'+path(type)+'"><span>'+enemy.name+'</span><b>'+counts[type]+'</b></div>').join('');
 }
 function describeTower(tower) {
   const {damageType,attribute,description}=TOWERS[tower.type];
@@ -174,7 +161,7 @@ function towerDetails(tower,locked) {
   const total=weights.reduce((sum,value)=>sum+value,0);
   const traits=ELEMENT_TYPES.flatMap((type,index)=>weights[index]?
     [TOWERS[type].attribute+' '+Math.round(weights[index]*100/total)+'%']:[]);
-  const range=(TOWERS[tower.type].radius?'반경 ':'전방 ')+stats.range.toFixed(2)+'칸';
+  const range=stats.range.toFixed(2)+'칸';
   byId('towerStats').innerHTML='<strong>'+towerLabel(tower)+'</strong><p>'+describeTower(tower)+'</p>'+
     '<dl><div><dt>피해</dt><dd>'+Number(stats.damage.toFixed(1))+'</dd></div>'+
     '<div><dt>공격 간격</dt><dd>'+stats.cooldown.toFixed(2)+'초</dd></div>'+
@@ -208,14 +195,17 @@ function updateControls() {
     const tower=state.board[i];
     button.disabled=locked;
     button.toggleAttribute('data-occupied',Boolean(tower));
-    const tag=button.firstElementChild;
-    const towerGrade=tower?grade(tower.rarity):null;
-    const text=tower?tower.tier+'단계 · '+towerGrade.name:'';
-    if(tag.textContent!==text){
-      tag.textContent=text;
-      tag.style.setProperty('--grade',towerGrade?.color??'');
+    const [tierTag,gradeTag]=button.children;
+    tierTag.hidden=gradeTag.hidden=!tower;
+    if(tower){
+      const towerGrade=grade(tower.rarity);
+      const tierText=String(tower.tier);
+      if(tierTag.textContent!==tierText)tierTag.textContent=tierText;
+      if(gradeTag.textContent!==towerGrade.name){
+        gradeTag.textContent=towerGrade.name;
+        gradeTag.style.setProperty('--grade',towerGrade.color);
+      }
     }
-    tag.hidden=!tower;
     button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):'빈칸'));
     button.setAttribute('aria-pressed',String(selected===i));
   });
@@ -239,17 +229,19 @@ function updateControls() {
 function reportList(entries) {
   const groups=new Map();
   for(const e of entries) {
-    const label=(e.lane+1)+'열 · '+ENEMIES[e.type].name+' · '+e.cause;
+    const label=ENEMIES[e.type].name+' · '+e.cause;
     groups.set(label,(groups.get(label)??0)+1);
   }
   return '<ul>'+[...groups].map(([label,count])=>'<li>'+label+' <b>−'+count+'</b></li>').join('')+'</ul>';
 }
 function updateReport() {
-  const report=byId('report');
   const entries=battle?.lost??state.last;
-  report.hidden=entries.length===0;
-  report.innerHTML=entries.length?'<strong>'+(battle?'이번 웨이브':'직전 전투')+' 성문 피해</strong>'+reportList(entries):'';
+  byId('report').hidden=entries.length===0;
 }
+byId('report').onclick=()=>{
+  const entries=battle?.lost??state.last;
+  openModal('<h2>출구 돌파 기록</h2>'+reportList(entries));
+};
 function update() {updateHud();renderScouting();updateControls();updateReport();}
 function useCell(index) {
   if(battle||state.outcome)return;
@@ -355,11 +347,10 @@ function tick(now) {
       for(const event of battle.events){
         effects.push({...event,ms:now});
         if(event.kind==='leak'){
-          const flag=gates[event.lane];
-          flag.classList.remove('flash');
-          void flag.offsetWidth;
-          flag.classList.add('flash');
-          say((event.lane+1)+'열 돌파 · 성문 체력 −1');
+          gate.classList.remove('flash');
+          void gate.offsetWidth;
+          gate.classList.add('flash');
+          say('출구 돌파 · 성문 체력 −1');
           updateHud();updateReport();
         }
       }
@@ -382,6 +373,7 @@ const oddsTable=FUSION_ODDS.map((row,gap)=>'<tr><th scope="row">'+(gap===3?'3단
 const towerName=(type,tier)=>title({type,tier});
 const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWERS[type].damageType+' / '+TOWERS[type].attribute+'</li>').join('');
 byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
+  '<p>적은 왼쪽 위 입구에서 나와 설치 구역 위·오른쪽·아래를 돌아 왼쪽 아래 출구로 나갑니다. 포탑을 선택하면 닿는 길이 밝아집니다.</p>'+
   '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 합성할 수 있는 타일은 드래그하는 동안 초록색으로 표시됩니다.</p>'+
   '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
   '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
@@ -408,7 +400,7 @@ function resetView(next) {
   selected=null;
   hover=null;
   effects=[];
-  gates.forEach(g=>g.classList.remove('flash'));
+  gate.classList.remove('flash');
   save();
   update();say(preparationMessage());
 }
