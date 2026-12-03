@@ -1,8 +1,8 @@
 import {TOWERS,ENEMIES,enemyHealth,enemyDefense,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,stageClearReward} from './engine.mjs?v=0.4.30';
-import {CAMPAIGN} from './stages.mjs?v=0.4.30';
-import {createBoard} from './board.mjs?v=0.4.30';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.30';
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,stageClearReward} from './engine.mjs?v=0.4.31';
+import {CAMPAIGN} from './stages.mjs?v=0.4.31';
+import {createBoard} from './board.mjs?v=0.4.31';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.31';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -13,7 +13,7 @@ const store={
   set(key,value) {try{localStorage.setItem('fortress.v1.'+key,JSON.stringify(value));}catch{}},
 };
 let state=restoreGame(store.get('campaign'));
-let selected=null,hover=null,undoSnapshot=null,battle=null,effects=[];
+let selected=null,undoSnapshot=null,battle=null,effects=[];
 let placingTower=false;
 let previewCell=null;
 const WAVE_BREAK_SECONDS=3;
@@ -22,17 +22,13 @@ const shotVisualIndex=new Map();
 let lastFrame=performance.now(),combatTime=0;
 const cells=[], gate=byId('gate'), waveAnnouncement=byId('waveAnnouncement');
 const cellsLayer=byId('cells'), dragTower=byId('dragTower'), buyTower=byId('buyTower');
-let gesture=null, suppressCellClick=false;
+let gesture=null, suppressCellClick=false, rewardTimeout;
 for(let i=0;i<16;i++) {
   const cell=document.createElement('button');
   cell.className='cell';
   cell.dataset.index=i;
   cell.innerHTML='<span class="tile-tier" aria-hidden="true"></span><span class="tile-name" aria-hidden="true"></span>';
   cell.addEventListener('click',()=>useCell(i));
-  cell.addEventListener('pointerenter',()=>{if(!gesture){hover=i;updateControls();}});
-  cell.addEventListener('focus',()=>{hover=i;updateControls();});
-  cell.addEventListener('pointerleave',()=>{if(hover===i){hover=null;updateControls();}});
-  cell.addEventListener('blur',()=>{if(hover===i){hover=null;updateControls();}});
   cellsLayer.append(cell);
   cells.push(cell);
 }
@@ -73,29 +69,25 @@ cellsLayer.addEventListener('pointermove',event=>{
     dragTower.innerHTML=towerArtMarkup(gesture.preview?BUILD_TOWER:state.board[gesture.index]);
     dragTower.classList.toggle('drag-preview',gesture.preview);
     dragTower.hidden=false;
+    updateControls();
   }
   dragTower.style.left=event.clientX+'px';
   dragTower.style.top=event.clientY+'px';
   const target=dragTarget(event,gesture);
-  if(target===gesture.target&&hover===target) return;
-  cells[gesture.target]?.classList.remove('drop-fuse');
+  if(target===gesture.target) return;
   gesture.target=target;
-  hover=target;
-  if(!gesture.preview)cells[target]?.classList.add('drop-fuse');
   updateControls();
 });
 
 function finishGesture(event,drop) {
   if(!gesture||gesture.id!==event.pointerId) return;
   const active=gesture;
-  const {index,cell,dragging,target,preview}=active;
+  const {index,cell,dragging,preview}=active;
   gesture=null;
   if(!dragging) return;
   suppressCellClick=true;
   cell.classList.remove('drag-source');
-  cells[target]?.classList.remove('drop-fuse');
   dragTower.hidden=true;
-  hover=null;
   const destination=drop&&canEditBoard()?dragTarget(event,active):null;
   if(destination!==null&&!preview){
     applyFusion(index,destination);
@@ -118,13 +110,13 @@ const towerLabel=t=>title(t)+' · '+t.tier+'단계 · '+grade(t.rarity).name;
 function save() {
   store.set('campaign',state);
 }
-function say(message) {byId('fieldStatus').textContent=message;}
-function preparationMessage() {
-  if(nextWaveIn!==null)return '곧 다음 웨이브가 시작됩니다.';
-  if(battle)return '전투 중에도 타워를 건설하거나 합성할 수 있습니다.';
-  if(state.outcome) return state.outcome==='win'?'성문을 지켰습니다.':'성문이 무너졌습니다.';
-  if(state.intermission) return '스테이지 '+(currentStage().number-1)+' 클리어 · 성문 수리 완료. 배치를 조정하고 준비되면 출격하세요.';
-  return state.wave===0?'타워를 건설하거나 바로 출격하세요.':'적의 예고를 보고 배치를 조정하세요.';
+function showGoldReward(amount) {
+  const reward=byId('goldReward');
+  clearTimeout(rewardTimeout);
+  reward.hidden=!amount;
+  if(!amount)return;
+  reward.textContent='+'+amount.toLocaleString('ko-KR');
+  rewardTimeout=setTimeout(()=>{reward.hidden=true;},2600);
 }
 function updateHud() {
   const hp=battle?.hp??state.hp,stage=currentStage();
@@ -225,12 +217,20 @@ function updateControls() {
   const preparationLocked=stageRunning()||Boolean(state.outcome);
   const full=boardFull();
   cellsLayer.classList.toggle('placing-tower',placingTower);
-  const candidate=gesture?.preview&&gesture.dragging?gesture.target:previewCell;
+  const dragging=Boolean(gesture?.dragging);
+  const candidate=gesture?.preview&&dragging?gesture.target:previewCell;
+  const source=dragging?gesture.index:selected;
+  const placed=state.board[selected];
   cells.forEach((button,i)=>{
     const tower=state.board[i];
     button.disabled=editingLocked;
     button.toggleAttribute('data-occupied',Boolean(tower));
     button.toggleAttribute('data-build-preview',i===candidate);
+    const fusible=!editingLocked&&!placingTower&&i!==source&&canFuse(state.board[source],tower);
+    button.toggleAttribute('data-fusion-target',fusible);
+    button.classList.toggle('drop-fuse',fusible&&dragging&&i===gesture.target);
+    if(fusible)button.title=fusionPreview(state.board[source],tower);
+    else button.removeAttribute('title');
     const [tierTag,nameTag]=button.children;
     tierTag.hidden=nameTag.hidden=!tower;
     if(tower){
@@ -241,17 +241,9 @@ function updateControls() {
       if(nameTag.textContent!==name)nameTag.textContent=name;
       if(nameTag.style.getPropertyValue('--grade')!==color)nameTag.style.setProperty('--grade',color);
     }
-    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):i===candidate?'타워 건설 미리보기':'빈칸'));
+    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):i===candidate?'다시 눌러 타워 건설':'빈칸')+(fusible?' · 합성 가능':''));
     button.setAttribute('aria-pressed',String(selected===i||candidate===i));
   });
-  const placed=typeof selected==='number'?state.board[selected]:null;
-  const source=gesture?.dragging?gesture.index:selected;
-  const dragged=gesture?.dragging?state.board[source]:placed;
-  const target=dragged&&Number.isInteger(hover)&&hover!==source?state.board[hover]:null;
-  const fusion=canFuse(dragged,target)?fusionPreview(dragged,target):null;
-  const selectionInfo=byId('selectionInfo');
-  selectionInfo.hidden=!fusion;
-  selectionInfo.textContent=fusion??'';
   towerDetails(placed,editingLocked);
   byId('gold').textContent=state.gold.toLocaleString('ko-KR');
   buyTower.disabled=editingLocked||full||state.gold<ARROW_PRICE;
@@ -263,7 +255,6 @@ function updateControls() {
 function update() {updateHud();renderScouting();updateControls();}
 function showBuildPreview(index) {
   previewCell=index;
-  say('끌어서 위치를 바꾸거나 같은 칸을 한 번 더 눌러 건설하세요.');
   updateControls();
 }
 
@@ -271,10 +262,7 @@ function useCell(index) {
   if(!canEditBoard())return;
   const tower=state.board[index];
   if(placingTower){
-    if(tower){
-      say('타워를 건설할 빈칸을 선택하세요.');
-      return;
-    }
+    if(tower)return;
     if(previewCell!==index){
       showBuildPreview(index);
       return;
@@ -285,7 +273,6 @@ function useCell(index) {
     placingTower=false;
     previewCell=null;
     selected=index;
-    say('타워 건설 · −'+ARROW_PRICE+' 골드');
     updateControls();
     return;
   }
@@ -294,7 +281,6 @@ function useCell(index) {
     return;
   }
   selected=tower&&selected!==index?index:null;
-  if(!tower)say('타워 건설 버튼으로 빈칸에 포탑을 놓으세요.');
   updateControls();
 }
 
@@ -326,18 +312,15 @@ function applyFusion(source,index) {
   if(!board)return;
   commitBoard({...state,board,merges:state.merges+1});
   selected=index;
-  say(towerLabel(board[index])+' · 합성 완료');
   updateControls();
 }
 byId('sellTower').onclick=()=>{
   if(!canEditBoard()||typeof selected!=='number')return;
   const next=sellTower(state,selected);
   if(!next) return;
-  const notice=title(state.board[selected])+' 판매 · +'+(next.gold-state.gold)+' 골드';
   if(gesture)finishGesture({pointerId:gesture.id},false);
   commitBoard(next);
   selected=null;
-  say(notice);
   updateControls();
 };
 buyTower.onclick=()=>{
@@ -346,7 +329,6 @@ buyTower.onclick=()=>{
   placingTower=!placingTower;
   previewCell=null;
   selected=null;
-  say(placingTower?'타워를 건설할 빈칸을 선택하세요.':preparationMessage());
   updateControls();
 };
 byId('undo').onclick=()=>{
@@ -357,7 +339,6 @@ byId('undo').onclick=()=>{
   selected=null;
   placingTower=false;
   previewCell=null;
-  say('마지막 수를 되돌렸습니다.');
   updateControls();
 };
 byId('launch').onclick=()=>{
@@ -378,7 +359,6 @@ function startWave() {
   combatTime=0;
   waveAnnouncement.textContent='WAVE '+currentStage().wave;
   waveAnnouncement.hidden=false;
-  say(preparationMessage());
   updateHud();updateControls();
 }
 function finishBattle() {
@@ -393,9 +373,7 @@ function finishBattle() {
   update();
   const reward=stageGold?'스테이지 클리어 · +'+stageGold+' 골드 (웨이브 보상 +'+clearGold+')':
     clearGold?'웨이브 클리어 · +'+clearGold+' 골드':'';
-  say(reward
-    ? reward+(state.intermission?' · 성문 수리 완료':'')
-    : preparationMessage());
+  showGoldReward(clearGold+stageGold);
   if(state.outcome){
     if(gesture)finishGesture({pointerId:gesture.id},false);
     placingTower=false;
@@ -479,14 +457,14 @@ function resetView(next) {
   state=next;
   undoSnapshot=null;
   selected=null;
-  hover=null;
   placingTower=false;
   previewCell=null;
   effects=[];
   shotVisualIndex.clear();
   gate.classList.remove('flash');
   save();
-  update();say(preparationMessage());
+  showGoldReward(0);
+  update();
 }
 function showResult(reward) {
   const stage=currentStage();
@@ -506,6 +484,5 @@ document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();})
 byId('arrowCost').textContent=ARROW_PRICE+' 골드';
 save();
 update();
-say(preparationMessage());
 requestAnimationFrame(tick);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error=>console.warn('오프라인 캐시 등록 실패',error));
