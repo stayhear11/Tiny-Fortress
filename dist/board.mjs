@@ -1,13 +1,13 @@
-import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.32';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.32';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.32';
+import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.33';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.33';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.33';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
 const SLAT_SPACING=14, BELT_CYCLE=SLAT_SPACING*4;
 const TREAD_WIDTH=28, TURN_RADIUS=20;
 const beltPoints=ROAD.map(project);
-const turnExtent=28;
+const turnExtent=44;
 const playableLeft=beltPoints[1].x-turnExtent;
 const playableRight=beltPoints[3].x+turnExtent;
 const playableWidth=playableRight-playableLeft;

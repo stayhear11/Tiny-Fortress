@@ -1,8 +1,8 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.32';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.32';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.33';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.33';
 
-import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.32';
-export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.32';
+import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.33';
+export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.33';
 
 export const MAX_TIER=5;
 export const ARROW_PRICE=100;
