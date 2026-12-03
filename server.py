@@ -27,7 +27,7 @@ def main():
     directory = Path(__file__).resolve().parent / "dist"
     handler = partial(FortressHandler, directory=str(directory))
     with ThreadingHTTPServer((args.host, args.port), handler) as server:
-        print(f"한 칸 요새 · http://{args.host}:{server.server_port}", flush=True)
+        print(f"Tiny Fortress · http://{args.host}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

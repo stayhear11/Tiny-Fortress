@@ -1,8 +1,8 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.29';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.29';
+import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.30';
+import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.30';
 
-import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.29';
-export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.29';
+import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.30';
+export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.30';
 
 export const MAX_TIER=5;
 export const ARROW_PRICE=100;
@@ -28,15 +28,15 @@ export function buyArrow(state,index) {
   board[index]={...BUILD_TOWER};
   return {...state,board,gold:state.gold-ARROW_PRICE};
 }
-const SHIELD_DEFENSE=Object.freeze({physical:.30,arrow:.48});
 export const ENEMIES = {
   foot: {name:'일반병', hp:34, color:'#ff9b82'},
-  shield: {name:'방패병', hp:79, color:'#ffcb82', defense:SHIELD_DEFENSE, size:41},
+  shield: {name:'방패병', hp:79, color:'#ffcb82', defense:40, size:41},
   runner: {name:'질주병', hp:24, color:'#e2adff'},
-  heavy: {name:'중갑병', hp:108, art:'shield', defense:SHIELD_DEFENSE, size:47, color:'#f2cb72'},
+  heavy: {name:'중갑병', hp:108, art:'shield', defense:55, size:47, color:'#f2cb72'},
   charger: {name:'돌격병', hp:48, art:'runner', size:43, color:'#f4a0ef'},
   captain: {name:'지휘관', hp:86, art:'foot', size:48, color:'#ef9767'},
 };
+export const enemyDefense=type=>ENEMIES[type].defense??0;
 export const enemyHealth=(type,healthScale=1)=>Math.round(ENEMIES[type].hp*healthScale);
 const BASE_BELT_SPEED=1.6225; // Tile widths per second at the original foot-soldier pace.
 export const GRADES = [
@@ -242,8 +242,8 @@ export function step(battle,dt) {
     const impact=[];
     for(const target of hits) {
       const physical=damageType==='물리'?1:damageType==='물리·마법'?.5:0;
-      const defense=ENEMIES[target.type].defense;
-      const blocked=defense&&!pierce?damage*physical*(type==='arrow'?defense.arrow:defense.physical):0;
+      const defense=pierce?0:enemyDefense(target.type);
+      const blocked=damage*physical*defense/(100+defense);
       target.hp-=damage-blocked;
       target.hit=battle.time;
       impact.push({x:target.x,y:target.y});

@@ -1,8 +1,8 @@
-import {TOWERS,ENEMIES,enemyHealth,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,stageClearReward} from './engine.mjs?v=0.4.29';
-import {CAMPAIGN} from './stages.mjs?v=0.4.29';
-import {createBoard} from './board.mjs?v=0.4.29';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.29';
+import {TOWERS,ENEMIES,enemyHealth,enemyDefense,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
+  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,stageClearReward} from './engine.mjs?v=0.4.30';
+import {CAMPAIGN} from './stages.mjs?v=0.4.30';
+import {createBoard} from './board.mjs?v=0.4.30';
+import {towerArtMarkup} from './tower-art.mjs?v=0.4.30';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
@@ -170,12 +170,11 @@ scout.addEventListener('click',event=>{
   if(wasOpen)return;
   scoutButton=button;
   const type=button.dataset.enemy;
-  const {name,defense}=ENEMIES[type];
+  const {name}=ENEMIES[type];
+  const defense=enemyDefense(type);
   byId('scoutName').textContent=name;
   byId('scoutHp').textContent=enemyHealth(type,currentWave().healthScale).toLocaleString('ko-KR');
-  byId('scoutDefense').textContent=defense
-    ?'물리 '+Math.round(defense.physical*100)+'% · 화살탑 '+Math.round(defense.arrow*100)+'% 감소'
-    :'피해 감소 0%';
+  byId('scoutDefense').textContent=defense.toLocaleString('ko-KR');
   byId('scoutDefenseNote').hidden=!defense;
   byId('scoutGold').textContent=DEFEAT_GOLD+'골드';
   scoutDetails.style.setProperty('--scout-anchor',button.offsetLeft+'px');

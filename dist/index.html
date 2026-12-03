@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1619">
 <meta name="description" content="4×4 요새 외곽의 컨베이어를 방어하는 모바일 전략 게임">
-<link rel="manifest" href="./manifest.webmanifest?v=0.4.29" crossorigin="use-credentials">
-<link rel="icon" href="./art/icon-192.png">
-<link rel="apple-touch-icon" href="./art/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=0.4.29">
-<link rel="stylesheet" href="./tower-art.css?v=0.4.29">
-<title>한 칸 요새</title>
+<link rel="manifest" href="./manifest.webmanifest?v=0.4.30" crossorigin="use-credentials">
+<link rel="icon" href="./art/icon-192.png?v=0.4.30">
+<link rel="apple-touch-icon" href="./art/icon-192.png?v=0.4.30">
+<link rel="stylesheet" href="./style.css?v=0.4.30">
+<link rel="stylesheet" href="./tower-art.css?v=0.4.30">
+<title>Tiny Fortress</title>
 </head>
 <body>
 <main class="shell">
@@ -37,10 +37,9 @@
         <dl>
           <div><dt>체력 (HP)</dt><dd id="scoutHp"></dd></div>
           <div><dt>방어력</dt><dd id="scoutDefense"></dd></div>
-          <div><dt>속성 저항력</dt><dd>냉기·전격·화염 0%</dd></div>
           <div><dt>처치 골드</dt><dd id="scoutGold"></dd></div>
         </dl>
-        <p id="scoutDefenseNote" hidden>관통 공격은 방패를 무시합니다.</p>
+        <p id="scoutDefenseNote" hidden>방어력은 물리 피해를 줄입니다. 관통 공격은 방어력을 무시합니다.</p>
       </section>
     </div>
     <div class="board-slot"><div class="board-frame">
@@ -76,6 +75,6 @@
 </main>
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.4.29"></script>
+<script type="module" src="./app.mjs?v=0.4.30"></script>
 </body>
 </html>

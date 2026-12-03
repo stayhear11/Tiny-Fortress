@@ -1,4 +1,4 @@
-import {ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.4.29';
+import {ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.4.30';
 
 export const ATLAS_GRID=9;
 export const ATLAS_FRAME=160;

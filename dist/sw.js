@@ -10,7 +10,7 @@ const ASSETS=['./',CATALOG,'./catalog.css?v='+GAME_VERSION,'./catalog.mjs?v='+GA
   './art/towers/t03-bow-bases.webp','./art/towers/t03-bow-head.webp','./art/towers/t03-frost-bases.webp','./art/towers/t03-cannon-bases.webp','./art/towers/t03-cannon-head.webp','./art/towers/t03-lightning-bases.webp','./art/towers/t03-flame-bases.webp',
   './art/towers/t04-bow-bases.webp','./art/towers/t04-bow-head.webp','./art/towers/t04-frost-bases.webp','./art/towers/t04-cannon-bases.webp','./art/towers/t04-cannon-head.webp','./art/towers/t04-lightning-bases.webp','./art/towers/t04-flame-bases.webp',
   './art/towers/t05-bow-bases.webp','./art/towers/t05-bow-head.webp','./art/towers/t05-frost-bases.webp','./art/towers/t05-cannon-bases.webp','./art/towers/t05-cannon-head.webp','./art/towers/t05-lightning-bases.webp','./art/towers/t05-flame-bases.webp',
-  './art/icon-192.png','./art/icon-512.png'];
+  './art/icon-192.png?v='+GAME_VERSION,'./art/icon-512.png?v='+GAME_VERSION];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())
 ));
