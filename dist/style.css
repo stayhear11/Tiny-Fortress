@@ -126,14 +126,16 @@ dialog:has(.fusion-odds){max-height:calc(100dvh - 36px);overflow:auto}
 .shop-button:disabled{opacity:.48}
 
 @media(max-width:680px) and (orientation:portrait){
-  .shell{width:100%;max-width:none;min-height:100dvh;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:flex;flex-direction:column}
+  .shell{width:100%;max-width:none;height:100dvh;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:flex;flex-direction:column}
   .hud{margin-bottom:5px;padding:3px 5px 3px 8px;gap:6px}.hud-part>span{margin:0;font-size:11px}
   .navigation summary{min-height:40px;width:42px}
   .hearts{font-size:16px;gap:2px;min-height:20px;line-height:20px}
   .phase{padding:4px 5px}.wave-info strong{font-size:14px}
   .layout{display:flex;flex:1;flex-direction:column;gap:5px;align-items:stretch}.theater{flex:1;display:flex;flex-direction:column}.scouting{gap:3px;margin-bottom:4px}.scouting h2{font-size:13px}
   .scout{gap:3px}.scout-unit{font-size:10px;padding:1px 4px 1px 2px;gap:2px}.scout-unit img{width:13px;height:17px}
-  .board-frame{border-radius:8px}
+  .hud,.scouting,.controls{flex:none}
+  .board-slot{display:flex;flex:1;min-height:min(68vw,65dvh)}
+  .board-frame{border-radius:8px;aspect-ratio:auto}
   .tower-details{padding:4px 5px;gap:6px}
   .tower-details strong,.tower-details p,.tower-details dl{font-size:10px}
   .tower-details p{margin:2px 0}

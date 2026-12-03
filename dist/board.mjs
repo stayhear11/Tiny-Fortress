@@ -1,12 +1,16 @@
-import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.31';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.31';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.31';
+import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.32';
+import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.32';
+import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.32';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
 const SLAT_SPACING=14, BELT_CYCLE=SLAT_SPACING*4;
 const TREAD_WIDTH=28, TURN_RADIUS=20;
 const beltPoints=ROAD.map(project);
+const turnExtent=28;
+const playableLeft=beltPoints[1].x-turnExtent;
+const playableRight=beltPoints[3].x+turnExtent;
+const playableWidth=playableRight-playableLeft;
 let routeDistance=0;
 const beltSegments=beltPoints.slice(1).map((end,i)=>{
   const start=beltPoints[i];
@@ -53,22 +57,20 @@ function trace(ctx,points){
   points.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
 }
 
-function terrain(surface){
-  const ctx=surface.getContext('2d');
-  ctx.setTransform(surface.width/WIDTH,0,0,surface.height/HEIGHT,0,0);
-  const gradient=ctx.createLinearGradient(0,0,0,HEIGHT);
+function terrain(ctx,{left,top,width,height}){
+  const gradient=ctx.createLinearGradient(0,top,0,top+height);
   gradient.addColorStop(0,'#263a33');
   gradient.addColorStop(1,'#15251f');
   ctx.fillStyle=gradient;
-  ctx.fillRect(0,0,WIDTH,HEIGHT);
+  ctx.fillRect(left,top,width,height);
 
   let seed=64179;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<480;i++){
     ctx.fillStyle=i%3?'#9fa98520':'#0e171b38';
-    ctx.fillRect(6+rand()*(WIDTH-12),6+rand()*(HEIGHT-12),2+rand()*8,1+rand()*3);
+    ctx.fillRect(left+rand()*width,top+rand()*height,2+rand()*8,1+rand()*3);
   }
-  drawBeltFrame(ctx);
+  drawBeltFrame(ctx,left);
 
   ctx.lineWidth=2;
   box(ctx,ORIGIN_X-7,ORIGIN_Y-7,TILE*MAP_SIZE+14,TILE*MAP_SIZE+14,7,'#192921','#73816b');
@@ -97,7 +99,7 @@ function metal(ctx,y,height,stops){
   return finish;
 }
 
-function drawBeltFrame(ctx){
+function drawBeltFrame(ctx,left){
   ctx.lineCap='round';
   ctx.lineJoin='round';
   trace(ctx,beltPoints);
@@ -139,7 +141,7 @@ function drawBeltFrame(ctx){
   for(const [index,color] of [[0,'#98e0b2'],
     [beltPoints.length-1,'#ff9b79']]){
     const {y}=beltPoints[index];
-    for(const offset of [-20,20])ellipse(ctx,9,y+offset,2.8,2.8,color);
+    for(const offset of [-20,20])ellipse(ctx,left+9,y+offset,2.8,2.8,color);
   }
 }
 
@@ -215,13 +217,10 @@ export function createBoard(canvas){
   const slats=createBeltSlats();
   const frame=canvas.parentElement.style;
   const exit=project(ROAD.at(-1));
+  const sceneryContext=scenery.getContext('2d');
+  const portrait=window.matchMedia('(max-width:680px) and (orientation:portrait)');
+  portrait.addEventListener('change',()=>{resolutionDirty=true;});
   frame.setProperty('--field-ratio',WIDTH+' / '+HEIGHT);
-  frame.setProperty('--grid-left',100*ORIGIN_X/WIDTH+'%');
-  frame.setProperty('--grid-top',100*ORIGIN_Y/HEIGHT+'%');
-  frame.setProperty('--grid-width',100*TILE*MAP_SIZE/WIDTH+'%');
-  frame.setProperty('--grid-height',100*TILE*MAP_SIZE/HEIGHT+'%');
-  frame.setProperty('--exit-left',100*18/WIDTH+'%');
-  frame.setProperty('--exit-top',100*exit.y/HEIGHT+'%');
   let resolutionDirty=true, previousDpr=0;
   let beltTravel=0, beltStart=0, beltSpeed=0, beltBattle=null;
   new ResizeObserver(()=>{resolutionDirty=true;}).observe(canvas);
@@ -231,13 +230,30 @@ export function createBoard(canvas){
     if(!resolutionDirty&&previousDpr===dpr)return;
     resolutionDirty=false;
     previousDpr=dpr;
-    const width=Math.max(1,Math.round(canvas.clientWidth*dpr));
-    const height=Math.max(1,Math.round(canvas.clientHeight*dpr));
-    canvas.width=scenery.width=width;
-    canvas.height=scenery.height=height;
-    ctx.setTransform(width/WIDTH,0,0,height/HEIGHT,0,0);
+    const cssWidth=Math.max(1,canvas.clientWidth);
+    const cssHeight=Math.max(1,canvas.clientHeight);
+    const pixelWidth=Math.max(1,Math.round(cssWidth*dpr));
+    const pixelHeight=Math.max(1,Math.round(cssHeight*dpr));
+    canvas.width=scenery.width=pixelWidth;
+    canvas.height=scenery.height=pixelHeight;
+
+    // Keep the sprites, tiles and targeting overlay on the same uniform projection.
+    const scale=Math.min(cssWidth/(portrait.matches?playableWidth:WIDTH),cssHeight/HEIGHT);
+    const width=cssWidth/scale,height=cssHeight/scale;
+    const left=Math.min(playableLeft,Math.max(playableRight-width,(WIDTH-width)/2));
+    const top=(HEIGHT-height)/2;
+    const scaleX=pixelWidth/width,scaleY=pixelHeight/height;
+    for(const context of [ctx,sceneryContext]){
+      context.setTransform(scaleX,0,0,scaleY,-left*scaleX,-top*scaleY);
+    }
     ctx.imageSmoothingQuality='high';
-    terrain(scenery);
+    terrain(sceneryContext,{left,top,width,height});
+    frame.setProperty('--grid-left',100*(ORIGIN_X-left)/width+'%');
+    frame.setProperty('--grid-top',100*(ORIGIN_Y-top)/height+'%');
+    frame.setProperty('--grid-width',100*TILE*MAP_SIZE/width+'%');
+    frame.setProperty('--grid-height',100*TILE*MAP_SIZE/height+'%');
+    frame.setProperty('--exit-left',100*18/width+'%');
+    frame.setProperty('--exit-top',100*(exit.y-top)/height+'%');
   }
 
   function highlight(tower,cell){
@@ -268,7 +284,10 @@ export function createBoard(canvas){
 
   return (state,battle,selected,effects,ms,previewCell,movingPreview,elapsed)=>{
     updateResolution();
-    ctx.drawImage(scenery,0,0,WIDTH,HEIGHT);
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(scenery,0,0);
+    ctx.restore();
     ctx.lineCap='round';
     if(battle){
       if(battle!==beltBattle){

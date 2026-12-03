@@ -1,1 +1,1 @@
-const GAME_VERSION = '0.4.31';
+const GAME_VERSION = '0.4.32';
