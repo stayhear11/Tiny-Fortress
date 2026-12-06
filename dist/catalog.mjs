@@ -1,7 +1,7 @@
-import {TOWERS,ELEMENT_TYPES,catalogTypes,title,attackSummary} from './towers.mjs?v=0.14.0';
-import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.14.0';
-import {drawTowerIdle} from './combat-effects.mjs?v=0.14.0';
-import {towerArtMarkup,towerIdleAppearance} from './tower-art.mjs?v=0.14.0';
+import {TOWERS,ELEMENT_TYPES,catalogTypes,title,attackSummary} from './towers.mjs?v=0.14.1';
+import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.14.1';
+import {drawTowerIdle} from './combat-effects.mjs?v=0.14.1';
+import {towerArtMarkup,towerIdleAppearance} from './tower-art.mjs?v=0.14.1';
 
 const byId=id=>document.getElementById(id);
 const detail=byId('detail');
@@ -27,7 +27,7 @@ function showTier(tier){
     byId('rule').textContent='화살탑 두 기를 합성하면 아래 포탑이 각각 20% 확률로 나옵니다.';
     byId('entries').innerHTML='<div class="cards">'+ELEMENT_TYPES.map(type=>card(type,tier)).join('')+'</div>';
   }else{
-    byId('rule').textContent=tier===6?'6단계 시험 타워 5종 · 외형 검수 전 임시 아트입니다.':'계보의 2단계 재료가 공격 유형과 마법을 결정합니다. 동률이면 합성 결과가 놓이는 칸의 계보가 우선입니다.';
+    byId('rule').textContent=tier===6?'6단계 시험 타워 25종 · 외형 검수 전 임시 아트입니다.':'계보의 2단계 재료가 공격 유형과 마법을 결정합니다. 동률이면 합성 결과가 놓이는 칸의 계보가 우선입니다.';
     byId('entries').innerHTML='<div class="cards">'+catalogTypes(tier).map(type=>card(type,tier)).join('')+'</div>';
   }
 }

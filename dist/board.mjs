@@ -1,8 +1,8 @@
-import {cardEffects} from './reward-cards.mjs?v=0.14.0';
-import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.14.0';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.14.0';
-import {drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.14.0';
-import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.14.0';
+import {cardEffects} from './reward-cards.mjs?v=0.14.1';
+import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.14.1';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.14.1';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.14.1';
+import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.14.1';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -394,6 +394,7 @@ export function createBoard(canvas){
       if(promotionTargets)ctx.filter=boardFilter;
     });
 
+    drawAscensionFields(ctx,battle,project,hiddenActionCells,ms);
     for(const effect of effects){
       if(effect.kind==='steam-cloud')drawSteamCloud(ctx,project(effect),effect.radius*TILE,ms-effect.ms);
     }

@@ -96,13 +96,33 @@ TOWERS['bow-cannon'].names=Array(3).fill('속사기관포');
 TOWERS['bow-cannon'].description='직격탄은 적 방어력 30% 무시 · 마지막 탄은 주변에 폭발 피해';
 TOWERS['cannon-bow'].names=Array(3).fill('철갑 파편포');
 
-export const ASCENSIONS=Object.freeze({'bow-bow':'ascension-sky','cannon-cannon':'ascension-armageddon','frost-frost':'ascension-zero','lightning-lightning':'ascension-genesis','cannon-plasma':'ascension-antimatter'});
+export const ASCENSIONS=Object.freeze({'bow-bow':'ascension-sky','cannon-cannon':'ascension-armageddon','frost-frost':'ascension-zero','lightning-lightning':'ascension-genesis','cannon-plasma':'ascension-antimatter',"bow-cannon":"ascension-overdrive","cannon-bow":"ascension-armorbreak","flame-flame":"ascension-solar","frost-flame":"ascension-tsunami","flame-frost":"ascension-steamjet","frost-lightning":"ascension-cloud","lightning-flame":"ascension-erosion","bow-frost":"ascension-icebolt","bow-flame":"ascension-phoenix","bow-lightning":"ascension-rail","bow-water":"ascension-hydro","bow-steam":"ascension-cutter","bow-storm":"ascension-mark","bow-plasma":"ascension-execute","cannon-frost":"ascension-icefield","cannon-flame":"ascension-lava","cannon-lightning":"ascension-emp","cannon-water":"ascension-mine","cannon-steam":"ascension-push","cannon-storm":"ascension-stormfall"});
 for(const [base,name,special,reach,cooldown,description] of [
  ['bow-bow','천공 관통포','sky',2.35,1.45,'직선상 모든 적 관통 · 방어력 100% 무시'],
  ['cannon-cannon','아마겟돈 공성포','armageddon',2.20,2.6,'착탄 후 벨트 양방향 4칸 연쇄 폭발 · 파동당 한 번만 피해'],
  ['frost-frost','절대영도 코어','zero',1.95,1.7,'절대결빙 3초(보스 1초) · 파쇄 시 주변 서리와 얼음 파편'],
  ['lightning-lightning','테슬라 제네시스','genesis',2.15,1.55,'2.5칸 내 전격 타워의 공격에 연계 방전 · 0.45초 간격'],
  ['cannon-plasma','반물질 붕괴포','antimatter',2.1,2.5,'벨트 앞뒤 1.8칸의 적을 최대 0.8칸 끌어당겨 폭발 · 보스 25%'],
+["bow-cannon","데스톰 기관포","overdrive",2.25,0.6,"연속 사격 6회로 과열 · 5초간 폭주 · 이후 2초 냉각"],
+["cannon-bow","타이탄 파쇄포","armorbreak",2.2,1.9,"방어력 10%씩 영구 감소 · 최대 70%, 보스 40%"],
+["flame-flame","태양 심장로","solar",1.9,0.95,"4회 공격마다 사거리 전체 핵융합 폭발 · 기본 피해 2배"],
+["frost-flame","해일 생성기","tsunami",2.15,2.6,"4초 이동 해일 · 적마다 한 번 타격 · 물길 생성"],
+["flame-frost","초임계 증기로","steamjet",2.35,0.4,"직선 고압 증기 · 받는 피해 6%씩 증가(최대 30%, 3초)"],
+["frost-lightning","천벌의 제단","cloud",2.15,3,"4초 추적 뇌운 · 0.5초마다 주변 낙뢰"],
+["lightning-flame","플라즈마 특이점","erosion",2.2,0.48,"동일 적 5회 적중 시 최대 HP 6% 폭발 · 보스 1%, 기본 피해 3배 상한"],
+["bow-frost","빙정 저격포","icebolt",2.55,1.25,"결빙 적 강제 파쇄 · 후방 2.5칸 얼음 파편"],
+["bow-flame","불사조 쇠뇌","phoenix",2.35,1.05,"직격 처치 시 다음 적에게 화염 투사체 · 최대 3회 연쇄"],
+["bow-lightning","레일건","rail",2.65,2.1,"충전 사격 · 직선 관통 및 전격 추가 피해"],
+["bow-water","심해 관통포","hydro",2.35,1.2,"젖은 적 적중 시 수압 폭발 · 물길 확산"],
+["bow-steam","증기 절단포","cutter",2.3,0.85,"방어력 20% 및 속성 저항 20%p 감소 3초 · 보스 절반"],
+["bow-storm","천뢰 저격포","mark",2.55,1.1,"표식 3개마다 집중 낙뢰 · 주변 절반 피해"],
+["bow-plasma","양전자 소멸포","execute",2.5,1.45,"출구 근접 적 우선 · HP 10% 이하 일반·정예 처치 · 보스 제외"],
+["cannon-frost","빙하 붕괴포","icefield",2.25,2.7,"4초 얼음 지대 · 0.5초마다 피해와 서리 2스택"],
+["cannon-flame","지옥불 유성포","lava",2.3,2.7,"4초 용암 지대 · 0.5초마다 피해"],
+["cannon-lightning","전자기 충격포","emp",2.3,2.3,"범위 EMP · 3초 저항 30%p 감소 · 보스 15%p"],
+["cannon-water","심해 기뢰포","mine",2.3,1.9,"최대 3개 기뢰 · 8초 유지 · 접근 시 폭발과 물길"],
+["cannon-steam","초압력 충격포","push",2.25,2.35,"폭발 적 입구 방향 최대 1칸 후퇴 · 보스 0.25칸"],
+["cannon-storm","폭풍 유성포","stormfall",2.35,2.8,"착탄 이후 진행 방향 3칸 순차 낙뢰"],
 ]){
  const p=TOWERS[base];
  TOWERS[ASCENSIONS[base]]={names:[name],special,baseType:base,artType:p.artType??base,properties:p.properties,damage:p.damage,cooldown,reach,color:p.color,damageType:p.damageType,attribute:p.attribute,description,resistance:p.resistance??[p.properties[0]],assets:p.assets};

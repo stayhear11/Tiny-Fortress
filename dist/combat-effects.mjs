@@ -1,5 +1,6 @@
-import {FIELD} from './map.mjs?v=0.14.0';
-import {TOWERS} from './towers.mjs?v=0.14.0';
+import {roadPoint} from './map.mjs?v=0.14.1';
+import {FIELD} from './map.mjs?v=0.14.1';
+import {TOWERS} from './towers.mjs?v=0.14.1';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -578,4 +579,17 @@ export function drawTowerIdle(ctx,appearance,x,y,size,time){
       idleElements[kind]?.(ctx,point,size,phase);
     }
   }
+}
+
+export function drawAscensionFields(ctx,battle,project,hidden,ms){
+ if(!battle)return;ctx.save();
+ const active=battle.towers.filter(t=>!hidden?.has(t.cell));
+ for(const hub of active.filter(t=>t.type==='ascension-genesis'))for(const target of active){
+  if(target===hub||Math.hypot(hub.origin.x-target.origin.x,hub.origin.y-target.origin.y)>2.5)continue;
+  const p=TOWERS[target.type];if(!(p.properties?.includes('lightning')||p.resistance?.includes('lightning')||target.type==='lightning'))continue;
+  const from=project(hub.origin),to=project(target.origin);ctx.strokeStyle='#b8a6ff88';ctx.lineWidth=1.6;ctx.setLineDash([4,5]);ctx.lineDashOffset=-ms/90;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+ }
+ ctx.setLineDash([]);
+ for(const z of battle.ascensionZones??[]){const point=project(roadPoint(z.progress)),r=z.radius*FIELD.tile,color={cloud:'#a78aff',tsunami:'#59cfff',icefield:'#8ce7ff',lava:'#ff723c',mine:'#61d8d1'}[z.kind]??'#fff';ctx.globalAlpha=.3+.05*Math.sin(ms/180);ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(point.x,point.y,r,r*.55,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.75;ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();}
+ ctx.restore();
 }

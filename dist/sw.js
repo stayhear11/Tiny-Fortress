@@ -1,4 +1,4 @@
-importScripts('./version.js?v=0.14.0');
+importScripts('./version.js?v=0.14.1');
 
 const CACHE_PREFIX='one-tile-fortress-';
 const CACHE=CACHE_PREFIX+GAME_VERSION;

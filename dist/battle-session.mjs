@@ -1,6 +1,6 @@
-import {restoreFlow} from './map.mjs?v=0.14.0';
-import {enemyHealth,startBattle,startMissionBattle,towerPattern,restoreRollback} from './engine.mjs?v=0.14.0';
-import {ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from './stages.mjs?v=0.14.0';
+import {restoreFlow} from './map.mjs?v=0.14.1';
+import {enemyHealth,startBattle,startMissionBattle,towerPattern,restoreRollback} from './engine.mjs?v=0.14.1';
+import {ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from './stages.mjs?v=0.14.1';
 
 const legacySlots={foot:0,runner:1,shield:2,heavy:3,charger:1,captain:3};
 const previousRosters=[
@@ -14,8 +14,8 @@ for(const roster of previousRosters)roster.forEach((type,slot)=>{legacySlots[typ
 
 export function snapshotBattle(battle) {
   if(!battle)return null;
-  const {hp,time,done,failure,missionOnly,queue,enemies,water,storms,ascensionWaves,towers,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId}=battle;
-  return {hp,time,done,failure,missionOnly,queue,enemies,water,storms,ascensionWaves,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley,networkReady})=>({cell,aim,cooldown,volley:volley??null,...(networkReady===undefined?{}:{networkReady})}))};
+  const {hp,time,done,failure,missionOnly,queue,enemies,water,storms,ascensionWaves,ascensionZones,towers,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId}=battle;
+  return {hp,time,done,failure,missionOnly,queue,enemies,water,storms,ascensionWaves,ascensionZones,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley,networkReady,heat,heatUntil,solarCharge})=>({cell,aim,cooldown,volley:volley??null,...Object.fromEntries(Object.entries({networkReady,heat,heatUntil,solarCharge}).filter(([,value])=>Number.isFinite(value)))}))};
 }
 
 export function restoreBattle(state,plan,snapshot) {
@@ -62,7 +62,7 @@ export function restoreBattle(state,plan,snapshot) {
     if(!previous)continue;
     tower.aim=Number.isFinite(previous.aim)?previous.aim:null;
     if(Number.isFinite(previous.cooldown))tower.cooldown=previous.cooldown;
-    if(Number.isFinite(previous.networkReady))tower.networkReady=previous.networkReady;
+    for(const key of ['networkReady','heat','heatUntil','solarCharge'])if(Number.isFinite(previous[key]))tower[key]=previous[key];
     if(!previous.volley||tower.type==='bow-cannon'&&!previous.volley.rapid)continue;
     tower.volley={...previous.volley};
     const pattern=towerPattern(tower,battle.modifiers);
@@ -76,7 +76,7 @@ export function restoreBattle(state,plan,snapshot) {
       tower.cooldown=Math.max(0,pattern.cycle-elapsed);
     }
   }
-  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:snapshot.water??[],storms:snapshot.storms??[],ascensionWaves:snapshot.ascensionWaves??[],bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,rollback:restoreRollback(snapshot.rollback),rollbackBeltTime:Number.isFinite(snapshot.rollbackBeltTime)?Math.max(0,snapshot.rollbackBeltTime):0,
+  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:snapshot.water??[],storms:snapshot.storms??[],ascensionWaves:snapshot.ascensionWaves??[],ascensionZones:snapshot.ascensionZones??[],bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,rollback:restoreRollback(snapshot.rollback),rollbackBeltTime:Number.isFinite(snapshot.rollbackBeltTime)?Math.max(0,snapshot.rollbackBeltTime):0,
     nextEnemyId:snapshot.nextEnemyId??Math.max(0,...enemies.map(unit=>(unit.id??-1)+1)),
     cardUses:snapshot.cardUses??battle.cardUses,cardKills:snapshot.cardKills??battle.cardKills};
 }
