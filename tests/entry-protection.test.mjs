@@ -166,12 +166,14 @@ test('mixed towers calculate chain reach and cap from actual materials, includin
 });
 
 
-test('every tower gains exactly 0.1 tiles of range per tier at the same grade',()=>{
+test('higher tiers multiply the existing range at each grade',()=>{
+  const multipliers=[1,1,1.10,1.15,1.20];
   for(const rarity of [1,2,3,4,5]){
     for(const type of ['arrow','bow','cannon','frost','flame','lightning']){
       const range=tier=>towerStats({type:tier<3||type==='arrow'?type:type+'-'+type,tier,rarity}).range;
       for(let tier=2;tier<=5;tier++){
-        assert.ok(Math.abs((range(tier)-range(tier-1))-.10)<1e-10,type);
+        const expected=(range(1)+.10*(tier-1))*multipliers[tier-1];
+        assert.ok(Math.abs(range(tier)-expected)<1e-10,type);
       }
     }
   }

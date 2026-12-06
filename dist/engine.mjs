@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.1';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.1';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.1';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.1';
-export {ENEMIES} from './stages.mjs?v=0.12.1';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.2';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.2';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.2';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.2';
+export {ENEMIES} from './stages.mjs?v=0.12.2';
 
-import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.1';
-export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.1';
+import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.2';
+export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.2';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=4;
@@ -153,6 +153,8 @@ const LIGHTNING_CHAINS=[
 ];
 const growth = tower => tower.tier-1+.35*(tower.rarity-1);
 
+const TOWER_RANGE_MULTIPLIER = {3:1.10,4:1.15,5:1.20};
+
 export function towerStats(tower,effects={}) {
   const {damage,cooldown,radius,reach,chain,frost,splash,reaction}=TOWERS[tower.type];
   const extra=growth(tower);
@@ -166,7 +168,7 @@ export function towerStats(tower,effects={}) {
   const frostPerHit=frost?Math.max(1,materials.filter(type=>type==='frost').length):0;
   const chainStats=LIGHTNING_CHAINS[chainMaterials-1];
   const chainLimit=chainStats?chainStats.limit+(chainMaterials>1?(effects.chain??0):0):0;
-  const range=Math.max(.1,targetingBase+.10*(tower.tier-1)+.025*(tower.rarity-1)+(effects.range??0));
+  const range=Math.max(.1,targetingBase+.10*(tower.tier-1)+.025*(tower.rarity-1)+(effects.range??0))*(TOWER_RANGE_MULTIPLIER[tower.tier]??1);
   const blast=pattern?.finishingBlast??(splash?splash+.15*extra:0);
   return {damage:pattern?baseDamage*(pattern.damageCycle??pattern.cycle)/(pattern.shots*baseInterval):baseDamage,
     cooldown:pattern?.cycle??baseInterval,pattern,chainMaterials,chainLimit,frostPerHit,chainRange:chainStats?.range??0,range,
