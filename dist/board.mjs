@@ -1,8 +1,8 @@
-import {cardEffects} from './reward-cards.mjs?v=0.14.2';
-import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.14.2';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.14.2';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.14.2';
-import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.14.2';
+import {cardEffects} from './reward-cards.mjs?v=0.14.3';
+import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.14.3';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.14.3';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.14.3';
+import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.14.3';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -383,7 +383,7 @@ export function createBoard(canvas){
     state.board.forEach((figure,cell)=>{
       if(!figure||hiddenActionCells.has(cell))return;
       const {x,y}=project(towerPoint(cell));
-      const shot=effects.findLast(effect=>effect.kind==='shot'&&effect.cell===cell&&effect.tower===figure);
+      const shot=effects.findLast(effect=>effect.kind==='shot'&&!effect.wave&&!effect.zone&&effect.networkSource===undefined&&effect.cell===cell&&effect.tower===figure);
       const aim=active.get(cell)?.aim??towerFacing(cell);
       const size=TILE-11+figure.tier*2;
       const recoil=towerRecoil(figure,size,shot?ms-shot.ms:Infinity);
@@ -438,10 +438,13 @@ export function createBoard(canvas){
         drawElementalImpact(ctx,effect,project,age);
         continue;
       }
+      if(!effect.tower)continue;
       const origin=project(towerPoint(effect.cell));
       const size=TILE-11+effect.tower.tier*2;
-      // Use the tower and firing angle captured when this shot started.
-      const from=towerShotOrigin(effect.tower,origin.x,origin.y,size,effect.aim,towerRecoil(effect.tower,size,0),effect.muzzleIndex);
+      const secondary=effect.wave||effect.zone||effect.networkSource!==undefined;
+      if(!effect.visualOrigins)effect.visualOrigins=towerShotOrigins(effect.tower,origin.x,origin.y,size,effect.aim??0,secondary?0:towerRecoil(effect.tower,size,0));
+      if(effect.networkSource!==undefined&&!effect.networkOrigin)effect.networkOrigin=project(towerPoint(effect.networkSource));
+      const from=effect.visualOrigins[(effect.muzzleIndex??0)%effect.visualOrigins.length];
       drawShot(ctx,effect,from,project,age);
     }
     for(const figure of battle?.enemies??[]){

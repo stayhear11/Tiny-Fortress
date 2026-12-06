@@ -1,5 +1,5 @@
-import {TIER_SIX_ART} from './tier-six-art.mjs?v=0.14.2';
-import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.14.2';
+import {TIER_SIX_ART} from './tier-six-art.mjs?v=0.14.3';
+import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.14.3';
 
 export const ATLAS_GRID=9;
 export const ATLAS_FRAME=160;
@@ -1901,7 +1901,7 @@ const FIXED_TYPES=new Set(['frost','flame','lightning']);
 const AIMED_OVERRIDES=new Set();
 export function towerArtMode(tower){
   const key=keyOf(tower);
-  return AI_TOWER_ART[key]?.mode??(!AIMED_OVERRIDES.has(key)&&FIXED_TYPES.has(tower.type.split('-')[0])?'fixed':'aimed');
+  return (tower.tier===6?TIER_SIX_ART[tower.type]?.mode:undefined)??AI_TOWER_ART[key]?.mode??(!AIMED_OVERRIDES.has(key)&&FIXED_TYPES.has(tower.type.split('-')[0])?'fixed':'aimed');
 }
 function load(src){
   if(typeof Image==='undefined')return null;
@@ -1960,16 +1960,18 @@ export function towerArtMarkup(tower){
 export function towerRecoil(tower,size,age){
   if(towerArtMode(tower)==='fixed'||!Number.isFinite(age)||age<0)return 0;
   const art=readyArt(tower);
-  return Math.max(0,1-age/(art?.recoil.durationMs??150))*(art?size*art.recoil.distance:5);
+  return Math.max(0,1-age/(art?.recoil?.durationMs??150))*(art?size*art.recoil.distance:5);
 }
 export function towerShotOrigin(tower,x,y,size,angle,recoil=0,muzzleIndex=0){
   const art=readyArt(tower);
+  const index=Number.isFinite(muzzleIndex)?Math.abs(Math.trunc(muzzleIndex)):0;
   if(towerArtMode(tower)==='fixed'){
-    const [u,v]=art?.emitters?.[0]??[.5,.5];
+    const emitters=art?.emitters??[[.5,.5]];
+    const [u,v]=emitters[index%emitters.length];
     return {x:x+(u-.5)*size,y:y+(v-.5)*size};
   }
   if(!art)return {x:x+Math.sin(angle)*22,y:y-Math.cos(angle)*22};
-  const [u,v]=art.muzzles[Math.abs(Math.trunc(muzzleIndex))%art.muzzles.length], [px,py]=art.pivot;
+  const [u,v]=art.muzzles[index%art.muzzles.length], [px,py]=art.pivot;
   const lx=(u-px)*size,ly=(v-py)*size+recoil;
   return {x:x+lx*Math.cos(angle)-ly*Math.sin(angle),y:y+lx*Math.sin(angle)+ly*Math.cos(angle)};
 }
@@ -2016,3 +2018,5 @@ export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0){
   ctx.drawImage(headImage,...source,-size/2,-size/2+recoil,size,size);
   ctx.restore();
 }
+
+export function towerShotOrigins(tower,x,y,size,angle,recoil=0){const art=readyArt(tower);const count=towerArtMode(tower)==='fixed'?(art?.emitters?.length??1):(art?.muzzles?.length??1);return Array.from({length:Math.max(1,count)},(_,i)=>towerShotOrigin(tower,x,y,size,angle,recoil,i));}

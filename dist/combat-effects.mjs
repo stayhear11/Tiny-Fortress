@@ -1,6 +1,6 @@
-import {roadPoint} from './map.mjs?v=0.14.2';
-import {FIELD} from './map.mjs?v=0.14.2';
-import {TOWERS} from './towers.mjs?v=0.14.2';
+import {roadPoint} from './map.mjs?v=0.14.3';
+import {FIELD} from './map.mjs?v=0.14.3';
+import {TOWERS} from './towers.mjs?v=0.14.3';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -66,39 +66,7 @@ function drawFlight(ctx,type,from,to,age) {
 }
 
 export function drawShot(ctx,effect,from,project,age) {
- if(effect.ascension){
-  const id=effect.ascension,p=project(effect);
-  if(age<0||age>760)return;
-  const pulse=Math.max(0,1-age/640),angle=heading(from,p),length=Math.hypot(p.x-from.x,p.y-from.y),center={x:(from.x+p.x)/2,y:(from.y+p.y)/2};
-  if(['sky','rail','cutter','steamjet'].includes(id)){
-   const reaction=id==='steamjet'||id==='cutter'?'steam':id==='rail'?'conduct':'plasma';
-   fusionSprite(ctx,reaction,center,length+12,id==='steamjet'?35:17,angle,pulse);
-   if(id==='rail')electricArc(ctx,from,p,age);
-  }else if(['genesis','mark','cloud','stormfall','emp'].includes(id)){
-   if(id==='cloud'||id==='stormfall')drawStormCloud(ctx,offset(p,0,-24),85,44,pulse);
-   for(const hit of effect.impact)electricArc(ctx,id==='cloud'||id==='stormfall'?offset(p,0,-45):from,project(hit),age);
-   if(id==='emp')fusionSprite(ctx,'conduct',p,110+age*.08,110+age*.08,0,pulse);
-  }else if(['zero','icebolt','icefield'].includes(id)){
-   for(const hit of effect.impact){const pos=project(hit);sprite(ctx,FRAMES.ice,pos,38+age*.055,38+age*.055,age*.004,pulse);}
-   if(id==='icebolt')drawFlight(ctx,'bow',from,p,age);
-  }else if(['solar','phoenix','lava'].includes(id)){
-   if(id==='phoenix')drawFlight(ctx,'flame',from,p,age);
-   for(const hit of effect.impact){const pos=project(hit);sprite(ctx,FRAMES.embers,pos,52+age*.05,52+age*.05,age*.006,pulse);burst(ctx,'flame',pos,age);}
-  }else if(['tsunami','hydro','mine'].includes(id)){
-   fusionSprite(ctx,'water',p,75+age*.05,52+age*.04,angle,pulse);
-   if(id==='hydro')drawFlight(ctx,'bow',from,p,age);
-  }else if(['erosion','execute','antimatter'].includes(id)){
-   if(id!=='antimatter')fusionProjectile(ctx,'plasma',from,p,age,130);
-   const scale=id==='antimatter'?105:58;
-   fusionSprite(ctx,'plasma',p,scale*(.55+pulse*.45),scale*(.55+pulse*.45),-age*.01,pulse);
-   for(const hit of effect.impact)fusionSprite(ctx,'plasma',project(hit),30,30,age*.01,pulse);
-  }else{
-   if(!effect.wave)drawFlight(ctx,id==='overdrive'?'bow':'cannon',from,p,age);
-   burst(ctx,'cannon',p,Math.max(0,age-(effect.wave?0:80)),angle,id==='armageddon'?45:0);
-   sprite(ctx,FRAMES.smoke,p,54+age*.04,54+age*.04,angle,pulse*.65);
-  }
-  return;
- }
+ if(effect.ascension){drawTierSixShot(ctx,effect,from,project,age);return;}
   if(effect.type==='bow-cannon'){
     drawRapidRound(ctx,effect,from,project,age);
     return;
@@ -613,5 +581,68 @@ export function drawAscensionFields(ctx,battle,project,hidden,ms){
  }
  ctx.setLineDash([]);
  for(const z of battle.ascensionZones??[]){const point=project(roadPoint(z.progress)),r=z.radius*FIELD.tile,color={cloud:'#a78aff',tsunami:'#59cfff',icefield:'#8ce7ff',lava:'#ff723c',mine:'#61d8d1'}[z.kind]??'#fff';ctx.globalAlpha=.85;const angle=ms/700,alpha=.55+.15*Math.sin(ms/180);if(z.kind==='cloud')drawStormCloud(ctx,offset(point,0,-22),r*2.4,r*1.1,alpha);else if(z.kind==='tsunami'||z.kind==='mine')fusionSprite(ctx,'water',point,r*2,r*1.3,angle,alpha);else sprite(ctx,z.kind==='icefield'?FRAMES.ice:FRAMES.embers,point,r*2,r*1.4,0,alpha);}
+ ctx.restore();
+}
+
+const SIX_IDS=['sky','overdrive','armorbreak','armageddon','zero','solar','genesis','tsunami','steamjet','cloud','erosion','icebolt','phoenix','rail','hydro','cutter','mark','execute','icefield','lava','emp','mine','push','stormfall','antimatter'];
+const sixMix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+const sixSat=v=>Math.max(0,Math.min(1,v));
+function sixTexture(ctx,reaction,p,w,h,angle,alpha){
+ if(alpha<=0)return;
+ if(['fire','ice','smoke','flash'].includes(reaction))sprite(ctx,{fire:FRAMES.embers,ice:FRAMES.ice,smoke:FRAMES.smoke,flash:FRAMES.flash}[reaction],p,w,h,angle,alpha);
+ else fusionSprite(ctx,reaction,p,w,h,angle,alpha);
+}
+function sixBeam(ctx,reaction,a,b,width,alpha){sixTexture(ctx,reaction,sixMix(a,b,.5),Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)+8),width,heading(a,b),alpha);}
+function sixSpray(ctx,reaction,p,age,count,spread,size,seed,inward=false){
+ if(age<0||age>=550)return;
+ const t=sixSat(age/550);
+ for(let i=0;i<count;i++){
+  const angle=i*2.39996+seed*.73,rr=spread*(.35+(i%4)*.2)*(inward?1-t:t),pos=offset(p,Math.cos(angle)*rr,Math.sin(angle)*rr*.72);
+  sixTexture(ctx,reaction,pos,size*(1-.4*t),size*(1-.4*t),angle+t,(1-t)*.85);
+ }
+}
+function sixBolt(ctx,kind,a,b,age,duration=160,scale=1){
+ const t=sixSat(age/duration);if(age<0||t>=1)return;
+ const angle=heading(a,b);
+ for(let i=3;i>=1;i--)sixTexture(ctx,kind,sixMix(a,b,Math.max(0,t-i*.09)),(20+i*4)*scale,13*scale,angle,(1-i*.2)*.6);
+ sixTexture(ctx,kind,sixMix(a,b,t),35*scale,20*scale,angle,1);
+}
+function sixImpact(ctx,kind,p,age,size=64){if(age<0||age>600)return;const t=age/600;const s=size*(.45+.85*Math.sqrt(t));sixTexture(ctx,kind,p,s,s,t*.7,1-t);}
+export function drawTierSixShot(ctx,e,from,project,age){
+ if(age<0||age>=780||!SIX_IDS.includes(e.ascension))return;
+ const id=e.ascension,p=project(e),hits=(e.impact??[]).map(project),alpha=1-sixSat(age/650),seed=(e.cell??0)+1;
+ const origins=e.visualOrigins?.length?e.visualOrigins:[from],secondary=e.wave||e.zone||e.networkSource!==undefined,end=e.endpoint?project(e.endpoint):p;
+ const flash=(kind='flash',size=26)=>{if(!secondary&&age<110)sixTexture(ctx,kind,from,size,size,heading(from,p),1-age/110);};
+ const impacts=(kind,delay=0,size=55)=>{for(const q of hits)sixImpact(ctx,kind,q,age-delay,size);};
+ const bolt=(kind,d=160,scale=1)=>sixBolt(ctx,kind,from,p,age,d,scale);
+ const spray=(kind,delay,n,r,s,inward=false)=>sixSpray(ctx,kind,p,age-delay,n,r,s,seed,inward);
+ ctx.save();
+ switch(id){
+ case 'sky':for(const o of origins)sixBeam(ctx,'plasma',o,end,10+10*alpha,Math.max(0,1-age/280));flash('flash',34);impacts('flash',0,38);break;
+ case 'overdrive':flash('flash',e.trigger?38:21);drawFlight(ctx,'bow',from,p,age);burst(ctx,'bow',p,age-94);if(e.trigger)sixSpray(ctx,'fire',from,age,4,24,15,seed);break;
+ case 'armorbreak':flash('flash',32);drawFlight(ctx,'cannon',from,p,age);burst(ctx,'cannon',p,age-145);spray('flash',145,7,46,15);sixImpact(ctx,'smoke',p,age-145,65);break;
+ case 'armageddon':if(!e.wave){flash('flash',43);drawFlight(ctx,'cannon',from,p,age);} {const d=e.wave?0:145;burst(ctx,'cannon',p,age-d,0,75);spray('fire',d,9,60,21);sixImpact(ctx,'smoke',p,age-d,95);}break;
+ case 'zero':sixImpact(ctx,'ice',from,age,92);for(const q of hits){sixBeam(ctx,'water',from,q,13,alpha*.55);sixImpact(ctx,'ice',q,age,67);sixSpray(ctx,'ice',q,age,5,40,16,seed);}break;
+ case 'solar':if(e.trigger){sixImpact(ctx,'fire',from,age,154);for(const q of hits){sixImpact(ctx,'fire',q,age,82);sixSpray(ctx,'fire',q,age,5,45,18,seed);}}else{bolt('fire',145);impacts('fire',145,55);}break;
+ case 'genesis':{if(e.networkOrigin)sixBeam(ctx,'conduct',e.networkOrigin,from,15,alpha);let last=from;for(const q of hits){sixBeam(ctx,'conduct',last,q,17,alpha);sixImpact(ctx,'conduct',q,age,42);last=q;}break;}
+ case 'tsunami':if(!e.zone)bolt('water',140,1.3);sixTexture(ctx,'water',p,98,65,heading(from,p),alpha);spray('water',0,5,48,22);break;
+ case 'steamjet':for(const o of origins){sixBeam(ctx,'steam',o,p,34,alpha);sixSpray(ctx,'smoke',p,age,3,33,22,seed);}impacts('smoke',0,42);break;
+ case 'cloud':if(!e.zone)bolt('storm',180);drawStormCloud(ctx,offset(p,0,-29),95,48,alpha);for(const q of hits)sixBeam(ctx,'conduct',offset(p,0,-40),q,20,alpha);break;
+ case 'erosion':sixBeam(ctx,'plasma',from,p,16,alpha);sixTexture(ctx,'plasma',p,e.trigger?96:38,e.trigger?96:38,age*.012,alpha);if(e.trigger)spray('plasma',0,8,65,20);break;
+ case 'icebolt':flash('ice',25);bolt('ice',120);sixImpact(ctx,'ice',p,age-120,e.trigger?78:42);if(age>=120&&e.trigger){for(const q of hits)sixBeam(ctx,'water',p,q,15,alpha);spray('ice',120,9,55,19);}break;
+ case 'phoenix':{const chain=[from,...hits];if(chain.length<2)chain.push(p);for(let i=1;i<chain.length;i++){const t=age-(i-1)*135;sixBolt(ctx,'fire',chain[i-1],chain[i],t,135,1.35);sixImpact(ctx,'fire',chain[i],t-135,65);}break;}
+ case 'rail':flash('conduct',40);for(const o of origins)sixBeam(ctx,'conduct',o,end,15,Math.max(0,1-age/330));sixBeam(ctx,'plasma',from,end,8,Math.max(0,1-age/180));impacts('conduct',0,47);break;
+ case 'hydro':bolt('water',150);sixImpact(ctx,'water',p,age-150,e.trigger?95:49);if(e.trigger){spray('water',150,8,65,24);impacts('water',150,52);}break;
+ case 'cutter':flash('smoke',28);sixBeam(ctx,'steam',from,p,12,Math.max(0,1-age/220));spray('flash',0,4,33,12);break;
+ case 'mark':bolt('conduct',130);if(e.trigger){drawStormCloud(ctx,offset(p,0,-32),90,38,alpha);for(const q of hits)sixBeam(ctx,'conduct',offset(p,0,-56),q,24,alpha);impacts('conduct',0,70);}else sixImpact(ctx,'conduct',p,age-130,32);break;
+ case 'execute':flash('plasma',32);bolt('plasma',110);sixImpact(ctx,'plasma',p,age-110,e.trigger?100:45);if(e.trigger)spray('plasma',110,8,48,20,true);break;
+ case 'icefield':if(!e.zone){flash('ice',35);drawFlight(ctx,'cannon',from,p,age);}sixImpact(ctx,'ice',p,age-(e.zone?0:145),e.zone?55:93);impacts('ice',0,36);break;
+ case 'lava':if(!e.zone){flash('fire',35);drawFlight(ctx,'cannon',from,p,age);}sixImpact(ctx,'fire',p,age-(e.zone?0:145),100);spray('fire',e.zone?0:145,6,45,20);break;
+ case 'emp':flash('conduct',35);bolt('conduct',145);sixImpact(ctx,'conduct',p,age-145,125);spray('conduct',145,8,65,24);impacts('conduct',145,45);break;
+ case 'mine':if(!e.zone){flash('water',24);bolt('water',220);}else{sixImpact(ctx,'water',p,age,100);burst(ctx,'cannon',p,age);spray('water',0,8,57,21);}break;
+ case 'push':flash('smoke',38);sixBeam(ctx,'steam',from,p,45,alpha);sixImpact(ctx,'smoke',p,age,110);for(const move of e.moves??[])if(move.from&&move.to)sixBeam(ctx,'steam',project(move.from),project(move.to),26,alpha);break;
+ case 'stormfall':if(!e.wave){flash('conduct',34);bolt('storm',180);}drawStormCloud(ctx,offset(p,0,-36),100,48,alpha);sixBeam(ctx,'conduct',offset(p,0,-61),p,27,alpha);sixImpact(ctx,'conduct',p,age,83);break;
+ case 'antimatter':flash('plasma',32);bolt('plasma',120);for(const move of e.moves??[])if(move.from&&move.to)sixBeam(ctx,'plasma',project(move.from),project(move.to),15,alpha);if(age>=120){spray('plasma',120,11,73,27,true);const scale=110*(1-.4*sixSat((age-120)/600));sixTexture(ctx,'plasma',p,scale,scale,-age*.018,alpha);}break;
+ }
  ctx.restore();
 }
