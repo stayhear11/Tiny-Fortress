@@ -1,6 +1,6 @@
-import {roadPoint} from './map.mjs?v=0.14.5';
-import {FIELD} from './map.mjs?v=0.14.5';
-import {TOWERS} from './towers.mjs?v=0.14.5';
+import {roadPoint} from './map.mjs?v=0.15.0';
+import {FIELD} from './map.mjs?v=0.15.0';
+import {TOWERS} from './towers.mjs?v=0.15.0';
 
 const ATLAS_CELL=144;
 const FRAMES={

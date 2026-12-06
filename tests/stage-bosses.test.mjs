@@ -6,8 +6,8 @@ import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,ROAD_LENGTH,roadPoint,towerPoint} from '../dist/map.mjs';
 import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from '../dist/stages.mjs';
 
-test('the 100 waves use unique stage rosters and a common movement and spawn pace',()=>{
-  assert.equal(CAMPAIGN.length,100);
+test('the 150 waves use unique stage rosters and a common movement and spawn pace',()=>{
+  assert.equal(CAMPAIGN.length,150);
   const allTypes=new Set();
   const art=new Set();
   for(let i=0;i<CAMPAIGN.length;i++){
@@ -35,7 +35,7 @@ test('the 100 waves use unique stage rosters and a common movement and spawn pac
     const entryDelay=index===0?1:.24;
     assert.equal(battle.queue[0].at,entryDelay);
   }
-  assert.equal(allTypes.size,50);
+  assert.equal(allTypes.size,75);
 });
 
 test('the first wave reaches the visible inlet after one second of normal belt movement',()=>{
@@ -113,7 +113,7 @@ test('a surviving gate takes escort damage and still faces the boss',()=>{
 });
 
 test('close pairs preserve enemy order and counts while shortening only marked gaps',()=>{
-  for(let stage=0;stage<10;stage++){
+  for(let stage=0;stage<CAMPAIGN.length/STAGE_SIZE;stage++){
     const plans=CAMPAIGN.slice(stage*10,stage*10+10);
     assert.ok(plans.some(plan=>plan.closeSpawns.length));
     for(const plan of plans){
@@ -168,7 +168,15 @@ test('a save that finished the five-stage campaign starts the sixth stage with t
   assert.equal(continued.gold,420);
   assert.equal(continued.checkpoint.wave,50);
   assert.equal(ENEMIES[stageRoster(continued.wave)[0]].name,'오크');
-  assert.equal(restoreGame({...cleared,wave:99}).outcome,'win');
+  const expanded=restoreGame({...cleared,wave:99});
+  assert.equal(expanded.wave,100);
+  assert.equal(expanded.outcome,null);
+  assert.equal(expanded.gold,420);
+  assert.equal(expanded.hp,5);
+  assert.equal(expanded.checkpoint.wave,100);
+  assert.equal(expanded.cardOffer.length,3);
+  assert.equal(restoreGame(expanded).wave,100);
+  assert.equal(restoreGame({...cleared,wave:149}).outcome,'win');
 });
 
 test('the cold resistance in the catalog also reduces cold damage in battle',()=>{
@@ -186,4 +194,18 @@ test('the cold resistance in the catalog also reduces cold damage in battle',()=
   const damage=towerStats(state.board[0]).damage;
   assert.equal(battle.enemies[0].hp,ENEMIES[slime].hp-damage);
   assert.equal(battle.enemies[1].hp,ENEMIES[blue].hp-damage*.9);
+});
+
+
+test('new campaign wave counts, elite gates and stage 15 victory',()=>{
+  const counts=[30,30,31,31,32,33,34,35,36,37];
+  for(let s=10;s<15;s++)for(let w=0;w<10;w++){
+    const plan=CAMPAIGN[s*STAGE_SIZE+w];
+    assert.equal(plan.columns.flat().length,counts[w]+2*(s-10));
+    assert.equal(plan.columns.flat().some(type=>ENEMIES[type].role==='elite'),w>=4);
+  }
+  const s10=finish({...newGame(),wave:99},{hp:5,done:true},CAMPAIGN.length);
+  assert.equal(s10.wave,100);assert.equal(s10.outcome,null);assert.equal(s10.cardOffer.length,3);
+  const final=finish({...newGame(),wave:149},{hp:5,done:true},CAMPAIGN.length);
+  assert.equal(final.outcome,'win');assert.equal(final.cardOffer,null);
 });

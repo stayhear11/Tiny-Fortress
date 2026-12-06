@@ -99,6 +99,56 @@ export const MONSTER_STAGES = [
       {"id": "s10-05-ogre-lord", "name": "오우거 로드", "role": "boss", "hp": 9680, "armor": 62, "gold": 320, "gateDamage": 3, "elementalResistancePct": {"flame": 15}, "size": 88},
     ],
   },
+  {
+    species: '미노타우로스',
+    monsters: [
+      {"id":"s11-01-minotaur","name":"미노타우로스","role":"normal","hp":5400,"armor":35,"gold":30,"gateDamage":1,"elementalResistancePct":{},"size":54},
+      {"id":"s11-02-minotaur-warrior","name":"미노타우로스 전사","role":"normal","hp":6100,"armor":55,"gold":32,"gateDamage":1,"elementalResistancePct":{},"size":57},
+      {"id":"s11-03-minotaur-guardian","name":"미노타우로스 수호병","role":"normal","hp":5800,"armor":85,"gold":32,"gateDamage":1,"elementalResistancePct":{},"size":58},
+      {"id":"s11-04-elite-minotaur","name":"정예 미노타우로스","role":"elite","hp":8200,"armor":70,"gold":42,"gateDamage":2,"elementalResistancePct":{},"size":70},
+      {"id":"s11-05-minotaur-king","name":"미노타우로스 킹","role":"boss","hp":13000,"armor":90,"gold":400,"gateDamage":3,"elementalResistancePct":{"flame":10},"size":90},
+    ],
+  },
+  {
+    species: '골렘',
+    monsters: [
+      {"id":"s12-01-stone-golem","name":"스톤 골렘","role":"normal","hp":7000,"armor":70,"gold":36,"gateDamage":1,"elementalResistancePct":{},"size":56},
+      {"id":"s12-02-iron-golem","name":"아이언 골렘","role":"normal","hp":7600,"armor":120,"gold":38,"gateDamage":1,"elementalResistancePct":{},"size":58},
+      {"id":"s12-03-crystal-golem","name":"크리스탈 골렘","role":"normal","hp":6500,"armor":45,"gold":38,"gateDamage":1,"elementalResistancePct":{"lightning":25},"size":57},
+      {"id":"s12-04-titan-golem","name":"타이탄 골렘","role":"elite","hp":10500,"armor":140,"gold":50,"gateDamage":2,"elementalResistancePct":{},"size":72},
+      {"id":"s12-05-ancient-golem","name":"에이션트 골렘","role":"boss","hp":17500,"armor":160,"gold":500,"gateDamage":3,"elementalResistancePct":{"flame":15},"size":92},
+    ],
+  },
+  {
+    species: '리치',
+    monsters: [
+      {"id":"s13-01-lich","name":"리치","role":"normal","hp":8800,"armor":15,"gold":43,"gateDamage":1,"elementalResistancePct":{"frost":30},"size":54},
+      {"id":"s13-02-frost-lich","name":"프로스트 리치","role":"normal","hp":9500,"armor":25,"gold":45,"gateDamage":1,"elementalResistancePct":{"frost":50},"size":56},
+      {"id":"s13-03-arc-lich","name":"아크 리치","role":"normal","hp":9200,"armor":30,"gold":45,"gateDamage":1,"elementalResistancePct":{"lightning":45},"size":57},
+      {"id":"s13-04-elder-lich","name":"엘더 리치","role":"elite","hp":13500,"armor":40,"gold":60,"gateDamage":2,"elementalResistancePct":{"frost":25,"lightning":25,"flame":25},"size":72},
+      {"id":"s13-05-lich-king","name":"리치 킹","role":"boss","hp":23000,"armor":50,"gold":650,"gateDamage":3,"elementalResistancePct":{"frost":35,"lightning":35,"flame":35},"size":94},
+    ],
+  },
+  {
+    species: '데몬',
+    monsters: [
+      {"id":"s14-01-flame-demon","name":"플레임 데몬","role":"normal","hp":11000,"armor":55,"gold":52,"gateDamage":1,"elementalResistancePct":{"flame":50},"size":58},
+      {"id":"s14-02-frost-demon","name":"프로스트 데몬","role":"normal","hp":11500,"armor":60,"gold":54,"gateDamage":1,"elementalResistancePct":{"frost":50},"size":59},
+      {"id":"s14-03-thunder-demon","name":"썬더 데몬","role":"normal","hp":12000,"armor":65,"gold":54,"gateDamage":1,"elementalResistancePct":{"lightning":50},"size":60},
+      {"id":"s14-04-greater-demon","name":"그레이터 데몬","role":"elite","hp":17500,"armor":110,"gold":75,"gateDamage":2,"elementalResistancePct":{"frost":25,"lightning":25,"flame":25},"size":76},
+      {"id":"s14-05-demon-lord","name":"데몬 로드","role":"boss","hp":31000,"armor":130,"gold":800,"gateDamage":3,"elementalResistancePct":{"frost":30,"lightning":30,"flame":30},"size":96},
+    ],
+  },
+  {
+    species: '드래곤',
+    monsters: [
+      {"id":"s15-01-red-dragon","name":"레드 드래곤","role":"normal","hp":14000,"armor":90,"gold":65,"gateDamage":1,"elementalResistancePct":{"flame":60},"size":60},
+      {"id":"s15-02-blue-dragon","name":"블루 드래곤","role":"normal","hp":14500,"armor":95,"gold":68,"gateDamage":1,"elementalResistancePct":{"frost":60},"size":61},
+      {"id":"s15-03-storm-dragon","name":"스톰 드래곤","role":"normal","hp":15000,"armor":100,"gold":68,"gateDamage":1,"elementalResistancePct":{"lightning":60},"size":62},
+      {"id":"s15-04-ancient-dragon","name":"에이션트 드래곤","role":"elite","hp":22000,"armor":150,"gold":95,"gateDamage":2,"elementalResistancePct":{"frost":30,"lightning":30,"flame":30},"size":78},
+      {"id":"s15-05-dragon-lord","name":"드래곤 로드","role":"boss","hp":45000,"armor":180,"gold":1200,"gateDamage":3,"elementalResistancePct":{"frost":40,"lightning":40,"flame":40},"size":100},
+    ],
+  },
 ];
 
 export const monsterArt = (stage, slot) => 'monsters/' + (stage + 1) + '-' + (slot + 1);

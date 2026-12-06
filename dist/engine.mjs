@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.14.5';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.14.5';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.14.5';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.14.5';
-export {ENEMIES} from './stages.mjs?v=0.14.5';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.15.0';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.15.0';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.15.0';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.15.0';
+export {ENEMIES} from './stages.mjs?v=0.15.0';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.14.5';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.14.5';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.15.0';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.15.0';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
@@ -242,9 +242,17 @@ export function restoreGame(saved) {
     migrated.cardOffer=null;
   }
   const previousVictory=saved.outcome==='win'&&(
-    saved.wave===PREVIOUS_CAMPAIGN_LAST_WAVE||(!saved.schema&&saved.wave===STAGE_SIZE-1));
+    saved.wave===99||saved.wave===PREVIOUS_CAMPAIGN_LAST_WAVE||(!saved.schema&&saved.wave===STAGE_SIZE-1));
   if(previousVictory) {
-    return finish({...migrated,outcome:null},{hp:saved.hp},CAMPAIGN.length);
+    const continued=finish({...migrated,outcome:null},{hp:saved.hp},CAMPAIGN.length);
+    // Stage 10 was previously final: preserve its paid gold and offer the new intermission reward once.
+    if(saved.wave===99&&continued.intermission&&!continued.cardOffer){
+      const stage=10;
+      continued.cardOffer=stageOffer(continued,stage,slot=>mergeRoll(continued.seed^0x2b8b4567,stage*3+slot),MAX_GRADE);
+      continued.shownCards=[...new Set([...(continued.shownCards??[]),...continued.cardOffer])];
+      continued.checkpoint=checkpoint(continued);
+    }
+    return continued;
   }
   return migrated;
 }

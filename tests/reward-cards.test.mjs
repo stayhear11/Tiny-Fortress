@@ -6,7 +6,7 @@ import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {CARDS,cardEffects,offerEffectRows,remaining} from '../dist/reward-cards.mjs';
 import {CAMPAIGN,ENEMIES,STAGE_SIZE} from '../dist/stages.mjs';
 
-test('52 unique illustrations and exactly nine stage rewards',()=>{
+test('52 unique illustrations and exactly fourteen stage rewards',()=>{
   assert.equal(Object.keys(CARDS).length,52);
   assert.equal(new Set(Object.values(CARDS).map(card=>card.art)).size,52);
   for(const {art} of Object.values(CARDS))accessSync(new URL('../dist/'+art,import.meta.url));
@@ -14,12 +14,12 @@ test('52 unique illustrations and exactly nine stage rewards',()=>{
   state.board[0]={type:'arrow',tier:1,rarity:1};
   assert.deepEqual(state.cards,[]);
   assert.equal(state.cardOffer,null);
-  for(let stage=1;stage<=10;stage++){
+  for(let stage=1;stage<=15;stage++){
     state=finish({...state,wave:stage*STAGE_SIZE-1},{hp:5,done:true},CAMPAIGN.length);
-    if(stage===10){
+    if(stage===15){
       assert.equal(state.outcome,'win');
       assert.equal(state.cardOffer,null);
-      assert.equal(state.cards.length,9);
+      assert.equal(state.cards.length,14);
       break;
     }
     assert.deepEqual(state.cardOffer.map(id=>CARDS[id].type),['A','B','C']);
@@ -28,7 +28,8 @@ test('52 unique illustrations and exactly nine stage rewards',()=>{
     assert.equal(state.cards.at(-1).stage,stage);
     assert.equal(selectReward(state,id),null);
   }
-  assert.equal(state.shownCards.length,27);
+  assert.ok(state.shownCards.length>=27&&state.shownCards.length<=42);
+  assert.equal(new Set(state.shownCards).size,state.shownCards.length);
 });
 
 test('armor trade-off and stage-scaled gold apply once and survive retry',()=>{

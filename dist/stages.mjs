@@ -1,5 +1,5 @@
-import {MISSIONS} from './missions.mjs?v=0.14.5';
-import {MONSTER_STAGES,monsterArt} from './monster-roster.mjs?v=0.14.5';
+import {MISSIONS} from './missions.mjs?v=0.15.0';
+import {MONSTER_STAGES,monsterArt} from './monster-roster.mjs?v=0.15.0';
 
 export const ENEMY_SPAWN_INTERVAL=1.05;
 export const BOSS_WARNING_SECONDS=1.8;
@@ -27,8 +27,13 @@ const waveOrders=[
     'cabaadcabcabccabbadabacbbcacaa','abcacbdabacabccbadcabaabcabdcaa','cabaabcdbaccabcaadbcabcacabdcaba','bacaacbdacbcabaadcabcabcaadbcabac','acbabcabdacbaacbcdabacbcaadbaccaba'],
   ['abcabbccaabcacbcabacbbcacabc','bacCabacAbcabcCabcbacAbcabcca','cabbcabcabaccbbacbcabbcabcabac','abccabcabbcabcabcacbbacccabcaba','bcabdcabccabcabbcabcadbcabccabc',
     'acbcadbcabcabbcabcdbacbbacccabac','baccadbacabcdbccabcbadacbabcabcca','cbbacdbacbcabccadbabcacdbacbcaabca','abcadbcabcacdbacbbcacdbccabcbacddab','bccabdcabcabcbadccbcababdcabcbacddab'],
+  ["abcacabcbcababcacabcbcababcaca","cabcbcababCacabcbcabAbcacabcbc","bcababcacabCbcababcacAbcbcababc","abcacabcbCababcacabCbcababcacab","cabcbcababDacabcbcabaDcacabcbcab","bcababcadabcBcabdbcacabCdcababcac","abcacabCdcababcaCdbcbcabAdcacabcbc","cabcbcadAbcacadcbCabadcacaBcdcababc","bcababdacaBcdcababdAcabcdcabAbdacabc","abcacadcBcabdbcacAdcbcabdbCacadcbcaba"],
+  ["cabcbcababcacabcbcababcacabcbcab","bcababcacabCbcababcacaBcbcababca","abcacabcbcAbabcacabcbCababcacabcb","cabcbcababcAcabcbcababCacabcbcaba","bcababcacabdBcababcacadCbcababcaca","abcacabcdcAbabcacdbcbcAbabdacabcbca","cabcbcabaDcacabcbcDbabcacabDbcababca","bcababcdcaBcbcdbabcAcadcbcabAdcacabcb","abcacadcBcabdbcacaBdbcabadcAcabdbcabab","cabcbcdbaBcacdbcbcaDabcacadcbCabdbcacab"],
+  ["bcababcacabcbcababcacabcbcababcaca","abcacabcbcAbabcacabcbCababcacabcbc","cabcbcababcAcabcbcababcAcabcbcababc","bcababcacabcBcababcacabcBcababcacab","abcacabcbcaBdbcacabcbcaBdbcacabcbcab","cabcbcabadcaCabcbcdbabcaCabdbcababcac","bcababcacdBcbcababcdCabcbcabdBcacabcbc","abcacabdBcababcdcaBcbcadabcaCabdbcababc","cabcbcdbabCacdbcbcabDbcacadcbcAbadcacabc","bcababdacabCbdababcadAbcbcadabcAcadcbcaba"],
+  ["abcacabcbcababcacabcbcababcacabcbcab","cabcbcababcaCabcbcababcaCabcbcababca","bcababcacabcbCababcacabcbCababcacabcb","abcacabcbcaBabcacabcbcaBabcacabcbcaba","cabcbcababcaDabcbcababcacDbcbcababcaca","bcababcacdbcbcAbabcdcabcbcaBadcacabcbca","abcacabcbCdbabcacabCdcababcacAdcbcababca","cabcbcabdbCacabcdcabAbcadabcbcAbdbcacabcb","bcababcdcabCbcdbabcacdBcbcabdbcaCabdbcabab","abcacabdbCababdacabcBdababcadabCbcadabcacab"],
+  ["cabcbcababcacabcbcababcacabcbcababcaca","bcababcacabcbCababcacabcbcAbabcacabcbc","abcacabcbcabAbcacabcbcabaBcacabcbcababc","cabcbcababcacAbcbcababcacaBcbcababcacab","bcababcacabcbdAbabcacabcbcdBabcacabcbcab","abcacabcbcdbAbcacabcdcababCacadcbcababcac","cabcbcababDacabcbcabaDcacabcbcaDabcacabcbc","bcababcadabCbcabadcacaBcbdababcacAdcbcababc","abcacabdbcAbabdacabcbCdbabcacdbcBcabdbcacabc","cabcbcadabcAcabdbcababDacabcbcdbaBcacdbcbcaba"],
 ];
-const stageColors=["#aacc6c", "#b697ca", "#c0b1a2", "#dda56a", "#b8cf75", "#e9a375", "#d6c7a1", "#adbe92", "#e5c07f", "#e6ac77"];
+const stageColors=["#aacc6c", "#b697ca", "#c0b1a2", "#dda56a", "#b8cf75", "#e9a375", "#d6c7a1", "#adbe92", "#e5c07f", "#e6ac77", "#b59778", "#9bb4ad", "#b29acc", "#c95e53", "#a48bc9"];
 const keys='abcd';
 
 export const ENEMIES=Object.fromEntries(MONSTER_STAGES.flatMap(({monsters},stage)=>monsters.map(
