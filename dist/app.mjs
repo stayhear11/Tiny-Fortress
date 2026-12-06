@@ -1,16 +1,16 @@
-import {watchGameUpdates} from './client-update.mjs?v=0.12.0';
-import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.12.0';
+import {watchGameUpdates} from './client-update.mjs?v=0.12.1';
+import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.12.1';
 import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
-  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.12.0';
-import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.12.0';
-import {CAMPAIGN} from './stages.mjs?v=0.12.0';
-import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.12.0';
-import {createBoard} from './board.mjs?v=0.12.0';
-import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.12.0';
-import {createGoldEffects} from './gold-effects.mjs?v=0.12.0';
-import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.12.0';
-import {flowEntries,towerFacing} from './map.mjs?v=0.12.0';
-import {towerArtMarkup} from './tower-art.mjs?v=0.12.0';
+  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.12.1';
+import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.12.1';
+import {CAMPAIGN} from './stages.mjs?v=0.12.1';
+import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.12.1';
+import {createBoard} from './board.mjs?v=0.12.1';
+import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.12.1';
+import {createGoldEffects} from './gold-effects.mjs?v=0.12.1';
+import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.12.1';
+import {flowEntries,towerFacing} from './map.mjs?v=0.12.1';
+import {towerArtMarkup} from './tower-art.mjs?v=0.12.1';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), towerPanel=byId('towerDetails'), lossScene=byId('lossScene');
@@ -509,7 +509,6 @@ function updateControls() {
   const full=boardFull();
   const currentBuildTier=buildTier(state);
   cellsLayer.classList.toggle('placing-tower',placingTower);
-  cellsLayer.dataset.buildTier=String(currentBuildTier);
   const dragging=Boolean(gesture?.dragging);
   const source=dragging?gesture.index:null;
   saleZone.hidden=!dragging||editingLocked;
@@ -527,7 +526,6 @@ function updateControls() {
     button.toggleAttribute('data-promotion-target',eligible);
     button.toggleAttribute('data-occupied',Boolean(tower));
     button.toggleAttribute('data-build-preview',pending);
-    button.dataset.previewTier=currentBuildTier+'단계';
     removeBuildButtons[i].hidden=!pending;
     const fusible=dragging&&!editingLocked&&i!==source&&!actionCells.has(i)&&canFuse(state.board[source],tower);
     button.toggleAttribute('data-fusion-blocked',dragging&&!editingLocked&&Boolean(tower)&&i!==source&&!fusible);
@@ -550,7 +548,7 @@ function updateControls() {
   });
   updateTowerDetails(!editingLocked&&!dragging&&!placingTower?placed:null);
   byId('gold').textContent=(availableGold()-(pendingBossCoin?.event.amount??0)).toLocaleString('ko-KR');
-  buyTower.textContent=currentBuildTier===1?'타워 건설':currentBuildTier+'단계 건설';
+  buyTower.textContent='타워 건설';
   buyTower.disabled=placingTower||editingLocked||full;
   if(placingTower){
     const price=buildPrice(state,Math.max(1,buildPreviews.size));

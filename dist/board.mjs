@@ -1,8 +1,8 @@
-import {cardEffects} from './reward-cards.mjs?v=0.12.0';
-import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.12.0';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.12.0';
-import {drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.12.0';
-import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.0';
+import {cardEffects} from './reward-cards.mjs?v=0.12.1';
+import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.12.1';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.12.1';
+import {drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.12.1';
+import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.1';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -362,8 +362,9 @@ export function createBoard(canvas){
     const tower=state.board[selected];
     const modifiers=battle?.modifiers??(tower||buildPreviews?.size?cardEffects(state):{});
     if(tower)highlight(tower,selected,modifiers);
-    if(buildPreviews.size&&buildTier(state)===1){
-      highlight(BUILD_TOWER,Array.from(buildPreviews).at(-1),modifiers);
+    if(buildPreviews.size){
+      // All construction tiers share the same neutral arrow-tower placement preview.
+      if(buildTier(state)===1)highlight(BUILD_TOWER,Array.from(buildPreviews).at(-1),modifiers);
       ctx.save();
       ctx.globalAlpha=.5;
       for(const cell of buildPreviews){
