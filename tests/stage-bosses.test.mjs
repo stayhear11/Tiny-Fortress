@@ -209,3 +209,21 @@ test('new campaign wave counts, elite gates and stage 15 victory',()=>{
   const final=finish({...newGame(),wave:149},{hp:5,done:true},CAMPAIGN.length);
   assert.equal(final.outcome,'win');assert.equal(final.cardOffer,null);
 });
+
+
+test('late campaign has stronger base monster stats while retaining early campaign and reward values',()=>{
+  assert.deepEqual(stageRoster(90).map(id=>ENEMIES[id].hp),[4200,4750,4500,6300,9680]);
+  const expectedHP=[[6480,7320,6960,9840,15600],[8750,9500,8125,13125,21875],[11440,12350,11960,17550,29900],[14850,15525,16200,23625,41850],[19600,20300,21000,30800,63000]];
+  const expectedDefense=[[40,63,98,81,104],[81,138,52,161,184],[17,29,35,46,58],[63,69,75,127,150],[104,109,115,173,207]];
+  const expectedGold=[[30,32,32,42,400],[36,38,38,50,500],[43,45,45,60,650],[52,54,54,75,800],[65,68,68,95,1200]];
+  for(let i=0;i<5;i++){
+    const monsters=stageRoster((10+i)*STAGE_SIZE).map(id=>ENEMIES[id]);
+    assert.deepEqual(monsters.map(m=>m.hp),expectedHP[i]);
+    assert.deepEqual(monsters.map(m=>m.defense),expectedDefense[i]);
+    assert.deepEqual(monsters.map(m=>m.gold),expectedGold[i]);
+    assert.deepEqual(monsters.map(m=>m.gateDamage),[1,1,1,2,3]);
+    assert.ok(monsters.every(m=>Object.values(m.elementalResistancePct).every(r=>r<=65)));
+  }
+  assert.equal(ENEMIES[stageRoster(100)[4]].elementalResistancePct.flame,15);
+  assert.equal(ENEMIES[stageRoster(140)[0]].elementalResistancePct.flame,65);
+});

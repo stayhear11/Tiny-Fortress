@@ -1,7 +1,7 @@
-import {TOWERS,ELEMENT_TYPES,catalogTypes,title,attackSummary} from './towers.mjs?v=0.15.2';
-import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.15.2';
-import {drawTowerIdle} from './combat-effects.mjs?v=0.15.2';
-import {towerArtMarkup,towerIdleAppearance} from './tower-art.mjs?v=0.15.2';
+import {TOWERS,ELEMENT_TYPES,catalogTypes,title,attackSummary} from './towers.mjs?v=0.15.3';
+import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.15.3';
+import {drawTowerIdle} from './combat-effects.mjs?v=0.15.3';
+import {towerArtMarkup,towerIdleAppearance} from './tower-art.mjs?v=0.15.3';
 
 const byId=id=>document.getElementById(id);
 const detail=byId('detail');
