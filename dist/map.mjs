@@ -38,7 +38,11 @@ export function restoreFlow(flow) {
   return active.size?[...active.values()]:null;
 }
 
-export function moveOnBelt(progress,speed,dt,flow) {
+export function moveOnBelt(progress,speed,dt,flow,rollbackMotion=0) {
+  // Already protected arrivals wait in place; never teleport them to the corner.
+  const reverse=Math.min(dt,Math.max(0,rollbackMotion));
+  if(reverse>0&&progress>ENTRY_PROTECTION_END)progress=Math.max(ENTRY_PROTECTION_END,progress-speed*reverse);
+  dt-=reverse;
   if(!flow)return progress+speed*dt;
   const entries=flowEntries(flow);
   let elapsed=0;

@@ -1,5 +1,5 @@
-import {MISSIONS} from './missions.mjs?v=0.12.4';
-import {MONSTER_STAGES,monsterArt} from './monster-roster.mjs?v=0.12.4';
+import {MISSIONS} from './missions.mjs?v=0.13.0';
+import {MONSTER_STAGES,monsterArt} from './monster-roster.mjs?v=0.13.0';
 
 export const ENEMY_SPAWN_INTERVAL=1.05;
 export const BOSS_WARNING_SECONDS=1.8;

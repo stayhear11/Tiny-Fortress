@@ -195,6 +195,9 @@ h2{font-size:16px;letter-spacing:-.025em}
 }
 .action-dock{position:relative;display:flex;align-items:stretch;gap:5px;min-height:54px;padding:4px 5px;border:1px solid #3b4c44;border-radius:10px;background:linear-gradient(155deg,#202e2b,#172324)}
 .action-dock button:disabled{opacity:.5}
+.action-dock #launch{width:clamp(52px,12vw,76px);font-size:12px;letter-spacing:0}
+#rollbackButton{min-width:40px}
+.shop-item[data-item="rollback"]{border-color:#95605c;background:linear-gradient(135deg,#462e2c,#262727)}
 .controls{display:grid;gap:5px}
 .tower-preview{position:relative;display:grid;min-height:92px}
 .tower-build-control{width:clamp(64px,15vw,96px);flex:none;display:grid}
@@ -348,17 +351,19 @@ dialog:has(.fusion-details){max-height:calc(100dvh - 36px);overflow:auto}
 }
 @media(max-width:500px){
   .action-dock{gap:3px;padding-inline:3px}
-  .action-dock #launch{width:clamp(48px,15vw,76px);font-size:12px;letter-spacing:0}
+   .action-dock #launch{width:clamp(40px,11vw,55px);font-size:10px;letter-spacing:0}
+  #rollbackButton{min-width:31px}
   .tower-build-control{width:clamp(49px,15vw,68px)}
   #buyTower{padding-inline:2px;font-size:10px}
   :is(#shopButton,#missionButton){min-width:31px;padding-inline:2px;font-size:10px}
-  .supply-button{min-width:37px;padding-inline:2px;font-size:10px}
-  #flowButton{min-width:44px}
+   .supply-button{min-width:33px;padding-inline:2px;font-size:10px}
+   #flowButton{min-width:40px}
   .treasury{padding-inline:2px}
   .treasury span{font-size:9px}
   .treasury strong{gap:2px;font-size:12px}
-  .treasury strong::before{flex-basis:11px;width:11px;height:11px}
+   .treasury strong::before{flex-basis:11px;width:11px;height:11px}
 }
+@media(max-width:360px){.action-dock{gap:2px;padding-inline:2px}.tower-build-control{width:48px}.action-dock #launch{width:40px}.supply-button{min-width:29px;font-size:9px}#flowButton{min-width:36px}#rollbackButton{min-width:29px}:is(#shopButton,#missionButton){min-width:27px}}
 
 .scout-unit[data-role="elite"]{border-color:#b59255;color:#ffe3a5}
 .scout-unit[data-role="boss"]{border-color:#be6555;color:#ffd0b5}

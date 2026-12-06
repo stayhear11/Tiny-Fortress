@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1619">
 <meta name="description" content="4×4 요새 외곽의 컨베이어를 방어하는 모바일 전략 게임">
-<link rel="manifest" href="./manifest.webmanifest?v=0.12.4" crossorigin="use-credentials">
-<link rel="icon" href="./art/icon-192.png?v=0.12.4">
-<link rel="apple-touch-icon" href="./art/icon-192.png?v=0.12.4">
-<link rel="stylesheet" href="./style.css?v=0.12.4">
-<link rel="stylesheet" href="./tower-art.css?v=0.12.4">
-<link rel="stylesheet" href="./reward-card-layout.css?v=0.12.4">
+<link rel="manifest" href="./manifest.webmanifest?v=0.13.0" crossorigin="use-credentials">
+<link rel="icon" href="./art/icon-192.png?v=0.13.0">
+<link rel="apple-touch-icon" href="./art/icon-192.png?v=0.13.0">
+<link rel="stylesheet" href="./style.css?v=0.13.0">
+<link rel="stylesheet" href="./tower-art.css?v=0.13.0">
+<link rel="stylesheet" href="./reward-card-layout.css?v=0.13.0">
 <title>Tiny Fortress</title>
 </head>
 <body>
@@ -107,6 +107,9 @@
       <button id="shutdownButton" class="shop-button supply-button" type="button">
         셧다운 <span id="shutdownCount" class="supply-count">0</span><span id="shutdownStatus" class="dock-activity" hidden></span>
       </button>
+      <button id="rollbackButton" class="shop-button supply-button" type="button">
+        롤백 <span id="rollbackCount" class="supply-count">0</span><span id="rollbackStatus" class="dock-activity" hidden></span>
+      </button>
       <div class="tower-build-control">
         <button id="buyTower" class="launch" type="button">타워 건설</button>
       </div>
@@ -139,6 +142,13 @@
       </div>
       <button class="shop-button shop-buy" type="button" data-buy="shutdown"></button>
     </article>
+    <article class="shop-item" data-item="rollback">
+      <div>
+        <h3>롤백 <span class="shop-stock"></span></h3>
+        <p>10초간 모든 컨베이어를 역회전합니다. 적은 입구 첫 번째 코너까지만 되돌아가며 신규 진입은 일시 중단됩니다.</p>
+      </div>
+      <button class="shop-button shop-buy" type="button" data-buy="rollback"></button>
+    </article>
   </div>
 </dialog>
 <dialog id="missionDialog" class="mission-dialog" aria-labelledby="missionTitle">
@@ -168,6 +178,6 @@
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
 <div id="goldCoins" class="gold-coins" aria-hidden="true"></div>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.12.4"></script>
+<script type="module" src="./app.mjs?v=0.13.0"></script>
 </body>
 </html>

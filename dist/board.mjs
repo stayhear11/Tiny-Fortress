@@ -1,8 +1,8 @@
-import {cardEffects} from './reward-cards.mjs?v=0.12.4';
-import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.12.4';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.12.4';
-import {drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.12.4';
-import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.4';
+import {cardEffects} from './reward-cards.mjs?v=0.13.0';
+import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.13.0';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.13.0';
+import {drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.13.0';
+import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.13.0';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -173,7 +173,7 @@ function drawBeltSlats(slats,ctx){
   }
 }
 
-function drawBelt(ctx,slats,travel,segmentOffsets,reversed){
+function drawBelt(ctx,slats,travel,segmentOffsets,reversed,rollback){
   const slatPixels=slats.width/3;
   for(const [index,{start,offset,length,angle,lead,tail}] of beltSegments.entries()){
     ctx.save();
@@ -195,7 +195,7 @@ function drawBelt(ctx,slats,travel,segmentOffsets,reversed){
     ctx.save();
     ctx.translate(x,y);
     // Six identical ribs repeat after one belt cycle.
-    ctx.rotate(travel/BELT_CYCLE*Math.PI/3);
+    ctx.rotate((travel+segmentOffsets[0])/BELT_CYCLE*Math.PI/3);
     ellipse(ctx,0,0,16.5,16.5,'#485a54');
     for(let i=0;i<6;i++){
       box(ctx,6,-2.5,9,5,1,'#25312e');
@@ -204,7 +204,7 @@ function drawBelt(ctx,slats,travel,segmentOffsets,reversed){
       ctx.rotate(Math.PI/3);
     }
     ellipse(ctx,0,0,5,5,'#252924');
-    ellipse(ctx,0,0,3,3,'#c4a473');
+    ellipse(ctx,0,0,3,3,rollback?'#ff666c':'#c4a473');
     ctx.restore();
   }
 }
@@ -339,7 +339,7 @@ export function createBoard(canvas){
     return {x:(x-view.left)/view.width,y:(y+10-view.top)/view.height};
   }
 
-  function render(state,battle,selected,effects,ms,buildPreviews,beltDistance,hiddenActionCells,promotionTargets){
+  function render(state,battle,selected,effects,ms,buildPreviews,beltDistance,hiddenActionCells,promotionTargets,rollbackDistance=0){
     if(contexts.some(context=>context.isContextLost?.())){
       invalidate();
       return;
@@ -352,11 +352,16 @@ export function createBoard(canvas){
     ctx.setTransform(scaleX,0,0,scaleY,-view.left*scaleX,-view.top*scaleY);
     ctx.lineCap='round';
     const flow=battle?battle.flow:state.flow;
-    const reversed=new Set(flowEntries(flow).map(({line})=>FLOW_LINES[line].segment));
-    const travel=beltDistance*TILE;
+    const rollback=(battle?battle.rollback:state.rollback)>0;
+    const localReversed=new Set(flowEntries(flow).map(({line})=>FLOW_LINES[line].segment));
+    const reversed=rollback?new Set(beltSegments.map((_,index)=>index)):localReversed;
+    const travel=beltDistance*TILE, reverseTravel=rollbackDistance*TILE;
     beltTravel=(beltTravel+travel)%BELT_CYCLE;
-    for(const index of reversed)segmentOffsets[index]=(segmentOffsets[index]-2*travel)%BELT_CYCLE;
-    drawBelt(ctx,slats,beltTravel,segmentOffsets,reversed);
+    for(const index of beltSegments.keys()){
+      const backwards=reverseTravel+(localReversed.has(index)?travel-reverseTravel:0);
+      segmentOffsets[index]=(segmentOffsets[index]-2*backwards)%BELT_CYCLE;
+    }
+    drawBelt(ctx,slats,beltTravel,segmentOffsets,reversed,rollback);
     if(battle)drawElementalZones(ctx,battle,project,roadPoint);
     if((battle?battle.shutdown:state.shutdown)>0)drawShutdownLights(ctx,ms);
     const tower=state.board[selected];

@@ -1,16 +1,16 @@
-import {watchGameUpdates} from './client-update.mjs?v=0.12.4';
-import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.12.4';
+import {watchGameUpdates} from './client-update.mjs?v=0.13.0';
+import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.13.0';
 import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
-  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.12.4';
-import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.12.4';
-import {CAMPAIGN} from './stages.mjs?v=0.12.4';
-import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.12.4';
-import {createBoard} from './board.mjs?v=0.12.4';
-import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.12.4';
-import {createGoldEffects} from './gold-effects.mjs?v=0.12.4';
-import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.12.4';
-import {flowEntries,towerFacing} from './map.mjs?v=0.12.4';
-import {towerArtMarkup} from './tower-art.mjs?v=0.12.4';
+  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,activateRollback,advanceRollback,rollbackMotionTime,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.13.0';
+import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.13.0';
+import {CAMPAIGN} from './stages.mjs?v=0.13.0';
+import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.13.0';
+import {createBoard} from './board.mjs?v=0.13.0';
+import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.13.0';
+import {createGoldEffects} from './gold-effects.mjs?v=0.13.0';
+import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.13.0';
+import {flowEntries,towerFacing} from './map.mjs?v=0.13.0';
+import {towerArtMarkup} from './tower-art.mjs?v=0.13.0';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), towerPanel=byId('towerDetails'), lossScene=byId('lossScene');
@@ -43,6 +43,7 @@ const buildUpgradeBuy=byId('buildUpgradeBuy');
 const flowButton=byId('flowButton'), flowStatus=byId('flowStatus'), flowTargets=byId('flowTargets'), flowCancel=byId('flowCancel');
 const shutdownButton=byId('shutdownButton'), shutdownStatus=byId('shutdownStatus');
 const flowCount=byId('flowCount'), shutdownCount=byId('shutdownCount');
+const rollbackButton=byId('rollbackButton'), rollbackCount=byId('rollbackCount'), rollbackStatus=byId('rollbackStatus');
 const flowNames={north:'북쪽',east:'동쪽',south:'남쪽'};
 const pauseButton=byId('pauseGame'), pauseDialog=byId('pauseDialog'), resumeButton=byId('resumeGame');
 const {render:renderBoard,projectCoin,invalidate:invalidateBoard}=createBoard(canvas);
@@ -208,12 +209,17 @@ function setFlowSelection(open) {
 function updateSupplyControls() {
   const flow=flowEntries(battle?battle.flow:state.flow);
   const shutdown=battle?battle.shutdown:state.shutdown;
+  const rollback=(battle?battle.rollback:state.rollback)??0;
   const unavailable=paused||!battle||battle.done;
   flowButton.disabled=unavailable||!state.supplies.flow;
   shutdownButton.disabled=unavailable||!state.supplies.shutdown||shutdown>0;
+  rollbackButton.disabled=unavailable||!state.supplies.rollback||rollback>0;
+  rollbackButton.toggleAttribute('data-active',rollback>0);
+  rollbackStatus.hidden=!(rollback>0);
+  if(rollback>0){const label='롤백 '+Math.ceil(rollback)+'초';if(rollbackStatus.textContent!==label)rollbackStatus.textContent=label;}
   flowButton.toggleAttribute('data-active',flow.length>0);
   shutdownButton.toggleAttribute('data-active',shutdown>0);
-  for(const [count,item] of [[flowCount,'flow'],[shutdownCount,'shutdown']]){
+  for(const [count,item] of [[flowCount,'flow'],[shutdownCount,'shutdown'],[rollbackCount,'rollback']]){
     const quantity=String(state.supplies[item]??0);
     if(count.textContent!==quantity)count.textContent=quantity;
   }
@@ -326,6 +332,12 @@ function useShutdown() {
   updateControls();
 }
 shutdownButton.onclick=useShutdown;
+rollbackButton.onclick=()=>{
+  if(paused||!activateRollback(state,battle))return;
+  setFlowSelection(false);
+  save();
+  updateControls();
+};
 function cancelFlowSelection() {
   setFlowSelection(false);
   updateControls();
@@ -861,9 +873,9 @@ function tick(frameTime) {
     if(ready.length)showMissionNotice((ready.length===1?ready[0].difficulty:'미션 '+ready.length+'개')+' 재도전 가능');
   }
   const now=gameTime;
-  let beltDistance=0;
+  let beltDistance=0, rollbackDistance=0;
   if(battle&&dt>0){
-    const previousBeltTime=battle.beltTime;
+    const previousBeltTime=battle.beltTime, previousRollbackTime=battle.rollbackBeltTime??0;
     combatTime+=dt;
     if(battle.time>=1.5)waveAnnouncement.hidden=true;
     let earnedGold=0,missionCleared=false;
@@ -895,11 +907,14 @@ function tick(frameTime) {
     if(battle.done){
       // Tower actions can outlast combat. Keep the conveyor moving while they finish.
       battle.beltTime+=beltMotionTime(battle.shutdown,combatTime);
+      battle.rollbackBeltTime+=rollbackMotionTime(battle.shutdown,battle.rollback,combatTime);
+      battle.rollback=advanceRollback(battle.rollback,combatTime);
       battle.shutdown=advanceShutdown(battle.shutdown,combatTime);
       battle.flow=advanceFlow(battle.flow,combatTime);
       combatTime=0;
     }
     beltDistance=(battle.beltTime-previousBeltTime)*battle.beltSpeed;
+    rollbackDistance=(battle.rollbackBeltTime-previousRollbackTime)*battle.beltSpeed;
     state.cardUses=battle.cardUses;
     state.cardKills=battle.cardKills;
     if(earnedGold)state={...state,gold:state.gold+earnedGold};
@@ -911,7 +926,10 @@ function tick(frameTime) {
     }
   }else if(nextWaveIn!==null&&dt>0){
     const breakTime=Math.min(dt,nextWaveIn);
-    beltDistance=beltMotionTime(state.shutdown,breakTime)*conveyorSpeed(cardEffects(state));
+    const speed=conveyorSpeed(cardEffects(state));
+    beltDistance=beltMotionTime(state.shutdown,breakTime)*speed;
+    rollbackDistance=rollbackMotionTime(state.shutdown,state.rollback,breakTime)*speed;
+    state.rollback=advanceRollback(state.rollback,breakTime);
     state.shutdown=advanceShutdown(state.shutdown,breakTime);
     state.flow=advanceFlow(state.flow,breakTime);
     nextWaveIn-=dt;
@@ -923,7 +941,7 @@ function tick(frameTime) {
     if(missionDialog.open)updateMissions();
   }
   effects=effects.filter(e=>now-e.ms<(e.kind==='steam-cloud'?1050:780));
-  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now,buildPreviews,beltDistance,hiddenActionCells,promotionTargets);
+  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now,buildPreviews,beltDistance,hiddenActionCells,promotionTargets,rollbackDistance);
   const goldAnimating=goldEffects.animate(now,event=>{
     if(event!==pendingBossCoin?.event)return;
     pendingBossCoin=null;

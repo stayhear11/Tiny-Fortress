@@ -1,6 +1,6 @@
-import {restoreFlow} from './map.mjs?v=0.12.4';
-import {enemyHealth,startBattle,startMissionBattle,towerPattern} from './engine.mjs?v=0.12.4';
-import {ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from './stages.mjs?v=0.12.4';
+import {restoreFlow} from './map.mjs?v=0.13.0';
+import {enemyHealth,startBattle,startMissionBattle,towerPattern,restoreRollback} from './engine.mjs?v=0.13.0';
+import {ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from './stages.mjs?v=0.13.0';
 
 const legacySlots={foot:0,runner:1,shield:2,heavy:3,charger:1,captain:3};
 const previousRosters=[
@@ -14,8 +14,8 @@ for(const roster of previousRosters)roster.forEach((type,slot)=>{legacySlots[typ
 
 export function snapshotBattle(battle) {
   if(!battle)return null;
-  const {hp,time,done,failure,missionOnly,queue,enemies,water,storms,towers,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,nextEnemyId}=battle;
-  return {hp,time,done,failure,missionOnly,queue,enemies,water,storms,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley})=>({cell,aim,cooldown,volley:volley??null}))};
+  const {hp,time,done,failure,missionOnly,queue,enemies,water,storms,towers,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId}=battle;
+  return {hp,time,done,failure,missionOnly,queue,enemies,water,storms,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley})=>({cell,aim,cooldown,volley:volley??null}))};
 }
 
 export function restoreBattle(state,plan,snapshot) {
@@ -75,7 +75,7 @@ export function restoreBattle(state,plan,snapshot) {
       tower.cooldown=Math.max(0,pattern.cycle-elapsed);
     }
   }
-  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:snapshot.water??[],storms:snapshot.storms??[],bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,
+  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:snapshot.water??[],storms:snapshot.storms??[],bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,rollback:restoreRollback(snapshot.rollback),rollbackBeltTime:Number.isFinite(snapshot.rollbackBeltTime)?Math.max(0,snapshot.rollbackBeltTime):0,
     nextEnemyId:snapshot.nextEnemyId??Math.max(0,...enemies.map(unit=>(unit.id??-1)+1)),
     cardUses:snapshot.cardUses??battle.cardUses,cardKills:snapshot.cardKills??battle.cardKills};
 }

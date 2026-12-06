@@ -1,5 +1,5 @@
-import {FIELD} from './map.mjs?v=0.12.4';
-import {TOWERS} from './towers.mjs?v=0.12.4';
+import {FIELD} from './map.mjs?v=0.13.0';
+import {TOWERS} from './towers.mjs?v=0.13.0';
 
 const ATLAS_CELL=144;
 const FRAMES={

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activateFlow,activateShutdown,advanceFlow,beltMotionTime,buySupply,finish,newGame,restoreGame,retryGame,startBattle,step} from '../dist/engine.mjs';
+import {activateFlow,activateShutdown,activateRollback,advanceRollback,advanceFlow,beltMotionTime,buySupply,finish,newGame,restoreGame,retryGame,startBattle,step} from '../dist/engine.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
-import {FLOW_LINES,moveOnBelt,roadPoint} from '../dist/map.mjs';
+import {FLOW_LINES,ENTRY_PROTECTION_END,ROAD_LENGTH,moveOnBelt,roadPoint} from '../dist/map.mjs';
 import {CAMPAIGN,stageRoster,STAGE_SIZE} from '../dist/stages.mjs';
 
 test('only north, east and south can reverse, with enemies confined to the selected segment',()=>{
@@ -135,4 +135,56 @@ test('reversals can overlap, refreshing a line spends one charge and keeps the o
     [{line:'east',remaining:2}]);
   assert.deepEqual(advanceFlow(battle.flow,4),[{line:'north',remaining:1}]);
   assert.equal(advanceFlow(battle.flow,5),null);
+});
+
+test('rollback purchase, global reverse, entrance floor, spawn pause and save restore',()=>{
+  const state=buySupply({...newGame(),gold:1000},'rollback');
+  assert.equal(state.gold,0);
+  assert.equal(state.supplies.rollback,1);
+  const [type]=stageRoster(0),plan={columns:[[type,type]]};
+  const battle=startBattle(state,plan);
+  const start=ENTRY_PROTECTION_END;
+  battle.enemies=[start-.2,start+.1,FLOW_LINES.east.start+.1,ROAD_LENGTH-.1].map(progress=>({type,progress,...roadPoint(progress),hp:100,maxHp:100}));
+  assert.ok(activateRollback(state,battle));
+  assert.equal(state.supplies.rollback,0);
+  const queue=battle.queue.length;
+  step(battle,1);
+  assert.equal(battle.rollback,9);
+  assert.equal(battle.entryTime,0);
+  assert.equal(battle.queue.length,queue);
+  assert.equal(battle.enemies[0].progress,start-.2);
+  assert.equal(battle.enemies[1].progress,start);
+  assert.ok(battle.enemies[2].progress<FLOW_LINES.east.start);
+  const saved=restoreBattle(state,plan,JSON.parse(JSON.stringify(snapshotBattle(battle))));
+  assert.equal(saved.rollback,9);
+  assert.equal(saved.rollbackBeltTime,1);
+  for(let i=0;i<9;i++)step(saved,1);
+  assert.equal(saved.rollback,0);
+  assert.equal(saved.entryTime,0);
+  assert.ok(saved.enemies.slice(1).every(unit=>unit.progress>=start));
+  step(saved,.1);
+  assert.ok(saved.enemies[1].progress>start);
+  const next=finish(state,{...saved,rollback:4},CAMPAIGN.length);
+  assert.equal(startBattle(next,plan).rollback,4);
+  assert.equal(advanceRollback(4,4),0);
+});
+
+test('rollback takes priority over local flow and respects shutdown and expiry',()=>{
+  const state={...newGame(),supplies:{rollback:2,shutdown:1,flow:1}},plan={columns:[[]]};
+  const battle=startBattle(state,plan);
+  const [type]=stageRoster(0);
+  const start=ENTRY_PROTECTION_END;
+  battle.enemies=[{type,progress:FLOW_LINES.east.start+.1,...roadPoint(FLOW_LINES.east.start+.1),hp:100,maxHp:100}];
+  assert.ok(activateFlow(state,battle,'east'));
+  assert.ok(activateRollback(state,battle));
+  assert.equal(activateRollback(state,battle),false);
+  assert.ok(activateShutdown(state,battle));
+  step(battle,2);
+  assert.ok(battle.enemies[0].progress<FLOW_LINES.east.start);
+  const progress=battle.enemies[0].progress;
+  step(battle,3);
+  assert.equal(battle.enemies[0].progress,progress);
+  assert.equal(battle.rollback,5);
+  assert.equal(battle.flow,null);
+  assert.equal(moveOnBelt(start+1,2,1,null,.25),start+2);
 });

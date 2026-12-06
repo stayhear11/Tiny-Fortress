@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.4';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.4';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.4';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.4';
-export {ENEMIES} from './stages.mjs?v=0.12.4';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.13.0';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.13.0';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.13.0';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.13.0';
+export {ENEMIES} from './stages.mjs?v=0.13.0';
 
-import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.4';
-export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.4';
+import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.13.0';
+export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.13.0';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=MAX_TIER;
@@ -17,8 +17,13 @@ export const CLEAR_GOLD=25;
 export const SHOP_ITEMS={
   flow:{name:'흐름 제어',price:200},
   shutdown:{name:'셧다운',price:500},
+  rollback:{name:'롤백',price:1000},
 };
 const SHUTDOWN_SECONDS=7;
+export const ROLLBACK_SECONDS=10;
+export const restoreRollback=value=>Number.isFinite(value)?Math.max(0,Math.min(ROLLBACK_SECONDS,value)):0;
+export const advanceRollback=(value,dt)=>Math.max(0,restoreRollback(value)-dt-0)<1e-9?0:Math.max(0,restoreRollback(value)-dt);
+export const rollbackMotionTime=(shutdown,rollback,dt)=>beltMotionTime(shutdown,Math.min(dt,restoreRollback(rollback)));
 
 export function buySupply(state,item) {
   const entry=Object.hasOwn(SHOP_ITEMS,item)?SHOP_ITEMS[item]:null;
@@ -195,7 +200,7 @@ export function mergeRoll(seed, count) {
 
 export function newGame() {
   return {schema:SAVE_SCHEMA,mode:'campaign',wave:0,hp:GATE_MAX_HP,board:Array(16).fill(null),gold:STARTING_GOLD,outcome:null,failure:null,
-    seed:Math.floor(Math.random()*4294967296),merges:0,builds:0,buildTier:1,intermission:false,checkpoint:null,maxHp:GATE_MAX_HP,cards:[],shownCards:[],cardUses:{},cardOffer:null,cardKills:0,missionClears:{},missionPlayTime:0,supplies:{},flow:null,shutdown:0};
+    seed:Math.floor(Math.random()*4294967296),merges:0,builds:0,buildTier:1,intermission:false,checkpoint:null,maxHp:GATE_MAX_HP,cards:[],shownCards:[],cardUses:{},cardOffer:null,cardKills:0,missionClears:{},missionPlayTime:0,supplies:{},flow:null,shutdown:0,rollback:0};
 }
 
 export function migrateBoard(board) {
@@ -224,9 +229,9 @@ export function restoreGame(saved) {
   const legacyGrant=(saved.schema??0)<SAVE_SCHEMA?STARTING_GOLD:0;
   const balance=value=>(Number.isSafeInteger(value)&&value>=0?value:0)+legacyGrant;
   const gold=balance(saved.gold);
-  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.checkpoint.flow),gold:balance(saved.checkpoint.gold),builds:saved.checkpoint.builds??0,buildTier:legacyBuildTier(saved.checkpoint)}:null;
+  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.checkpoint.flow),rollback:restoreRollback(saved.checkpoint.rollback),gold:balance(saved.checkpoint.gold),builds:saved.checkpoint.builds??0,buildTier:legacyBuildTier(saved.checkpoint)}:null;
   if(checkpoint){delete checkpoint.goldRemainder;delete checkpoint.buildUnlockPending;}
-  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold,buildTier:legacyBuildTier(saved),maxHp:GATE_MAX_HP,flow:restoreFlow(saved.flow),
+  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold,buildTier:legacyBuildTier(saved),maxHp:GATE_MAX_HP,flow:restoreFlow(saved.flow),rollback:restoreRollback(saved.rollback),
     missionPlayTime:Number.isFinite(saved.missionPlayTime)?saved.missionPlayTime:0,
     missionClears:restoreMissionClears(saved)};
   delete migrated.buildUnlockPending;
@@ -271,7 +276,7 @@ export function retryGame(state) {
   if(!state.checkpoint&&state.outcome==='loss')return {...newGame(),missionClears:state.missionClears,missionPlayTime:state.missionPlayTime};
   if(!state.checkpoint||state.outcome!=='loss') return newGame();
   return {...state,...state.checkpoint,hp:state.checkpoint.hp??GATE_MAX_HP,maxHp:GATE_MAX_HP,
-    supplies:state.checkpoint.supplies??{},flow:null,shutdown:0,
+    supplies:state.checkpoint.supplies??{},flow:null,shutdown:0,rollback:0,
     outcome:null,failure:null,intermission:true};
 }
 export function inRange(tower,cell,point,effects) {
@@ -304,6 +309,13 @@ export function activateShutdown(state,battle) {
   return true;
 }
 
+export function activateRollback(state,battle) {
+  if(!battle||battle.done||battle.rollback>0||!state.supplies.rollback)return false;
+  state.supplies={...state.supplies,rollback:state.supplies.rollback-1};
+  battle.rollback=ROLLBACK_SECONDS;
+  return true;
+}
+
 export function advanceFlow(flow,dt) {
   const active=flowEntries(flow).map(({line,remaining})=>({line,remaining:remaining-dt}))
     .filter(({remaining})=>remaining>1e-9);
@@ -314,7 +326,7 @@ export function startBattle(state, plan) {
   const bossType=plan.boss??null;
   const modifiers=cardEffects(state);
   const battle={hp:state.hp,beltSpeed:conveyorSpeed(modifiers),clearGold:plan.clearGold??CLEAR_GOLD,time:0,
-    queue:spawnOrder(plan,modifiers),enemies:[],water:[],storms:[],events:[],nextEnemyId:0,done:false,towers:[],bossType,modifiers,flow:restoreFlow(state.flow),shutdown:state.shutdown??0,beltTime:0,entryTime:0,
+    queue:spawnOrder(plan,modifiers),enemies:[],water:[],storms:[],events:[],nextEnemyId:0,done:false,towers:[],bossType,modifiers,flow:restoreFlow(state.flow),shutdown:state.shutdown??0,rollback:restoreRollback(state.rollback),rollbackBeltTime:0,beltTime:0,entryTime:0,
     cardUses:state.cardUses??{},cardKills:state.cardKills??0,
     bossPhase:bossType?'escort':null,failure:null};
   syncBattleTowers(battle,state.board);
@@ -338,7 +350,7 @@ export function launchMission(state,battle,id,nextWaveIn=null) {
 
 export function finishMissionBattle(state,battle) {
   return {...state,hp:battle.hp,outcome:battle.hp===0?'loss':null,failure:null,
-    cardUses:battle.cardUses,cardKills:battle.cardKills,flow:battle.flow,shutdown:battle.shutdown};
+    cardUses:battle.cardUses,cardKills:battle.cardKills,flow:battle.flow,shutdown:battle.shutdown,rollback:restoreRollback(battle.rollback)};
 }
 
 export function syncBattleTowers(battle,board) {
@@ -417,10 +429,10 @@ function elementalStrike(battle,enemies,zone) {
   battle.events.push({kind:'elemental',reaction:zone.reaction,x:zone.x,y:zone.y,radius:zone.radius,impact});
 }
 
-function advanceElementalZones(battle,dt,movement,reverseMotion,attackable){
+function advanceElementalZones(battle,dt,movement,reverseMotion,attackable,rollbackMotion){
   for(const patch of battle.water){
     patch.remaining-=dt;
-    patch.progress=moveOnBelt(patch.progress,battle.beltSpeed,movement,reverseMotion);
+    patch.progress=moveOnBelt(patch.progress,battle.beltSpeed,movement,reverseMotion,rollbackMotion);
   }
   battle.water=battle.water.filter(patch=>patch.remaining>0&&isAttackableProgress(patch.progress));
   battle.storms=battle.storms.filter(storm=>{
@@ -575,12 +587,15 @@ export function step(battle,dt,blockedCells) {
   if(battle.done) return 0;
   battle.time+=dt;
   const movement=beltMotionTime(battle.shutdown,dt);
+  const rollbackMotion=rollbackMotionTime(battle.shutdown,battle.rollback,dt);
   const reverseMotion=battle.flow?flowEntries(battle.flow).map(({line,remaining})=>({
-    line,remaining:beltMotionTime(battle.shutdown,Math.min(dt,remaining)),
+    line,remaining:Math.max(0,beltMotionTime(battle.shutdown,Math.min(dt,remaining))-rollbackMotion),
   })):null;
   battle.beltTime+=movement;
-  battle.entryTime+=movement*(battle.beltSpeed/BASE_BELT_SPEED);
+  battle.rollbackBeltTime=(battle.rollbackBeltTime??0)+rollbackMotion;
+  battle.entryTime+=(movement-rollbackMotion)*(battle.beltSpeed/BASE_BELT_SPEED);
   battle.shutdown=advanceShutdown(battle.shutdown,dt);
+  battle.rollback=advanceRollback(battle.rollback,dt);
   battle.events=[];
   const modifiers=battle.modifiers??{};
   while(battle.queue.length && battle.queue[0].at<=battle.entryTime){
@@ -599,7 +614,7 @@ export function step(battle,dt,blockedCells) {
     unit.held=Math.max(0,(unit.held??0)-dt);
     if(!held){
       const speed=battle.beltSpeed*rate(modifiers.speed);
-      unit.progress=moveOnBelt(unit.progress,speed,movement,reverseMotion);
+      unit.progress=moveOnBelt(unit.progress,speed,movement,reverseMotion,rollbackMotion);
     }
     if(before<=ENTRY_PROTECTION_END&&unit.progress>ENTRY_PROTECTION_END&&useCard(battle,50))unit.held=1;
     Object.assign(unit,roadPoint(unit.progress));
@@ -615,7 +630,7 @@ export function step(battle,dt,blockedCells) {
   }
   battle.flow=advanceFlow(battle.flow,dt);
   const attackable=battle.enemies.filter(unit=>isAttackableProgress(unit.progress));
-  advanceElementalZones(battle,dt,movement,reverseMotion,attackable);
+  advanceElementalZones(battle,dt,movement,reverseMotion,attackable,rollbackMotion);
   for(const tower of battle.towers) {
     if(blockedCells?.has(tower.cell))continue;
     tower.cooldown-=dt;
@@ -762,8 +777,8 @@ export function stagePayout(state) {
 }
 
 function checkpoint(state) {
-  const {wave,board,merges,builds,buildTier,gold,hp,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown}=state;
-  return {wave,board,merges,builds,buildTier,gold,hp,maxHp:GATE_MAX_HP,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown};
+  const {wave,board,merges,builds,buildTier,gold,hp,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown,rollback}=state;
+  return {wave,board,merges,builds,buildTier,gold,hp,maxHp:GATE_MAX_HP,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown,rollback};
 }
 
 export function finish(state,battle,total) {
@@ -777,6 +792,7 @@ export function finish(state,battle,total) {
     cardUses,cardKills:battle.cardKills??state.cardKills};
   next.flow=intermission||outcome?null:battle.flow;
   next.shutdown=intermission||outcome?0:battle.shutdown??0;
+  next.rollback=intermission||outcome?0:restoreRollback(battle.rollback);
   if(intermission||outcome==='win')next.cardUses=expireCards(next,outcome==='win');
   if(intermission){
     if(battle.done){
