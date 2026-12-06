@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.2';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.2';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.2';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.2';
-export {ENEMIES} from './stages.mjs?v=0.12.2';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.3';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.3';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.3';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.3';
+export {ENEMIES} from './stages.mjs?v=0.12.3';
 
-import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.2';
-export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.2';
+import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.3';
+export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.3';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=4;
@@ -237,7 +237,7 @@ export function restoreGame(saved) {
 }
 
 export function canFuse(a,b) {
-  return Boolean(a&&b&&a.tier===b.tier&&(a.tier<MAX_TIER||a.tier===MAX_TIER&&Math.max(a.rarity,b.rarity)<MAX_GRADE));
+  return Boolean(a&&b&&a.tier===b.tier&&a.tier>=1&&a.tier<=MAX_TIER);
 }
 
 export function fuseTowers(board,source,target,{roll=0,typeRoll=0}={}) {

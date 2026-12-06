@@ -73,7 +73,7 @@ test('maximum-tier fusion prunes from the least common element, favoring destina
   assert.equal(merge(coldResult,fireResult).fusionKinds.length,8);
 });
 
-test('maximum-tier fusion maintains or raises the higher grade and refuses mythic ingredients',()=>{
+test('maximum-tier fusion maintains or raises the higher grade including mythic ingredients',()=>{
   const source={type:'bow-bow',tier:5,rarity:1};
   const target={type:'cannon-cannon',tier:5,rarity:4};
   for(const roll of [0,.45,.75,.94]){
@@ -82,5 +82,19 @@ test('maximum-tier fusion maintains or raises the higher grade and refuses mythi
     assert.equal(result[1].rarity,4);
   }
   assert.equal(fuseTowers([source,target],0,1,{roll:.97})[1].rarity,5);
-  assert.equal(canFuse(source,{...target,rarity:5}),false);
+  const mythic={...target,rarity:5};
+  assert.equal(canFuse(source,mythic),true);
+  assert.equal(canFuse(mythic,{...source,tier:4}),false);
+  for(const roll of [0,.2,.5,.9,.999]){
+    for(const [a,b] of [[source,mythic],[mythic,source],[mythic,{...source,rarity:5}]]){
+      const result=fuseTowers([a,b],0,1,{roll});
+      assert.equal(result[0],null);
+      assert.equal(result[1].tier,5);
+      assert.equal(result[1].rarity,5);
+      assert.equal(result[1].fusionKinds.length,8);
+      const state=newGame();
+      state.board[0]=result[1];
+      assert.deepEqual(restoreGame(JSON.parse(JSON.stringify(state))).board[0],result[1]);
+    }
+  }
 });
