@@ -1,4 +1,4 @@
-import {CARDS,cardLines} from './reward-cards.mjs?v=0.15.0';
+import {CARDS,cardLines} from './reward-cards.mjs?v=0.15.1';
 
 document.getElementById('cardEntries').innerHTML=Object.values(CARDS).map(card=>
   '<li data-type="'+card.type+'"><div><h2>'+card.name+'</h2>'+

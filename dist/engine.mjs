@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.15.0';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.15.0';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.15.0';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.15.0';
-export {ENEMIES} from './stages.mjs?v=0.15.0';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.15.1';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.15.1';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.15.1';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.15.1';
+export {ENEMIES} from './stages.mjs?v=0.15.1';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.15.0';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.15.0';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.15.1';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.15.1';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
@@ -230,9 +230,9 @@ export function restoreGame(saved) {
   const legacyGrant=(saved.schema??0)<SAVE_SCHEMA?STARTING_GOLD:0;
   const balance=value=>(Number.isSafeInteger(value)&&value>=0?value:0)+legacyGrant;
   const gold=balance(saved.gold);
-  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.checkpoint.flow),rollback:restoreRollback(saved.checkpoint.rollback),gold:balance(saved.checkpoint.gold),builds:saved.checkpoint.builds??0,buildTier:legacyBuildTier(saved.checkpoint)}:null;
-  if(checkpoint){delete checkpoint.goldRemainder;delete checkpoint.buildUnlockPending;}
-  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold,buildTier:legacyBuildTier(saved),maxHp:GATE_MAX_HP,flow:restoreFlow(saved.flow),rollback:restoreRollback(saved.rollback),
+  const restoredCheckpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.checkpoint.flow),rollback:restoreRollback(saved.checkpoint.rollback),gold:balance(saved.checkpoint.gold),builds:saved.checkpoint.builds??0,buildTier:legacyBuildTier(saved.checkpoint)}:null;
+  if(restoredCheckpoint){delete restoredCheckpoint.goldRemainder;delete restoredCheckpoint.buildUnlockPending;}
+  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint:restoredCheckpoint,gold,buildTier:legacyBuildTier(saved),maxHp:GATE_MAX_HP,flow:restoreFlow(saved.flow),rollback:restoreRollback(saved.rollback),
     missionPlayTime:Number.isFinite(saved.missionPlayTime)?saved.missionPlayTime:0,
     missionClears:restoreMissionClears(saved)};
   delete migrated.buildUnlockPending;
