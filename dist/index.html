@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1619">
 <meta name="description" content="4×4 요새 외곽의 컨베이어를 방어하는 모바일 전략 게임">
-<link rel="manifest" href="./manifest.webmanifest?v=0.4.33" crossorigin="use-credentials">
-<link rel="icon" href="./art/icon-192.png?v=0.4.33">
-<link rel="apple-touch-icon" href="./art/icon-192.png?v=0.4.33">
-<link rel="stylesheet" href="./style.css?v=0.4.33">
-<link rel="stylesheet" href="./tower-art.css?v=0.4.33">
+<link rel="manifest" href="./manifest.webmanifest?v=0.11.20" crossorigin="use-credentials">
+<link rel="icon" href="./art/icon-192.png?v=0.11.20">
+<link rel="apple-touch-icon" href="./art/icon-192.png?v=0.11.20">
+<link rel="stylesheet" href="./style.css?v=0.11.20">
+<link rel="stylesheet" href="./tower-art.css?v=0.11.20">
+<link rel="stylesheet" href="./reward-card-layout.css?v=0.11.20">
 <title>Tiny Fortress</title>
 </head>
 <body>
@@ -17,12 +18,17 @@
 <nav class="hud" aria-label="전투 상태 및 메뉴">
   <div class="hud-part"><span>성문 체력</span><div id="hearts" class="hearts"></div></div>
   <div class="hud-part wave-info"><span id="modeName">10웨이브 도전</span><strong id="waveLabel"></strong><div id="progress" class="progress"></div></div>
-  <div class="phase" id="phase"></div>
+  <button id="openCards" class="reward-hud" type="button" aria-haspopup="dialog"><span aria-hidden="true"></span>카드 <b>0</b></button>
+  <button id="pauseGame" class="icon pause-button" type="button" aria-label="일시정지" aria-haspopup="dialog">
+    <span class="pause-glyph" aria-hidden="true"></span>
+  </button>
   <details id="navigation" class="navigation">
     <summary class="icon" aria-label="게임 메뉴" aria-controls="navigationLinks"><span class="menu-glyph" aria-hidden="true"></span></summary>
     <div id="navigationLinks" class="navigation-links">
-      <a href="./towers.html" target="_blank" rel="noopener">포탑 도감</a>
-      <button id="help">게임 규칙</button>
+      <a href="./towers.html">포탑 도감</a>
+      <a href="./monsters.html">몬스터 도감</a>
+      <a href="./cards.html">카드 도감</a>
+      <button id="help">포탑 합성</button>
       <button id="home">처음으로</button>
     </div>
   </details>
@@ -35,17 +41,39 @@
       <section id="scoutDetails" class="scout-details" aria-labelledby="scoutName" hidden>
         <h3 id="scoutName"></h3>
         <dl>
+          <div><dt>등급</dt><dd id="scoutRole"></dd></div>
           <div><dt>체력 (HP)</dt><dd id="scoutHp"></dd></div>
           <div><dt>방어력</dt><dd id="scoutDefense"></dd></div>
           <div><dt>처치 골드</dt><dd id="scoutGold"></dd></div>
+          <div><dt>통과 피해</dt><dd id="scoutGateDamage"></dd></div>
+          <div id="scoutResistanceRow" hidden><dt>속성 저항</dt><dd id="scoutResistance"></dd></div>
         </dl>
-        <p id="scoutDefenseNote" hidden>방어력은 물리 피해를 줄입니다. 관통 공격은 방어력을 무시합니다.</p>
+        <p id="scoutDefenseNote" hidden>방어력은 물리 피해를 줄입니다. 관통은 적의 방어력 일부를 무시합니다.</p>
       </section>
     </div>
     <div class="board-slot"><div class="board-frame">
       <canvas id="field" width="576" height="464" aria-label="왼쪽 입구에서 설치 구역을 돌아 왼쪽 출구로 이어지는 컨베이어 벨트"></canvas>
+      <div id="flowTargets" class="flow-targets" role="group" aria-label="역회전할 컨베이어 선택" hidden>
+        <button class="flow-target" type="button" data-line="north" aria-label="북쪽 컨베이어"></button>
+        <button class="flow-target" type="button" data-line="east" aria-label="동쪽 컨베이어"></button>
+        <button class="flow-target" type="button" data-line="south" aria-label="남쪽 컨베이어"></button>
+      </div>
       <div id="cells" class="cells" aria-label="포탑 배치 칸"></div>
+      <p id="promotionPrompt" class="promotion-prompt" role="status" hidden>레어로 승급할 일반 타워를 고르세요.</p>
       <div id="waveAnnouncement" class="wave-announcement" role="status" hidden></div>
+      <div id="bossWarning" class="boss-warning" role="alert" hidden><strong>WARNING!</strong><span id="warningBossName"></span></div>
+      <div id="bossStatus" class="boss-status" hidden>
+        <div><strong id="bossName"></strong><span id="bossHp"></span></div>
+        <progress id="bossHealth" aria-label="보스 체력"></progress>
+      </div>
+      <div id="missionStatus" class="boss-status mission-status" hidden>
+        <div><strong id="missionBossName"></strong><span id="missionBossHp"></span></div>
+        <progress id="missionBossHealth" aria-label="미션 보스 체력"></progress>
+      </div>
+      <div id="lossScene" class="loss-scene" hidden>
+        <div class="loss-impact" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <strong id="lossTitle" role="status">패배</strong>
+      </div>
       <span id="gate" class="gate" aria-hidden="true">−1</span>
     </div></div>
   </section>
@@ -53,24 +81,94 @@
     <div class="tower-preview">
       <section id="towerDetails" class="tower-details" aria-label="선택한 포탑" hidden>
         <div id="towerStats"></div>
-        <button id="sellTower" class="shop-button"></button>
       </section>
+      <div id="saleZone" class="sale-zone" hidden>
+        <span>판매</span><strong id="saleGold"></strong>
+      </div>
+      <div id="buildActions" class="build-actions" role="group" aria-label="타워 건설" hidden>
+        <p id="buildCost" class="build-cost" aria-live="polite"></p>
+        <div class="build-options">
+          <button id="confirmBuild" class="shop-button" type="button">건설</button>
+          <button id="cancelBuild" class="shop-button" type="button">취소</button>
+        </div>
+      </div>
     </div>
     <div class="action-dock">
-      <div class="treasury"><span>보유 골드</span><strong id="gold"></strong><span id="goldReward" class="gold-reward" role="status" hidden></span></div>
-      <button id="buyTower" class="shop-button">타워 건설 <span id="arrowCost"></span></button>
-      <button id="undo" aria-label="마지막 행동 되돌리기" title="마지막 행동 되돌리기">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-          <path d="M8.5 5.5 4 10l4.5 4.5M4 10h10a5 5 0 0 1 0 10h-3"/>
-        </svg>
+      <div id="buildToast" class="build-toast" role="status"></div>
+      <div class="treasury"><span>보유 골드</span><strong id="gold"></strong><div id="goldGains" class="gold-gains" aria-hidden="true"></div></div>
+      <button id="shopButton" class="shop-button" type="button" aria-haspopup="dialog">상점</button>
+      <div class="mission-control">
+        <button id="missionButton" class="shop-button" type="button" aria-haspopup="dialog">미션</button>
+        <span id="missionNotice" class="mission-notice" role="status"></span>
+      </div>
+      <button id="flowButton" class="shop-button supply-button" type="button" aria-expanded="false" aria-controls="flowTargets">
+        흐름 제어 <span id="flowCount" class="supply-count">0</span><span id="flowStatus" class="dock-activity" hidden></span>
       </button>
+      <button id="shutdownButton" class="shop-button supply-button" type="button">
+        셧다운 <span id="shutdownCount" class="supply-count">0</span><span id="shutdownStatus" class="dock-activity" hidden></span>
+      </button>
+      <div class="tower-build-control">
+        <button id="buyTower" class="launch" type="button">타워 건설</button>
+      </div>
       <button id="launch" class="launch">출격</button>
     </div>
   </aside>
 </div>
 </main>
+<button id="flowCancel" class="flow-cancel" type="button" hidden>취소</button>
+<dialog id="shopDialog" class="shop-dialog" aria-labelledby="shopTitle">
+  <form method="dialog"><button class="close icon" aria-label="상점 닫기">×</button></form>
+  <h2 id="shopTitle">상점</h2>
+  <p class="shop-balance">보유 골드 <strong id="shopGold"></strong></p>
+  <div class="shop-items">
+    <article class="shop-item" data-item="flow">
+      <div>
+        <h3>흐름 제어 <span class="shop-stock"></span></h3>
+        <p>선택한 컨베이어를 5초간 역회전합니다. 여러 줄에 동시에 쓸 수 있고, 같은 줄에 다시 쓰면 5초로 갱신합니다.</p>
+      </div>
+      <button class="shop-button shop-buy" type="button" data-buy="flow"></button>
+    </article>
+    <article class="shop-item" data-item="shutdown">
+      <div>
+        <h3>셧다운 <span class="shop-stock"></span></h3>
+        <p>모든 벨트가 2초 감속, 3초 정지, 2초 가속합니다. 몹 진입 간격도 함께 변합니다.</p>
+      </div>
+      <button class="shop-button shop-buy" type="button" data-buy="shutdown"></button>
+    </article>
+  </div>
+</dialog>
+<dialog id="missionDialog" class="mission-dialog" aria-labelledby="missionTitle">
+  <form method="dialog"><button class="close icon" aria-label="미션 닫기">×</button></form>
+  <h2 id="missionTitle">미션</h2>
+  <p>보스를 놓치면 목숨 3개 감소 · 스테이지 진행 시간 5분 후 재도전</p>
+  <div id="missionList" class="mission-list"></div>
+</dialog>
+<dialog id="pauseDialog" class="pause-dialog" aria-labelledby="pauseTitle">
+  <h2 id="pauseTitle">일시정지</h2>
+  <button id="resumeGame" class="launch" type="button" autofocus>계속하기</button>
+</dialog>
+<dialog id="buildUnlock" class="pause-dialog build-unlock" aria-labelledby="buildUnlockTitle" aria-describedby="buildUnlockDescription">
+  <h2 id="buildUnlockTitle">2단계 타워 건설 해금</h2>
+  <p id="buildUnlockDescription">빈칸에 위치를 표시한 뒤 건설을 누르면 무작위 2단계 타워가 설치돼요. 일반과 레어가 각각 50% 확률로 나오며, 기본 건설비는 <strong id="buildUnlockPrice"></strong>예요.</p>
+  <button id="confirmBuildUnlock" class="launch" type="button" autofocus>확인</button>
+</dialog>
+<dialog id="rewardOffer" class="reward-offer" aria-labelledby="rewardOfferTitle">
+  <div class="reward-stage">
+    <header class="reward-stage-heading">
+      <h2 id="rewardOfferTitle" tabindex="-1" autofocus></h2>
+      <p id="rewardOfferPrompt" role="status">세 장 중 한 장을 선택하세요.</p>
+    </header>
+    <div id="rewardOptions" class="reward-options"></div>
+  </div>
+</dialog>
+<dialog id="rewardLog" class="reward-log" aria-labelledby="rewardLogTitle">
+  <header><h2 id="rewardLogTitle">선택한 카드</h2><form method="dialog"><button class="icon" aria-label="닫기">×</button></form></header>
+  <div class="reward-tabs" aria-label="카드 정보"><button id="effectTab" type="button" aria-pressed="true">적용 효과</button><button id="historyTab" type="button" aria-pressed="false">선택 기록</button></div>
+  <div id="rewardLogBody" class="reward-log-body"></div>
+</dialog>
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
+<div id="goldCoins" class="gold-coins" aria-hidden="true"></div>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.4.33"></script>
+<script type="module" src="./app.mjs?v=0.11.20"></script>
 </body>
 </html>

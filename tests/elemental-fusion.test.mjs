@@ -1,0 +1,340 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {newGame,startBattle,step,streamEndpoint} from '../dist/engine.mjs';
+import {ENTRY_PROTECTION_END,roadPoint} from '../dist/map.mjs';
+import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
+import {stageRoster} from '../dist/stages.mjs';
+
+function encounter(types,offsets){
+  const state=newGame();
+  for(const [slot,type] of types.entries())state.board[slot*4]={
+    type,tier:type.includes('-')?3:2,rarity:1,
+  };
+  const battle=startBattle(state,{columns:[[]]});
+  battle.enemies=offsets.map(offset=>{
+    const progress=ENTRY_PROTECTION_END+offset;
+    return {type:stageRoster(0)[0],progress,...roadPoint(progress),hp:300,maxHp:300,slowed:0,burning:0};
+  });
+  return battle;
+}
+function aim(tower,enemy){
+  tower.aim=Math.atan2(enemy.y-tower.origin.y,enemy.x-tower.origin.x)+Math.PI/2;
+}
+
+for(const [type,reaction] of [['lightning','conduct'],['frost','freeze'],['flame','steam']]){
+  test('moving water reacts with '+type+' and leaves dry enemies outside its effect',()=>{
+    const battle=encounter([type],[.72,.29,.02]);
+    const [target,wet,dry]=battle.enemies;
+    battle.water=[{progress:target.progress-.23,radius:.27,remaining:2}];
+    // The steam reaction reaches slightly past the edge of the wet segment.
+    if(reaction==='steam')dry.progress=ENTRY_PROTECTION_END-.1;
+    aim(battle.towers[0],target);
+    step(battle,0);
+    const event=battle.events.find(event=>event.kind==='elemental');
+    assert.equal(event?.reaction,reaction);
+    assert.equal(event.impact.length,2);
+    assert.equal(battle.water.length,0);
+    if(reaction==='freeze'){
+      assert.ok(wet.frostUntil>0);
+      assert.equal(wet.held,0);
+    }
+    else assert.ok(wet.hp<300);
+  });
+}
+
+test('a storm hits after its alert and the same-target plasma arc grows',()=>{
+  const storm=encounter(['frost-lightning'],[.7]);
+  aim(storm.towers[0],storm.enemies[0]);
+  step(storm,0);
+  assert.equal(storm.enemies[0].hp,300);
+  assert.equal(storm.storms.length,0);
+  step(storm,.24);
+  assert.equal(storm.storms.length,1);
+  step(storm,.45);
+  assert.ok(storm.enemies[0].hp<300);
+  assert.equal(storm.events.find(event=>event.kind==='elemental').reaction,'storm');
+
+  const plasma=encounter(['lightning-flame'],[.7]);
+  const [unit]=plasma.enemies;
+  aim(plasma.towers[0],unit);
+  step(plasma,0);
+  const firstDamage=300-unit.hp;
+  const hp=unit.hp;
+  step(plasma,.20);
+  assert.ok(hp-unit.hp>firstDamage);
+});
+
+test('steam keeps tracking for four half-second ticks and then reloads for two seconds',()=>{
+  const battle=encounter(['flame-frost'],[.75,.18,.07]);
+  battle.beltSpeed=0;
+  const [target,nearby,far]=battle.enemies;
+  const tower=battle.towers[0];
+  aim(tower,target);
+  step(battle,0);
+  const shotDamage=300-target.hp;
+  assert.ok(shotDamage>0);
+  assert.ok(Math.abs(300-nearby.hp-shotDamage*.5)<1e-9);
+  assert.equal(far.hp,300);
+  for(let i=1;i<4;i++)step(battle,.5);
+  assert.ok(Math.abs(300-target.hp-4*shotDamage)<1e-9);
+  const hp=target.hp;
+  step(battle,.50);
+  step(battle,1.99);
+  assert.equal(target.hp,hp);
+  step(battle,.01);
+  assert.ok(target.hp<hp);
+});
+
+test('steam picks a new in-range target without restarting its current volley',()=>{
+  const battle=encounter(['flame-frost'],[.75,.50]);
+  battle.beltSpeed=0;
+  const [target,replacement]=battle.enemies;
+  const tower=battle.towers[0];
+  aim(tower,target);
+  step(battle,0);
+  const hp=replacement.hp;
+  target.hp=0;
+  step(battle,.5);
+  assert.ok(replacement.hp<hp);
+  assert.equal(tower.volley.target,replacement.id);
+  assert.equal(tower.volley.start,0);
+  assert.equal(tower.volley.shots,2);
+});
+
+test('cold builds three stacks, leaves belt movement intact, and shatters once on a physical hit',()=>{
+  const battle=encounter(['frost','bow'],[.35,.21]);
+  const [target,other]=battle.enemies;
+  const [cold,bow]=battle.towers;
+  bow.cooldown=99;
+  for(let i=0;i<3;i++){
+    cold.cooldown=0;
+    aim(cold,target);
+    step(battle,0);
+    if(i<2)assert.equal(target.frostStacks,i+1);
+  }
+  assert.equal(target.frostUntil,2);
+  cold.cooldown=99;
+  const before=target.progress;
+  step(battle,.1);
+  assert.ok(Math.abs(target.progress-before-battle.beltSpeed*.1)<1e-9);
+  bow.cooldown=0;
+  aim(bow,target);
+  const hp=target.hp;
+  step(battle,0);
+  const shatterDamage=hp-target.hp;
+  assert.equal(target.frostUntil,0);
+  bow.cooldown=0;
+  const after=target.hp;
+  step(battle,0);
+  assert.ok(Math.abs(shatterDamage-1.3*(after-target.hp))<1e-9);
+  assert.ok(other.frostUntil>.1);
+});
+
+test('each rapid cannon tier fires its stated number of rounds and splashes only the last',()=>{
+  for(const [tier,count,spacing] of [[3,4,.16],[4,5,.14],[5,6,.12]]){
+    const battle=encounter(['bow-cannon'],[.64,.39]);
+    const [target,nearby]=battle.enemies;
+    target.hp=target.maxHp=1000;
+    const tower=battle.towers[0];
+    tower.tier=tier;
+    battle.beltSpeed=0;
+    aim(tower,target);
+    for(let round=0;round<count;round++){
+      step(battle,round===0?0:spacing);
+      const shot=battle.events.find(event=>event.kind==='shot');
+      assert.ok(shot,`tier ${tier}, round ${round}`);
+      assert.equal(shot.finisher,round===count-1);
+      assert.equal(shot.impact.length,round===count-1?2:1);
+      if(round<count-1)assert.equal(nearby.hp,300);
+    }
+    assert.ok(nearby.hp<300);
+    const hp=target.hp;
+    step(battle,1.19);
+    assert.equal(target.hp,hp);
+    step(battle,.01);
+    assert.ok(target.hp<hp);
+  }
+});
+
+test('the rapid cannon retargets a living enemy during its current burst',()=>{
+  const battle=encounter(['bow-cannon'],[.64,.39]);
+  const [target,replacement]=battle.enemies;
+  const tower=battle.towers[0];
+  battle.beltSpeed=0;
+  aim(tower,target);
+  step(battle,0);
+  target.hp=0;
+  step(battle,.16);
+  assert.ok(replacement.hp<300);
+  assert.equal(tower.volley.target,replacement.id);
+  assert.equal(tower.volley.shots,2);
+});
+
+test('a cannon hits inside the enlarged splash and reports the same radius to the renderer',()=>{
+  const battle=encounter(['cannon'],[1.64,.31,.11]);
+  const [target,nearby,outside]=battle.enemies;
+  battle.beltSpeed=0;
+  aim(battle.towers[0],target);
+  step(battle,0);
+  assert.ok(nearby.hp<300);
+  assert.equal(outside.hp,300);
+  const shot=battle.events.find(event=>event.kind==='shot');
+  assert.equal(shot.area.radius,1.44);
+  assert.equal(shot.area.x,target.x);
+  assert.equal(shot.area.y,target.y);
+});
+
+test('a turret turns toward a target over multiple frames before firing',()=>{
+  const battle=encounter(['cannon'],[.64]);
+  const [target]=battle.enemies;
+  const [tower]=battle.towers;
+  battle.beltSpeed=0;
+  aim(tower,target);
+  tower.aim+=Math.PI-.001;
+  const start=tower.aim;
+  step(battle,.20);
+  assert.ok(Math.abs(start-tower.aim-1.1)<1e-9);
+  assert.equal(target.hp,300);
+  step(battle,.30);
+  assert.equal(target.hp,300);
+  step(battle,.10);
+  assert.ok(target.hp<300);
+});
+
+
+test('a stream keeps its last direction through a kill and finishes before clearing the wave',()=>{
+  const battle=encounter(['flame-frost'],[.75]);
+  battle.beltSpeed=0;
+  const [target]=battle.enemies;
+  const [tower]=battle.towers;
+  aim(tower,target);
+  target.hp=1;
+  step(battle,0);
+  assert.equal(battle.enemies.length,0);
+  assert.equal(battle.done,false);
+  const end=streamEndpoint(tower);
+  step(battle,.25);
+  assert.deepEqual(streamEndpoint(tower),end);
+  assert.equal(tower.volley.shots,3);
+  assert.equal(tower.volley.end,2);
+
+  const state=newGame();
+  state.board[0]=tower.placement;
+  const restored=restoreBattle(state,{columns:[[]]},JSON.parse(JSON.stringify(snapshotBattle(battle))));
+  assert.deepEqual(streamEndpoint(restored.towers[0]),end);
+  step(battle,1.74);
+  assert.equal(battle.done,false);
+  step(battle,.01);
+  assert.equal(battle.done,true);
+});
+
+test('steam sweeps toward the replacement and damages only enemies reached by the spray',()=>{
+  const battle=encounter(['flame-frost'],[3,.16]);
+  battle.beltSpeed=0;
+  const [target,replacement]=battle.enemies;
+  const [tower]=battle.towers;
+  aim(tower,target);
+  target.hp=1;
+  step(battle,0);
+  const startingAngle=tower.aim;
+  step(battle,.25);
+  assert.equal(replacement.hp,300);
+  assert.ok(Math.abs(Math.abs(tower.aim-startingAngle)-.4375)<1e-9);
+  assert.equal(tower.volley.end,2);
+  step(battle,.25);
+  assert.equal(replacement.hp,300);
+  step(battle,.50);
+  assert.ok(replacement.hp<300);
+  assert.equal(tower.volley.shots,1);
+  assert.equal(tower.volley.end,2);
+});
+
+test('a pre-update steam volley resumes on the slower cadence without a repeated hit',()=>{
+  const battle=encounter(['flame-frost'],[.75]);
+  const [tower]=battle.towers;
+  aim(tower,battle.enemies[0]);
+  step(battle,0);
+  const state=newGame();
+  state.board[0]=tower.placement;
+  const saved=JSON.parse(JSON.stringify(snapshotBattle(battle)));
+  saved.time=.75;
+  saved.towers[0].cooldown=2.25;
+  const previous=saved.towers[0].volley;
+  delete previous.steamCadence;
+  previous.shots=4;
+  previous.next=1;
+  const resumed=restoreBattle(state,{columns:[[]]},saved);
+  const active=resumed.towers[0];
+  assert.equal(active.volley.shots,2);
+  assert.equal(active.volley.next,1);
+  assert.equal(active.cooldown,3.25);
+});
+
+test('Winter Is Long preserves shatter eligibility past the normal freeze duration',()=>{
+  for(const [chill,duration] of [[0,2],[25,2.5]]){
+    const battle=encounter(['frost','bow'],[.35]);
+    battle.modifiers.chill=chill;
+    const [target]=battle.enemies;
+    const [cold,bow]=battle.towers;
+    bow.cooldown=99;
+    for(let hit=0;hit<3;hit++){
+      cold.cooldown=0;
+      aim(cold,target);
+      step(battle,0);
+    }
+    assert.equal(target.frostUntil,duration);
+    battle.time=2.2;
+    bow.cooldown=0;
+    aim(bow,target);
+    step(battle,0);
+    assert.equal(battle.events.some(event=>event.reaction==='shatter'),chill>0);
+  }
+});
+
+
+test('frost stacks cap at five and scale a single shatter without renewing the freeze',()=>{
+  for(const [hits,bonus] of [[3,.30],[4,.45],[7,.60]]){
+    const battle=encounter(['frost','bow'],[.35]);
+    const [target]=battle.enemies;
+    const [cold,bow]=battle.towers;
+    bow.cooldown=99;
+    for(let hit=0;hit<hits;hit++){
+      if(hit===3)battle.time=.5;
+      cold.cooldown=0;
+      aim(cold,target);
+      step(battle,0);
+    }
+    assert.equal(target.frostStacks,Math.min(5,hits));
+    assert.equal(target.frostUntil,2);
+    cold.cooldown=99;
+    bow.cooldown=0;
+    aim(bow,target);
+    const hp=target.hp;
+    step(battle,0);
+    const shatterDamage=hp-target.hp;
+    assert.equal(target.frostStacks,0);
+    assert.equal(target.frostUntil,0);
+    bow.cooldown=0;
+    const after=target.hp;
+    step(battle,0);
+    assert.ok(Math.abs(shatterDamage-(1+bonus)*(after-target.hp))<1e-9);
+  }
+});
+
+test('cold attacks add one stack per frost tower in the fusion lineage',()=>{
+  const battle=encounter(['frost-frost'],[.35]);
+  const [target]=battle.enemies;
+  const [tower]=battle.towers;
+  tower.materials=[{type:'frost',tier:2},{type:'frost',tier:2}];
+  aim(tower,target);
+  step(battle,0);
+  assert.equal(target.frostStacks,2);
+  assert.equal(target.frostUntil,undefined);
+  battle.time=.22;
+  step(battle,0);
+  assert.equal(target.frostStacks,4);
+  assert.equal(target.frostUntil,2.22);
+  battle.time=.44;
+  step(battle,0);
+  assert.equal(target.frostStacks,5);
+});

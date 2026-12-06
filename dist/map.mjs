@@ -1,5 +1,6 @@
 // Coordinates are measured in tile widths from the top-left deployment cell.
 export const MAP_SIZE=4;
+export const BELT_EDGE_MARGIN=44;
 export const FIELD={width:576,height:464,tile:76,originX:136,originY:80};
 const OFFSCREEN_LEFT=(-FIELD.originX-32)/FIELD.tile;
 const SIDE_CLEARANCE=.62;
@@ -19,7 +20,52 @@ const segments=ROAD.slice(1).map((to,i)=>{
   const from=ROAD[i];
   return {from,to,length:Math.hypot(to.x-from.x,to.y-from.y)};
 });
+export const FLOW_LINES=Object.fromEntries(Object.entries({north:2,east:3,south:4}).map(([id,segment])=>{
+  const start=segments.slice(0,segment).reduce((total,{length})=>total+length,0);
+  return [id,{segment,start,end:start+segments[segment].length}];
+}));
+
+export const FLOW_DURATION=5;
+export const flowEntries=flow=>Array.isArray(flow)?flow:flow?[flow]:[];
+
+export function restoreFlow(flow) {
+  const active=new Map();
+  for(const entry of flowEntries(flow)){
+    if(!entry||!Object.hasOwn(FLOW_LINES,entry.line)||!Number.isFinite(entry.remaining)||
+      entry.remaining<=0||entry.remaining>FLOW_DURATION)continue;
+    active.set(entry.line,{line:entry.line,remaining:entry.remaining});
+  }
+  return active.size?[...active.values()]:null;
+}
+
+export function moveOnBelt(progress,speed,dt,flow) {
+  if(!flow)return progress+speed*dt;
+  const entries=flowEntries(flow);
+  let elapsed=0;
+  while(elapsed<dt){
+    let first=null;
+    let until=dt;
+    for(const {line,remaining} of entries){
+      if(remaining<=elapsed)continue;
+      until=Math.min(until,remaining);
+      const segment=FLOW_LINES[line];
+      if(progress<segment.end&&(!first||segment.start<first.start))first=segment;
+    }
+    const travel=speed*(until-elapsed);
+    if(!first)progress+=travel;
+    else if(progress<first.start)progress=Math.min(first.start,progress+travel);
+    else progress=Math.max(first.start,progress-travel);
+    elapsed=until;
+  }
+  return progress;
+}
+
 export const ROAD_LENGTH=segments.reduce((sum,segment)=>sum+segment.length,0);
+export const ENTRY_PROTECTION_END=segments[0].length;
+export const EXIT_PROTECTION_START=ROAD_LENGTH-segments.at(-1).length;
+export const ENTRY_ARRIVAL_PROGRESS=ENTRY_PROTECTION_END-BELT_EDGE_MARGIN/FIELD.tile;
+export const isAttackableProgress=progress=>progress>ENTRY_PROTECTION_END&&progress<EXIT_PROTECTION_START;
+
 export function roadAngle(segment) {
   const {from,to}=segments[segment];
   return Math.atan2(to.y-from.y,to.x-from.x);

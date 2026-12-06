@@ -5,6 +5,7 @@ assert.equal(TOWER_ART.length,81);
 assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='aimed').length,33);
 assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='fixed').length,48);
 assert.equal(Object.keys(AI_TOWER_ART).length,81);
+const {TOWERS,catalogTypes}=await import('../dist/towers.mjs');
 const calls=[];
 const ctx=new Proxy({}, {get:(_,method)=>(...args)=>calls.push([method,...args])});
 const tier3Frames=new Set(),tier4Frames=new Set(),tier5Frames=new Set();
@@ -33,7 +34,7 @@ for(const tower of TOWER_ART){
       (tower.tier===3?tier3Frames:tower.tier===4?tier4Frames:tier5Frames).add((art.body??art.base)+':'+art.atlasCol);
     }
     if(mode==='fixed'){
-      assert.equal(draws.length,1);
+      assert.equal(draws.length,TOWERS[tower.type].reaction?2:1);
       assert.equal(recoil,0);
       assert(!calls.some(c=>c[0]==='translate'));
       assert.deepEqual(towerShotOrigin(tower,100,100,size,Math.PI,5),{x:100,y:100});
@@ -62,5 +63,18 @@ for(const tower of TOWER_ART){
 assert.equal(tier3Frames.size,25);
 assert.equal(tier4Frames.size,25);
 assert.equal(tier5Frames.size,25);
-assert.equal(muzzleChecks,26280);
+assert.equal(muzzleChecks,27720);
 console.log('81 modes, 81 AI entries, 75 unique tier-3/4/5 frames and '+muzzleChecks+' muzzle transforms passed');
+
+for(const tier of [3,4,5]){
+  for(const type of catalogTypes(tier)){
+    const tower={type,tier};
+    const markup=towerArtMarkup(tower);
+    assert.ok(markup.includes('tower-art--ai'));
+    assert.equal(markup.includes('tower-fusion-core'),Boolean(TOWERS[type].reaction));
+    calls.length=0;
+    drawTower(ctx,tower,100,100,75,Math.PI/4);
+    assert.ok(calls.some(call=>call[0]==='drawImage'));
+    assert.equal(calls.some(call=>call[0]==='rotate'),towerArtMode(tower)==='aimed');
+  }
+}

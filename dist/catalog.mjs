@@ -1,6 +1,7 @@
-import {TOWERS,ELEMENT_TYPES,title} from './towers.mjs?v=0.4.33';
-import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.4.33';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.33';
+import {TOWERS,ELEMENT_TYPES,catalogTypes,title,attackSummary} from './towers.mjs?v=0.11.20';
+import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.11.20';
+import {drawTowerIdle} from './combat-effects.mjs?v=0.11.20';
+import {towerArtMarkup,towerIdleAppearance} from './tower-art.mjs?v=0.11.20';
 
 const byId=id=>document.getElementById(id);
 const detail=byId('detail');
@@ -12,22 +13,13 @@ function card(type,tier){
     towerArtMarkup({type,tier})+'<strong>'+name+'</strong></button>';
 }
 
-function matrix(tier){
-  const headers=ELEMENT_TYPES.map(type=>'<th scope="col">'+TOWERS[type].attribute+'</th>').join('');
-  const rows=ELEMENT_TYPES.map(primary=>
-    '<tr><th scope="row">'+TOWERS[primary].attribute+'</th>'+
-      ELEMENT_TYPES.map(secondary=>'<td>'+card(primary+'-'+secondary,tier)+'</td>').join('')+'</tr>').join('');
-  return '<table class="matrix" aria-label="'+tier+'단계 포탑 속성 조합"><thead><tr>'+
-    '<th class="axis" scope="col">주속성<br>보조</th>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table>';
-}
-
 function showTier(tier){
   selectedTier=tier;
   for(const button of byId('tiers').querySelectorAll('button')){
     button.setAttribute('aria-pressed',String(Number(button.dataset.tier)===tier));
   }
   byId('heading').textContent=tier+'단계 포탑';
-  byId('count').textContent=(tier===1?1:tier===2?ELEMENT_TYPES.length:ELEMENT_TYPES.length**2)+'종';
+  byId('count').textContent=catalogTypes(tier).length+'종';
   if(tier===1){
     byId('rule').textContent='화살탑 두 기를 합치면 2단계 포탑 5종 중 하나가 나옵니다.';
     byId('entries').innerHTML='<div class="cards">'+card('arrow',tier)+'</div>';
@@ -35,17 +27,22 @@ function showTier(tier){
     byId('rule').textContent='화살탑 두 기를 합성하면 아래 포탑이 각각 20% 확률로 나옵니다.';
     byId('entries').innerHTML='<div class="cards">'+ELEMENT_TYPES.map(type=>card(type,tier)).join('')+'</div>';
   }else{
-    byId('rule').textContent='행은 재료에서 가장 높은 주속성, 열은 두 번째로 높은 보조 속성입니다. 비중이 같으면 놓는 대상 포탑의 속성을 우선합니다.';
-    byId('entries').innerHTML=matrix(tier);
+    byId('rule').textContent='계보의 2단계 재료가 공격 유형과 마법을 결정합니다. 동률이면 합성 결과가 놓이는 칸의 계보가 우선입니다.';
+    byId('entries').innerHTML='<div class="cards">'+catalogTypes(tier).map(type=>card(type,tier)).join('')+'</div>';
   }
 }
 
 function updateStats(){
   if(!opened)return;
-  const {damage,cooldown,range}=towerStats({...opened,rarity:Number(byId('rarity').value)});
-  byId('towerStats').innerHTML=[
-    ['피해량',Number(damage.toFixed(1))],['공격 간격',cooldown.toFixed(2)+'초'],['사거리',range.toFixed(2)+'칸'],
-  ].map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
+  const {damage,cooldown,range,pattern,chainMaterials,chainLimit,chainRange,frostPerHit}=towerStats({...opened,rarity:Number(byId('rarity').value)});
+  const description=TOWERS[opened.type].description;
+  byId('towerDescription').textContent=pattern?description+' · '+attackSummary(pattern):description;
+  const stats=[
+    ['타격당 피해',Number(damage.toFixed(1))],[pattern?'공격 주기':'공격 간격',cooldown.toFixed(2)+'초'],['사거리',range.toFixed(2)+'칸'],
+  ];
+  if(chainLimit)stats.push(['연쇄 · 전격 '+chainMaterials+'기 기준',chainLimit+'마리 · '+chainRange.toFixed(2)+'칸']);
+  if(frostPerHit)stats.push(['타격당 서리 · 기본 계보 기준',Math.min(5,frostPerHit)+'스택']);
+  byId('towerStats').innerHTML=stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
 }
 
 byId('tiers').innerHTML=Array.from({length:MAX_TIER},(_,i)=>'<button type="button" data-tier="'+(i+1)+'">'+(i+1)+'단계</button>').join('');
@@ -55,6 +52,26 @@ byId('tiers').addEventListener('click',event=>{
   const button=event.target.closest('button[data-tier]');
   if(button)showTier(Number(button.dataset.tier));
 });
+function showIdlePreview(tower){
+  const appearance=towerIdleAppearance(tower);
+  if(!appearance)return;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=240;
+  canvas.className='tower-idle-preview';
+  canvas.setAttribute('aria-hidden','true');
+  byId('design').firstElementChild.append(canvas);
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const paint=time=>{
+    if(!detail.open||!canvas.isConnected)return;
+    ctx.clearRect(0,0,240,240);
+    drawTowerIdle(ctx,appearance,120,120,240,motion.matches?1:time/1000);
+    requestAnimationFrame(paint);
+  };
+  requestAnimationFrame(paint);
+}
+
 byId('entries').addEventListener('click',event=>{
   const button=event.target.closest('button[data-tower]');
   if(!button)return;
@@ -66,5 +83,6 @@ byId('entries').addEventListener('click',event=>{
   byId('towerDescription').textContent=profile.description;
   updateStats();
   detail.showModal();
+  showIdlePreview(opened);
 });
 showTier(1);

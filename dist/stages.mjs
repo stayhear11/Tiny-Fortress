@@ -1,90 +1,57 @@
-const TYPES = {a:'foot', b:'shield', c:'runner', d:'heavy', e:'charger', f:'captain'};
+import {MISSIONS} from './missions.mjs?v=0.11.20';
+import {MONSTER_STAGES,monsterArt} from './monster-roster.mjs?v=0.11.20';
 
-export function wave(...lanes) {
-  return {columns:lanes.map(lane=>Array.from(lane,type=>TYPES[type]))};
-}
+export const ENEMY_SPAWN_INTERVAL=1.05;
+export const BOSS_WARNING_SECONDS=1.8;
 
-export const STAGE_WAVES = [
-  [
-    wave('aaaaaa','','',''),
-    {...wave('aaaaaaa','','',''),clearGold:50},
-    wave('aaaaaaaa','','',''),
-    wave('aaaacaaaa','','',''),
-    wave('aaaaacaaab','','',''),
-    wave('aabaa','aaaa','','ac'),
-    wave('aaab','aaaa','ca','ab'),
-    wave('baaa','aaaa','ca','aab'),
-    wave('aaaa','bbaa','ac','abba'),
-    wave('bab','ccc','abaa','aabba'),
-  ],
-  [
-    wave('acc','aa','','bb'),
-    wave('','aba','bbb','cc'),
-    wave('bcb','cc','aaa',''),
-    wave('aaaa','bbc','','cc'),
-    wave('bba','cc','aaa','aba'),
-    wave('cc','bab','cac','bbb'),
-    wave('baab','aa','bcc','cc'),
-    wave('cabc','cc','bbb','aab'),
-    wave('bb','aaba','cbbc','cc'),
-    wave('babb','caca','aabaa','bcbc'),
-  ],
-  [
-    wave('bcb','','ccac','abd'),
-    wave('cc','bbaa','aab','bbc'),
-    wave('abcc','bbc','cb','aaab'),
-    wave('bbab','ccac','baa','aba'),
-    wave('ccbc','aaaa','badb','ac'),
-    wave('caba','bbaa','caac','bbb'),
-    wave('bacb','ccc','ababa','bcac'),
-    wave('bcac','abbb','ccc','aaba'),
-    wave('bbaa','acbca','abb','cacc'),
-    wave('bbadb','cacca','ababaa','bcccd'),
-  ],
-  [
-    wave('cceb','bbda','acaa','abab'),
-    wave('baab','cbbc','acac','babb'),
-    wave('babb','cccac','aabab','cbac'),
-    wave('ccab','aabca','bbabb','cacc'),
-    wave('aadba','baabe','bcb','cccb'),
-    wave('bbcab','caccc','bbab','acbc'),
-    wave('bcacb','bbaaba','cccab','aabb'),
-    wave('abbaa','cbcab','ccacb','abbb'),
-    wave('bbaabb','ccab','bcbcb','acaaba'),
-    wave('babdab','cabcec','aabbaba','bcdace'),
-  ],
-  [
-    wave('bbdbc','caeab','ababa','ccabf'),
-    wave('ccacc','bcbab','cbaac','aabbba'),
-    wave('abbba','ccbac','bbaba','cbccc'),
-    wave('babbab','acccb','bacba','bbcca'),
-    wave('ccacb','aabbab','bbcbb','abbabc'),
-    wave('abcbca','bcbbb','caccba','babab'),
-    wave('babbba','cccabc','bcbacb','acabb'),
-    wave('ccbccb','bbabba','aabbac','bbcbca'),
-    wave('bbcbab','abbabb','cbcacc','acbacb'),
-    wave('babdadb','cebaccb','aabbbab','bcabcff'),
-  ],
+// Uppercase marks the second enemy of a close pair.
+const waveOrders=[
+  ['aaaaaa','aaabaaa','aabacaba','abCabAcba','abacdabacb','abcabdabaca',
+    'acabbdcabaac','bacadabccaba','acbbadcaacbad','cabbadacbcabad'],
+  ['abacababca','aAbcabCaaba','bacbaccabaa','ccababcabaca','abcabdcabacaa',
+    'bacdcabbacaaba','acabcadbbccabaa','bcbadabcaccabab','acbadccabcabadba','ccabadbacacbdabca'],
+  ['abcacaabcccab','bCbAcbcaAbccab','ccabacbcabbcaba','acbbccabaaccabb','bcdacabcbcaaabbc',
+    'acbcdabcaaccabbc','bacbcacdabccbaabc','cabcdbccabcabacba','acbdccabcacbdabbcaa','cbadccabcbcadcbabaca'],
+  ['abcaccabacbcaba','cCabacbBcCacaba','acabccabbccabcaba','bccacabccabaaacba','bcadccabacbcababca',
+    'acbcdbcacacabbacba','cbabacdcabccbaacaba','cabcdbacacabbcbacaba','acbdccabcacdbaaccbcaa','ccbadcbacabcadccabacbc'],
+  ['bacabccabbacabcab','abaCcabcabaCbcabBa','ccabaccbabcabaccaba','cabcabccbaacabccabba','cacdbabcacbabcabccaba',
+    'bcadccabaaccbabccababa','acbcdaccabacbaccabcabba','cbabcddabccabacbcabcaba',
+    'acbcdccababcadcbacabbaca','ccbadcabccabcadbacccbadbab'],
+  ['abacbcabacabcbacabab','bacabCcabaCbbcAbaAcab','cabcabaccabbcabcabacba','acbbacabcacbabccabacbab','abacdbcabacbcbacdacabbc',
+    'bacbcadacabbcabcadabcbac','cabcacbadacabcbbcdbacacab','bcbacdbacacbbacdacabcabaca','acbcadbaccabacdacbbacdbacab','bacabdcacabcbacdabccabdabacb'],
+  ['abacabcacabbabccabacba','bcabacAbbcacBacabcAbaca','abcacbcababaacbbacabcabc','cabcabbacabcacbabcabccaba','bacabdacbcabccababdacabcb',
+    'cabcdbabacbaccabdbcaabcabc','bcabdacbacabcbcadabccabacab','abcacbdacbcabaabdcbabcadcaba','cabbadcbacabcacdbabcabdabacbc','bacabdabcacdbcbabacabdacbcabca'],
+  ['abcabbcacacbabcbacbabcab','bacAcbbacaBbcaAbccabcAcba','cabbcabcabbcacbacbcabbacba','abcabbacccabbcbacabcabccaba','bcabacdbccabcbaccbadacbcaba',
+    'acbbcadabcccababcadbaccbacab','bcbadcacbbacacbcdacabcadcbabc','acabdcbbacacbdcabacbbcdacabcab','cabcdbacbabccadbbacacdbcbcaabc','bccabadcbabbacacdbabcabdacbcadab'],
+  ['aabcacabbacbccabacabaabcca','bcaAacbaBcacAbbacbacCcabaca','cabacabcacabcabacabbccabaaca','aabcabbcacacbaabbcabcabcaacbc','abacdbbcacabcaabacdabcacbcaac',
+    'cabaadcabcabccabbadabacbbcacaa','abcacbdabacabccbadcabaabcabdcaa','cabaabcdbaccabcaadbcabcacabdcaba','bacaacbdacbcabaadcabcabcaadbcabac','acbabcabdacbaacbcdabacbcaadbaccaba'],
+  ['abcabbccaabcacbcabacbbcacabc','bacCabacAbcabcCabcbacAbcabcca','cabbcabcabaccbbacbcabbcabcabac','abccabcabbcabcabcacbbacccabcaba','bcabdcabccabcabbcabcadbcabccabc',
+    'acbcadbcabcabbcabcdbacbbacccabac','baccadbacabcdbccabcbadacbabcabcca','cbbacdbacbcabccadbabcacdbacbcaabca','abcadbcabcacdbacbbcacdbccabcbacddab','bccabdcabcabcbadccbcababdcabcbacddab'],
 ];
+const stageColors=["#aacc6c", "#b697ca", "#c0b1a2", "#dda56a", "#b8cf75", "#e9a375", "#d6c7a1", "#adbe92", "#e5c07f", "#e6ac77"];
+const keys='abcd';
 
-export const STAGE_SIZE = STAGE_WAVES[0].length;
-const THREAT = [[1,1],[1.55,1.02],[2.2,1.05],[3,1.08],[4.1,1.11]];
+export const ENEMIES=Object.fromEntries(MONSTER_STAGES.flatMap(({monsters},stage)=>monsters.map(
+  ({id,armor,...monster},slot)=>[id,{
+    ...monster,defense:armor,color:stageColors[stage],art:monsterArt(stage,slot),
+  }],
+)));
 
-let previousCount=0;
-export const CAMPAIGN = STAGE_WAVES.flatMap((waves,stage)=>waves.map((plan,index)=>{
-  const [healthScale,speedScale]=THREAT[stage];
-  if(stage===0){
-    previousCount=plan.columns.flat().length;
-    return {...plan,healthScale,speedScale,spawnInterval:1.02};
-  }
-  const columns=plan.columns.map(column=>column.slice());
-  const minimum=Math.max(previousCount,16+Math.floor(((stage-1)*STAGE_SIZE+index)/3));
-  let count=columns.flat().length;
-  while(count<minimum){
-    const shortest=columns.reduce((a,b)=>a.length<=b.length?a:b);
-    shortest.push('foot');
-    count++;
-  }
-  previousCount=count;
-  return {...plan,columns,healthScale,speedScale};
-}));
+for(const mission of MISSIONS)ENEMIES[mission.id]=mission;
+
+export const STAGE_WAVES=waveOrders.map((waves,stage)=>{
+  const {monsters}=MONSTER_STAGES[stage];
+  return waves.map((sequence,index)=>({
+    columns:[Array.from(sequence,key=>monsters[keys.indexOf(key.toLowerCase())].id)],
+    closeSpawns:Array.from(sequence,(key,slot)=>key===key.toUpperCase()?slot:-1).filter(slot=>slot>0),
+    openingWave:index===0,
+    ...(stage===0&&index===1?{clearGold:50}:{}),
+    ...(index===waves.length-1?{boss:monsters[4].id}:{}),
+  }));
+});
+export const STAGE_SIZE=STAGE_WAVES[0].length;
+export const CAMPAIGN=STAGE_WAVES.flat();
+
+export function stageRoster(wave) {
+  return MONSTER_STAGES[Math.floor(wave/STAGE_SIZE)].monsters.map(({id})=>id);
+}

@@ -249,16 +249,27 @@
     "atlasCols": 5,
     "atlasCol": 2,
     "base": "./art/towers/t03-bow-bases.webp",
-    "head": "./art/towers/t03-bow-head.webp",
+    "head": "./art/towers/rapid-cannon-t03-head.webp",
     "muzzles": [
       [
-        0.5,
-        0.09667500000000001
+        0.3951,
+        0.1466
+      ],
+      [
+        0.5964,
+        0.1466
       ]
     ],
     "recoil": {
-      "distance": 0.027,
-      "durationMs": 150
+      "distance": 0.023,
+      "durationMs": 80
+    },
+    "headSource": {
+      "sheet": "rapid-cannon-generation.md",
+      "size": [
+        1536,
+        1024
+      ]
     }
   },
   "3:bow-lightning": {
@@ -802,20 +813,31 @@
     "atlasCols": 5,
     "atlasCol": 2,
     "base": "./art/towers/t04-bow-bases.webp",
-    "head": "./art/towers/t04-bow-head.webp",
+    "head": "./art/towers/rapid-cannon-t04-head.webp",
     "muzzles": [
       [
-        0.4486,
-        0.08398125000000001
+        0.3576,
+        0.2452
       ],
       [
-        0.54979375,
-        0.08398125000000001
+        0.5,
+        0.1628
+      ],
+      [
+        0.6405,
+        0.2452
       ]
     ],
     "recoil": {
-      "distance": 0.03,
-      "durationMs": 150
+      "distance": 0.025,
+      "durationMs": 75
+    },
+    "headSource": {
+      "sheet": "rapid-cannon-generation.md",
+      "size": [
+        1536,
+        1024
+      ]
     }
   },
   "4:bow-lightning": {
@@ -1387,20 +1409,35 @@
     "atlasCols": 5,
     "atlasCol": 2,
     "base": "./art/towers/t05-bow-bases.webp",
-    "head": "./art/towers/t05-bow-head.webp",
+    "head": "./art/towers/rapid-cannon-t05-head.webp",
     "muzzles": [
       [
-        0.449375,
-        0.09125000000000005
+        0.2867,
+        0.1715
       ],
       [
-        0.543125,
-        0.09125000000000005
+        0.4264,
+        0.1526
+      ],
+      [
+        0.5717,
+        0.1526
+      ],
+      [
+        0.7152,
+        0.1715
       ]
     ],
     "recoil": {
-      "distance": 0.03,
-      "durationMs": 150
+      "distance": 0.027,
+      "durationMs": 70
+    },
+    "headSource": {
+      "sheet": "rapid-cannon-generation.md",
+      "size": [
+        1536,
+        1024
+      ]
     }
   },
   "5:bow-lightning": {

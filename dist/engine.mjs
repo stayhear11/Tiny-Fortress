@@ -1,85 +1,167 @@
-import {ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.33';
-import {CAMPAIGN,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.4.33';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.11.20';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.11.20';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.11.20';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.11.20';
+export {ENEMIES} from './stages.mjs?v=0.11.20';
 
-import {TOWERS,fusionBlueprint,towerWeights,migratedType} from './towers.mjs?v=0.4.33';
-export {TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title} from './towers.mjs?v=0.4.33';
+import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.11.20';
+export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.11.20';
 
-export const MAX_TIER=5;
 export const ARROW_PRICE=100;
+const TIER_TWO_BUILD_STAGE=5;
 export const BUILD_TOWER=Object.freeze({type:'arrow',tier:1,rarity:1});
 export const STARTING_GOLD=100;
+export const GATE_MAX_HP=5;
 export const CLEAR_GOLD=25;
-export const DEFEAT_GOLD=5;
+export const SHOP_ITEMS={
+  flow:{name:'흐름 제어',price:200},
+  shutdown:{name:'셧다운',price:500},
+};
+const SHUTDOWN_SECONDS=7;
+
+export function buySupply(state,item) {
+  const entry=Object.hasOwn(SHOP_ITEMS,item)?SHOP_ITEMS[item]:null;
+  if(!entry||state.outcome||state.cardOffer||state.gold<entry.price)return null;
+  return {...state,gold:state.gold-entry.price,supplies:{...state.supplies,[item]:(state.supplies[item]??0)+1}};
+}
+
+// Integral over the remaining time: restart ramp, full stop, then slowing ramp.
+function shutdownDistance(remaining) {
+  if(remaining<=0)return remaining;
+  const restart=Math.min(remaining,2);
+  const slowing=Math.max(0,remaining-5);
+  return restart-restart*restart/4+slowing*slowing/4;
+}
+
+export function beltMotionTime(shutdown,dt) {
+  return shutdown>0?shutdownDistance(shutdown)-shutdownDistance(shutdown-dt):dt;
+}
+
+export function advanceShutdown(shutdown,dt) {
+  return Math.max(0,shutdown-dt);
+}
+
 const SAVE_SCHEMA=6;
-export const salePercent=tower=>50+20*(tower.rarity-1);
-export const salePrice=tower=>Math.floor(ARROW_PRICE*2**(tower.tier-1)*salePercent(tower)/100);
+const PREVIOUS_CAMPAIGN_LAST_WAVE=49;
+const baseInvestment=tower=>ARROW_PRICE*2**(tower.tier-1);
+const invested=tower=>tower.invested??baseInvestment(tower);
+function standardSalePercent(tower,state) {
+  const base=50+20*(tower.rarity-1);
+  const bonus=cardEffects(state??{}).sale;
+  const cap=tower.invested===undefined?Math.max(100,base):100;
+  return Math.max(0,Math.min(cap,base+(bonus??0)));
+}
+export function salePercent(tower,state) {
+  const normal=standardSalePercent(tower,state);
+  return remaining(state??{},45)?Math.max(normal,100):normal;
+}
+export const salePrice=(tower,state)=>Math.floor(invested(tower)*salePercent(tower,state)/100);
+export const buildTier=state=>state.wave>=TIER_TWO_BUILD_STAGE*STAGE_SIZE?2:1;
+export const baseBuildPrice=state=>baseInvestment({tier:buildTier(state)});
+export const buildPrice=(state,count=1)=>Math.max(0,count-remaining(state,43))*
+  Math.ceil(baseBuildPrice(state)*rate(cardEffects(state).build));
 
 export function sellTower(state,index) {
   const tower=state.board[index];
-  if(!tower||state.outcome) return null;
+  if(!tower||state.outcome||state.cardOffer) return null;
   const board=state.board.slice();
   board[index]=null;
-  return {...state,board,gold:state.gold+salePrice(tower)};
+  const next={...state,board,gold:state.gold+salePrice(tower,state)};
+  if(standardSalePercent(tower,state)<100&&invested(tower)>0)useCard(next,45);
+  return next;
 }
 
-export function buyArrow(state,index) {
-  if(!Number.isInteger(index)||state.board[index]!==null||state.gold<ARROW_PRICE||state.outcome) return null;
+export function buildTower(state,index) {
+  if(!Number.isInteger(index)||state.board[index]!==null||state.outcome||state.cardOffer||state.buildUnlockPending)return null;
+  const cost=buildPrice(state);
+  if(state.gold<cost)return null;
+  const tier=buildTier(state);
+  const builds=state.builds??0;
+  const type=tier===1?'arrow':ELEMENT_TYPES[Math.floor(mergeRoll(state.seed^0x5e2d58a9,builds)*ELEMENT_TYPES.length)];
   const board=state.board.slice();
-  board[index]={...BUILD_TOWER};
-  return {...state,board,gold:state.gold-ARROW_PRICE};
+  const rarity=tier===1?1:rollFusionGrade(1,1,mergeRoll(state.seed^0x7f4a7c15,builds));
+  board[index]={type,tier,rarity,...(cost!==baseBuildPrice(state)?{invested:cost}:{})};
+  const next={...state,board,gold:state.gold-cost,builds:builds+Number(tier===2)};
+  useCard(next,43);
+  return next;
 }
-export const ENEMIES = {
-  foot: {name:'일반병', hp:34, color:'#ff9b82'},
-  shield: {name:'방패병', hp:79, color:'#ffcb82', defense:40, size:41},
-  runner: {name:'질주병', hp:24, color:'#e2adff'},
-  heavy: {name:'중갑병', hp:108, art:'shield', defense:55, size:47, color:'#f2cb72'},
-  charger: {name:'돌격병', hp:48, art:'runner', size:43, color:'#f4a0ef'},
-  captain: {name:'지휘관', hp:86, art:'foot', size:48, color:'#ef9767'},
-};
-export const enemyDefense=type=>ENEMIES[type].defense??0;
-export const enemyHealth=(type,healthScale=1)=>Math.round(ENEMIES[type].hp*healthScale);
-const BASE_BELT_SPEED=1.6225; // Tile widths per second at the original foot-soldier pace.
+export const enemyDefense=(type,{armor=0,armorRate=0}={})=>Math.max(0,ENEMIES[type].defense*rate(armorRate)+armor);
+export const enemyHealth=(type,effects={})=>Math.max(1,Math.round(ENEMIES[type].hp*rate(effects.hp)));
+const goldPayout=(base,percent=0)=>Math.floor(base*Math.max(10,100+percent)/100);
+export const enemyGold=(type,effects={},multiplier=1)=>goldPayout(ENEMIES[type].gold*multiplier,effects.killGold);
+const BASE_BELT_SPEED=1.6225;
+export const conveyorSpeed=effects=>BASE_BELT_SPEED*rate(effects.belt);
 export const GRADES = [
   {name:'일반',color:'#fff',damage:1},
-  {name:'레어',color:'#8df39c',damage:1.14},
-  {name:'유니크',color:'#ffeb75',damage:1.28},
-  {name:'레전드',color:'#ffad63',damage:1.41},
-  {name:'신화',color:'#ff7777',damage:1.55},
+  {name:'레어',color:'#8df39c',damage:1.25},
+  {name:'유니크',color:'#ffeb75',damage:1.50},
+  {name:'레전드',color:'#ffad63',damage:1.75},
+  {name:'신화',color:'#ff7777',damage:2.00},
 ];
 export const MAX_GRADE=GRADES.length;
 // Rows are grade gaps. Each pair is [grade change, probability percentage].
 export const FUSION_ODDS=[
-  [[0,80],[1,20]],
-  [[0,50],[-1,30],[1,20]],
-  [[0,40],[-1,50],[1,10]],
-  [[0,30],[-1,45],[-2,20],[1,5]],
+  [[0,50],[1,50]],
+  [[0,45],[-1,15],[-2,5],[1,35]],
+  [[0,40],[-1,25],[-2,15],[1,20]],
+  [[0,35],[-1,35],[-2,25],[1,5]],
 ];
 export const grade = rarity => GRADES[rarity-1];
 
-export function fusionOutcomes(a,b) {
+export function fusionOutcomes(a,b,upgradeOnly=false) {
   const high=Math.max(a,b);
   const row=FUSION_ODDS[Math.min(Math.abs(a-b),FUSION_ODDS.length-1)];
-  return row.map(([change,percent])=>({rarity:Math.max(1,Math.min(MAX_GRADE,high+change)),percent}));
+  return row.map(([change,percent])=>({rarity:Math.max(1,Math.min(MAX_GRADE,high+(upgradeOnly?Math.max(0,change):change))),percent}));
+}
+
+function rollFusionGrade(a,b,roll,upgradeOnly) {
+  const outcomes=fusionOutcomes(a,b,upgradeOnly);
+  let remaining=roll*100;
+  const result=outcomes.find(({percent})=>{remaining-=percent;return remaining<0;})??outcomes.at(-1);
+  return result.rarity;
 }
 
 export function stageInfo(wave) {
   return {number:Math.floor(wave/STAGE_SIZE)+1,count:STAGE_WAVES.length,wave:wave%STAGE_SIZE+1,size:STAGE_SIZE};
 }
 
-const TIER_DAMAGE=[1,1.52,2.18,3.03,4.05];
+const AREA_RADIUS_MULTIPLIER=1.2;
+const TURRET_TURN_SPEED=5.5;
+const STREAM_TURN_SPEED=3.5;
+const STEAM_TURN_SPEED=STREAM_TURN_SPEED/2;
+const STREAM_REACH_SPEED=4;
+const TIER_DAMAGE=[1,1.416,1.944,2.624,3.44];
+const LIGHTNING_CHAINS=[
+  {limit:2,range:.942},{limit:3,range:1.25},{limit:3,range:1.43},{limit:4,range:1.60},
+  {limit:4,range:1.68},{limit:4,range:1.77},{limit:4,range:1.85},{limit:5,range:1.93},
+];
 const growth = tower => tower.tier-1+.35*(tower.rarity-1);
 
-export function towerStats(tower) {
-  const {damage,cooldown,radius,reach,properties}=TOWERS[tower.type];
-  const primary=properties?.[0]??tower.type;
-  const rangeGrowth=primary==='flame' ? .21 : radius ? .12 : .14;
+export function towerStats(tower,effects={}) {
+  const {damage,cooldown,radius,reach,chain,frost,splash,reaction}=TOWERS[tower.type];
   const extra=growth(tower);
-  return {damage:damage*TIER_DAMAGE[tower.tier-1]*grade(tower.rarity).damage,cooldown:cooldown/(1+.06*extra),
-    range:(radius??reach)+rangeGrowth*extra};
+  const gradeBonus=tower.rarity===1?effects.basicDamage:tower.rarity>=3?effects.eliteDamage:0;
+  const baseDamage=damage*TIER_DAMAGE[tower.tier-1]*grade(tower.rarity).damage*rate((effects.damage??0)+(gradeBonus??0));
+  const baseInterval=cooldown/(1+.06*extra)*rate(effects.interval);
+  const pattern=towerPattern(tower,effects);
+  const targetingBase=radius&&!pattern?.radius?radius*AREA_RADIUS_MULTIPLIER:radius??reach;
+  const materials=(chain||frost)&&tower.tier>=2?materialKinds(tower):[];
+  const chainMaterials=chain?materials.filter(type=>type==='lightning').length:0;
+  const frostPerHit=frost?Math.max(1,materials.filter(type=>type==='frost').length):0;
+  const chainStats=LIGHTNING_CHAINS[chainMaterials-1];
+  const chainLimit=chainStats?chainStats.limit+(chainMaterials>1?(effects.chain??0):0):0;
+  const range=Math.max(.1,targetingBase+.10*(tower.tier-1)+.025*(tower.rarity-1)+(effects.range??0));
+  const blast=pattern?.finishingBlast??(splash?splash+.15*extra:0);
+  return {damage:pattern?baseDamage*(pattern.damageCycle??pattern.cycle)/(pattern.shots*baseInterval):baseDamage,
+    cooldown:pattern?.cycle??baseInterval,pattern,chainMaterials,chainLimit,frostPerHit,chainRange:chainStats?.range??0,range,
+    areaRadius:pattern?.radius??(radius?range:0),
+    splashRadius:pattern?.radius?0:blast*AREA_RADIUS_MULTIPLIER*rate(effects.splash),
+    stormRadius:reaction==='storm'?(.64+(tower.tier-3)*.12)*AREA_RADIUS_MULTIPLIER:0,
+    waterRadius:reaction==='water'?.30+(tower.tier-3)*.12:0};
 }
 
 export function mergeRoll(seed, count) {
-  // Derive each roll from its turn so undo and reload cannot reroll a merge.
+  // Derive each roll from its turn so reloading preserves the sequence.
   let roll=(seed+Math.imul(count+1,0x9e3779b9))>>>0;
   roll=Math.imul(roll^(roll>>>16),0x21f0aaad);
   roll=Math.imul(roll^(roll>>>15),0x735a2d97);
@@ -87,61 +169,68 @@ export function mergeRoll(seed, count) {
 }
 
 export function newGame() {
-  return {schema:SAVE_SCHEMA,mode:'campaign',wave:0,hp:5,board:Array(16).fill(null),gold:STARTING_GOLD,outcome:null,
-    seed:Math.floor(Math.random()*4294967296),merges:0,intermission:false,checkpoint:null};
+  return {schema:SAVE_SCHEMA,mode:'campaign',wave:0,hp:GATE_MAX_HP,board:Array(16).fill(null),gold:STARTING_GOLD,outcome:null,failure:null,
+    seed:Math.floor(Math.random()*4294967296),merges:0,builds:0,intermission:false,checkpoint:null,maxHp:GATE_MAX_HP,cards:[],shownCards:[],cardUses:{},cardOffer:null,cardKills:0,missionClears:{},missionPlayTime:0,supplies:{},flow:null,shutdown:0};
 }
 
-function migrateBoard(board) {
+export function migrateBoard(board) {
   if(!Array.isArray(board)||board.length!==16) return null;
   const towers=board.map(t=>{
-    if(!t) return t;
+    if(!t)return t;
     const tier=t.tier??t.level;
     const type=migratedType(t.type,tier);
     const tower={type,tier,rarity:t.rarity??t.level};
-    if(tier>=3&&Object.hasOwn(TOWERS,type)){
-      const valid=Array.isArray(t.weights)&&t.weights.length===5&&t.weights.every(n=>Number.isInteger(n)&&n>=0)&&
-        t.weights.reduce((sum,n)=>sum+n,0)===2**(tier-1);
-      tower.weights=valid?t.weights:towerWeights(tower);
-    }
-    return tower;
+    if(Number.isSafeInteger(t.invested)&&t.invested>=0)tower.invested=t.invested;
+    return restoreTower({...tower,weights:t.weights,materials:t.materials,legacyKinds:t.legacyKinds,fusionKinds:t.fusionKinds})??false;
   });
-  return towers.every(t=>t===null||(t&&Object.hasOwn(TOWERS,t.type)&&
-    Number.isInteger(t.tier)&&t.tier>=1&&t.tier<=MAX_TIER&&
-    Number.isInteger(t.rarity)&&t.rarity>=1&&t.rarity<=MAX_GRADE&&
-    (t.type==='arrow'?t.tier===1:t.tier===2?TOWERS[t.type].names.length===4:TOWERS[t.type].names.length===3)))?towers:null;
+  return towers.every(t=>t===null||(t&&Number.isInteger(t.rarity)&&t.rarity>=1&&t.rarity<=MAX_GRADE))?towers:null;
 }
 
 export function restoreGame(saved) {
   const board=migrateBoard(saved?.board);
   if(!saved||saved.mode!=='campaign'||!board||!Number.isInteger(saved.wave)||
-    saved.wave<0||saved.wave>=CAMPAIGN.length||!Number.isInteger(saved.hp)||saved.hp<0||saved.hp>5) return newGame();
-  const {last: _oldReport,...progress}=saved;
+    saved.wave<0||saved.wave>=CAMPAIGN.length||!Number.isSafeInteger(saved.hp)||saved.hp<0) return newGame();
+  const {last:_oldReport,openingOfferRandomized:_oldOpeningOffer,flowCharges:_freeFlow,flowRefillWave:_freeFlowWave,goldRemainder:_oldGoldRemainder,...progress}=saved;
   const checkpointBoard=migrateBoard(saved.checkpoint?.board);
   const legacyGrant=(saved.schema??0)<SAVE_SCHEMA?STARTING_GOLD:0;
   const balance=value=>(Number.isSafeInteger(value)&&value>=0?value:0)+legacyGrant;
   const gold=balance(saved.gold);
-  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,gold:balance(saved.checkpoint.gold)}:null;
-  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold};
-  if(!saved.schema&&saved.outcome==='win'&&saved.wave===STAGE_SIZE-1) {
+  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.checkpoint.flow),gold:balance(saved.checkpoint.gold),builds:saved.checkpoint.builds??0}:null;
+  if(checkpoint)delete checkpoint.goldRemainder;
+  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.flow),
+    missionPlayTime:Number.isFinite(saved.missionPlayTime)?saved.missionPlayTime:0,
+    missionClears:restoreMissionClears(saved)};
+  if(migrated.wave===0&&migrated.cardOffer){
+    // A pending test offer should no longer block the first launch.
+    migrated.shownCards=migrated.shownCards.filter(id=>!migrated.cardOffer.includes(id));
+    migrated.cardOffer=null;
+  }
+  const previousVictory=saved.outcome==='win'&&(
+    saved.wave===PREVIOUS_CAMPAIGN_LAST_WAVE||(!saved.schema&&saved.wave===STAGE_SIZE-1));
+  if(previousVictory) {
     return finish({...migrated,outcome:null},{hp:saved.hp},CAMPAIGN.length);
   }
   return migrated;
 }
 
 export function canFuse(a,b) {
-  return Boolean(a&&b&&a.tier===b.tier&&a.tier<MAX_TIER);
+  return Boolean(a&&b&&a.tier===b.tier&&(a.tier<MAX_TIER||a.tier===MAX_TIER&&Math.max(a.rarity,b.rarity)<MAX_GRADE));
 }
 
 export function fuseTowers(board,source,target,{roll=0,typeRoll=0}={}) {
   if(!Number.isInteger(source)||!Number.isInteger(target)||source===target) return null;
   const tower=board[source], occupied=board[target];
   if(!canFuse(tower,occupied)) return null;
-  const outcomes=fusionOutcomes(tower.rarity,occupied.rarity);
-  let remaining=roll*100;
-  const result=outcomes.find(({percent})=>{remaining-=percent;return remaining<0;})??outcomes.at(-1);
-  const {types,weights}=fusionBlueprint(tower,occupied);
-  const fused={type:types[Math.floor(typeRoll*types.length)],tier:tower.tier+1,rarity:result.rarity};
-  if(weights)fused.weights=weights;
+  const upgradeOnly=tower.tier===MAX_TIER;
+  const rarity=rollFusionGrade(tower.rarity,occupied.rarity,roll,upgradeOnly);
+  const {types,fusionKinds}=fusionBlueprint(tower,occupied);
+  const fused={type:types[Math.floor(typeRoll*types.length)],tier:Math.min(tower.tier+1,MAX_TIER),rarity};
+  if(upgradeOnly)fused.fusionKinds=fusionKinds;
+  else fused.materials=[occupied,tower];
+  if(tower.invested!==undefined||occupied.invested!==undefined){
+    const paid=invested(tower)+invested(occupied);
+    fused.invested=upgradeOnly?Math.min(baseInvestment(fused),paid):paid;
+  }
   const next=board.slice();
   next[source]=null;
   next[target]=fused;
@@ -149,26 +238,77 @@ export function fuseTowers(board,source,target,{roll=0,typeRoll=0}={}) {
 }
 
 export function retryGame(state) {
+  if(!state.checkpoint&&state.outcome==='loss')return {...newGame(),missionClears:state.missionClears,missionPlayTime:state.missionPlayTime};
   if(!state.checkpoint||state.outcome!=='loss') return newGame();
-  const {wave,board,merges,gold}=state.checkpoint;
-  return {...state,wave,board,merges,gold,hp:5,outcome:null,intermission:true};
+  return {...state,...state.checkpoint,hp:state.checkpoint.hp??GATE_MAX_HP,maxHp:GATE_MAX_HP,
+    supplies:state.checkpoint.supplies??{},flow:null,shutdown:0,
+    outcome:null,failure:null,intermission:true};
 }
-export function inRange(tower,cell,point) {
-  return distance(towerPoint(cell),point)<=towerStats(tower).range;
+export function inRange(tower,cell,point,effects) {
+  return distance(towerPoint(cell),point)<=towerStats(tower,effects).range;
 }
 
-export function spawnOrder(plan) {
-  const interval=plan.spawnInterval??.71;
-  const batches=plan.columns.map((column,group)=>column.map((type,index)=>({type,group,at:.24+group*.17+index*interval})));
-  return batches.flat().sort((a,b)=>a.at-b.at);
+export function spawnOrder(plan,effects={}) {
+  const entryDelay=plan.openingWave?1:.24;
+  const progress=plan.openingWave?ENTRY_ARRIVAL_PROGRESS:0;
+  const interval=ENEMY_SPAWN_INTERVAL*rate(effects.spawn);
+  const closeSpawns=new Set(plan.closeSpawns);
+  let closePairs=0;
+  return plan.columns.flat().map((type,index)=>{
+    if(closeSpawns.has(index))closePairs++;
+    return {type,at:entryDelay+(index-.6*closePairs)*interval,progress};
+  });
+}
+
+export function activateFlow(state,battle,line) {
+  if(!battle||battle.done||!state.supplies.flow||!Object.hasOwn(FLOW_LINES,line))return false;
+  state.supplies={...state.supplies,flow:state.supplies.flow-1};
+  battle.flow=[...flowEntries(battle.flow).filter(active=>active.line!==line),{line,remaining:FLOW_DURATION}];
+  return true;
+}
+
+export function activateShutdown(state,battle) {
+  if(!battle||battle.done||battle.shutdown>0||!state.supplies.shutdown)return false;
+  state.supplies={...state.supplies,shutdown:state.supplies.shutdown-1};
+  battle.shutdown=SHUTDOWN_SECONDS;
+  return true;
+}
+
+export function advanceFlow(flow,dt) {
+  const active=flowEntries(flow).map(({line,remaining})=>({line,remaining:remaining-dt}))
+    .filter(({remaining})=>remaining>1e-9);
+  return active.length?active:null;
 }
 
 export function startBattle(state, plan) {
-  const queue=spawnOrder(plan);
-  const battle={hp:state.hp,healthScale:plan.healthScale??1,beltSpeed:BASE_BELT_SPEED*(plan.speedScale??1),
-    clearGold:plan.clearGold??CLEAR_GOLD,time:0,queue,enemies:[],events:[],done:false,towers:[]};
+  const bossType=plan.boss??null;
+  const modifiers=cardEffects(state);
+  const battle={hp:state.hp,beltSpeed:conveyorSpeed(modifiers),clearGold:plan.clearGold??CLEAR_GOLD,time:0,
+    queue:spawnOrder(plan,modifiers),enemies:[],water:[],storms:[],events:[],nextEnemyId:0,done:false,towers:[],bossType,modifiers,flow:restoreFlow(state.flow),shutdown:state.shutdown??0,beltTime:0,entryTime:0,
+    cardUses:state.cardUses??{},cardKills:state.cardKills??0,
+    bossPhase:bossType?'escort':null,failure:null};
   syncBattleTowers(battle,state.board);
   return battle;
+}
+
+const missionPlan={columns:[],openingWave:true,clearGold:0};
+
+export function startMissionBattle(state) {
+  return {...startBattle(state,missionPlan),missionOnly:true};
+}
+
+export function launchMission(state,battle,id,nextWaveIn=null) {
+  const {locked,remaining}=missionStatus(state,id);
+  if(!missionStageActive(battle,nextWaveIn)||locked||remaining||state.outcome||state.cardOffer||state.buildUnlockPending||battle?.done||activeMission(battle))return null;
+  const next=battle??startMissionBattle(state);
+  next.queue.push({type:id,at:next.entryTime+1,progress:ENTRY_ARRIVAL_PROGRESS});
+  next.queue.sort((a,b)=>a.at-b.at);
+  return next;
+}
+
+export function finishMissionBattle(state,battle) {
+  return {...state,hp:battle.hp,outcome:battle.hp===0?'loss':null,failure:null,
+    cardUses:battle.cardUses,cardKills:battle.cardKills,flow:battle.flow,shutdown:battle.shutdown};
 }
 
 export function syncBattleTowers(battle,board) {
@@ -177,115 +317,479 @@ export function syncBattleTowers(battle,board) {
     if(!tower)return [];
     const previous=active.get(cell);
     if(previous?.placement===tower)return [previous];
-    return [{...tower,placement:tower,cell,origin:towerPoint(cell),range:towerStats(tower).range,cooldown:0,aim:null}];
+    return [{...tower,placement:tower,cell,origin:towerPoint(cell),range:towerStats(tower,battle.modifiers).range,cooldown:0,aim:null}];
   });
 }
 
-function attackTargets(enemies,targets,profile,extra) {
+function attackTargets(enemies,targets,profile,splashRadius,chainLimit,chainRange) {
   const first=targets[0];
-  const aligned=profile.pierce?targets.filter(enemy=>enemy.segment===first.segment):targets;
-  const hits=new Set(profile.radius?targets:aligned.slice(0,profile.pierce??1));
-  if(profile.splash){
-    for(const enemy of enemies) if(distance(enemy,first)<profile.splash+.15*extra) hits.add(enemy);
+  const hits=new Set(profile.radius?targets:[first]);
+  const chain=[];
+  if(splashRadius){
+    for(const enemy of enemies) if(distance(enemy,first)<=splashRadius) hits.add(enemy);
   }
-  if(profile.chain){
-    let last=first;
-    for(let index=1;index<profile.chain;index++){
-      const next=enemies.filter(enemy=>!hits.has(enemy)&&distance(enemy,last)<=1.45+.12*extra)
-        .sort((a,b)=>distance(a,last)-distance(b,last))[0];
-      if(!next) break;
-      hits.add(next);
-      last=next;
-    }
+  let last=first;
+  for(let index=1;index<chainLimit;index++){
+    const next=enemies.filter(enemy=>!hits.has(enemy)&&distance(enemy,last)<=chainRange)
+      .sort((a,b)=>distance(a,last)-distance(b,last))[0];
+    if(!next) break;
+    hits.add(next);
+    chain.push(next);
+    last=next;
   }
-  return hits;
+  return {hits,chain};
 }
 
-export function step(battle,dt) {
+function damageAt(unit,cell,hitDamage,profile,modifiers,time) {
+  const atGate=unit.progress>=ROAD_LENGTH-3;
+  const nearEntry=unit.progress<=ENTRY_PROTECTION_END+3;
+  let damage=hitDamage*rate(
+    (profile.splash||profile.radius?modifiers.areaDamage??0:0)+
+    ((atGate?modifiers.gateDamage:modifiers.beforeGate)??0)+
+    ((nearEntry?modifiers.entryDamage:modifiers.afterEntry)??0),
+  );
+  if(modifiers.firstHit&&!unit.firstHits?.includes(cell)){
+    (unit.firstHits??=[]).push(cell);
+    damage*=rate(modifiers.firstHit);
+  }
+  if(modifiers.crossfire&&!unit.crossfireDone){
+    const shots=Object.fromEntries(Object.entries(unit.crossfireHits??{}).filter(([,at])=>time-at<=1));
+    shots[cell]=time;
+    unit.crossfireHits=shots;
+    if(Object.keys(shots).length>=3){
+      damage*=rate(modifiers.crossfire);
+      unit.crossfireDone=true;
+    }
+  }
+  if(modifiers.flame&&profile.burn){
+    const previous=unit.flameHits?.[cell];
+    const timeSinceLast=previous?time-previous.last:Infinity;
+    const start=timeSinceLast<=1.3?previous.start:time;
+    (unit.flameHits??={})[cell]={start,last:time};
+    if(time-start>=1)damage*=rate(modifiers.flame);
+  }
+  return damage;
+}
+
+function magicResistance(enemy,elements) {
+  const resistances=ENEMIES[enemy.type].elementalResistancePct;
+  return elements.reduce((sum,type)=>sum+(resistances[type]??0),0)/(100*elements.length);
+}
+
+function elementalStrike(battle,enemies,zone) {
+  const impact=[];
+  for(const enemy of enemies){
+    if(enemy.hp<=0)continue;
+    enemy.hp-=zone.damage*(1-magicResistance(enemy,zone.elements));
+    enemy.hit=battle.time;
+    impact.push({x:enemy.x,y:enemy.y,progress:enemy.progress});
+  }
+  battle.events.push({kind:'elemental',reaction:zone.reaction,x:zone.x,y:zone.y,radius:zone.radius,impact});
+}
+
+function advanceElementalZones(battle,dt,movement,reverseMotion,attackable){
+  for(const patch of battle.water){
+    patch.remaining-=dt;
+    patch.progress=moveOnBelt(patch.progress,battle.beltSpeed,movement,reverseMotion);
+  }
+  battle.water=battle.water.filter(patch=>patch.remaining>0&&isAttackableProgress(patch.progress));
+  battle.storms=battle.storms.filter(storm=>{
+    if(storm.at>battle.time)return true;
+    elementalStrike(battle,attackable.filter(enemy=>distance(enemy,storm)<=storm.radius),storm);
+    return false;
+  });
+}
+
+const FREEZE_STACKS=3;
+const MAX_FROST_STACKS=5;
+const SHATTER_BONUS=[.30,.45,.60];
+
+function clearFrost(unit){
+  unit.frostStacks=0;
+  unit.frostStackUntil=0;
+  unit.frostUntil=0;
+}
+
+function freeze(unit,time,modifiers){
+  if(unit.frostUntil>time)return;
+  unit.frostStacks=Math.max(FREEZE_STACKS,unit.frostStacks??0);
+  unit.frostUntil=time+2*rate(modifiers.chill);
+}
+
+export function frostStacksAt(unit,time){
+  const stacks=unit.frostStacks??0;
+  // Older saves may still have a freeze timer with zero stacks.
+  if(unit.frostUntil>time)return Math.max(FREEZE_STACKS,stacks);
+  return unit.frostStackUntil>time?stacks:0;
+}
+
+function addFrost(unit,amount,time,modifiers){
+  const frozen=unit.frostUntil>time;
+  unit.frostStacks=Math.min(MAX_FROST_STACKS,frostStacksAt(unit,time)+amount);
+  if(frozen)return;
+  unit.frostStackUntil=time+2;
+  if(unit.frostStacks>=FREEZE_STACKS)freeze(unit,time,modifiers);
+}
+
+function reactWithWater(battle,enemy,attackable,elements,damage){
+  const reaction=elements.includes('lightning')?'conduct':elements.includes('frost')?'freeze':
+    elements.includes('flame')?'steam':null;
+  if(!reaction||!battle.water.length)return;
+  const patches=[...battle.water].sort((a,b)=>a.progress-b.progress);
+  const groups=[];
+  for(const patch of patches){
+    const left=patch.progress-patch.radius, right=patch.progress+patch.radius;
+    const last=groups.at(-1);
+    if(last&&left<=last.right){
+      last.right=Math.max(last.right,right);
+      last.patches.add(patch);
+    }else groups.push({left,right,patches:new Set([patch])});
+  }
+  const wet=groups.find(({left,right})=>enemy.progress>=left&&enemy.progress<=right);
+  if(!wet)return;
+  const margin=reaction==='steam'?.38:0;
+  const targets=attackable.filter(unit=>unit.progress>=wet.left-margin&&unit.progress<=wet.right+margin);
+  battle.water=battle.water.filter(patch=>!wet.patches.has(patch));
+  if(reaction==='freeze'){
+    for(const unit of targets){
+      if(unit.hp>0)freeze(unit,battle.time,battle.modifiers);
+    }
+    battle.events.push({kind:'elemental',reaction,x:enemy.x,y:enemy.y,impact:targets.map(({x,y})=>({x,y}))});
+    return;
+  }
+  elementalStrike(battle,targets,{x:enemy.x,y:enemy.y,reaction,damage:damage*.45,
+    elements:[reaction==='conduct'?'lightning':'flame']});
+}
+
+function chooseTowerTarget(targets,attackable,tower,pattern,modifiers){
+  const locked=targets.find(unit=>unit.id===tower.volley?.target);
+  if(locked)return locked;
+  if(pattern?.priority==='armor'){
+    return targets.reduce((best,unit)=>!best||enemyDefense(unit.type,modifiers)>
+      enemyDefense(best.type,modifiers)?unit:best,null);
+  }
+  if(pattern?.priority==='unburned')return targets.find(unit=>!unit.burning)??targets[0];
+  if(pattern?.priority==='cluster'){
+    const nearby=center=>attackable.filter(unit=>unit.hp>0&&distance(unit,center)<=.85).length;
+    return targets.reduce((best,unit)=>!best||nearby(unit)>nearby(best)?unit:best,null);
+  }
+  return targets[0];
+}
+
+function aimTower(tower,enemy,dt,turnSpeed){
+  if(!enemy)return false;
+  const direction=Math.atan2(enemy.y-tower.origin.y,enemy.x-tower.origin.x)+Math.PI/2;
+  tower.aim??=towerFacing(tower.cell);
+  const difference=Math.atan2(Math.sin(direction-tower.aim),Math.cos(direction-tower.aim));
+  const turn=turnSpeed*dt;
+  tower.aim+=Math.max(-turn,Math.min(turn,difference));
+  return Math.abs(difference)<=turn+.08;
+}
+
+// The enemy guides the nozzle. The attack itself follows this direction even without a guide.
+export function streamEndpoint(tower){
+  const reach=tower.volley?.streamReach??tower.range;
+  const angle=tower.aim??towerFacing(tower.cell);
+  return {x:tower.origin.x+Math.sin(angle)*reach,y:tower.origin.y-Math.cos(angle)*reach};
+}
+
+function guideStream(tower,guide,dt){
+  const volley=tower.volley;
+  const desired=guide?distance(tower.origin,guide):volley.streamReach??tower.range;
+  const current=volley.streamReach??desired;
+  const change=STREAM_REACH_SPEED*dt;
+  volley.streamReach=current+Math.max(-change,Math.min(change,desired-current));
+}
+
+function streamTargets(tower,live,endpoint,pattern){
+  if(pattern.radius)return live.filter(unit=>distance(endpoint,unit)<=pattern.radius)
+    .sort((a,b)=>distance(endpoint,a)-distance(endpoint,b));
+  const dx=endpoint.x-tower.origin.x,dy=endpoint.y-tower.origin.y;
+  const length=Math.hypot(dx,dy);
+  if(!length)return [];
+  const halfWidth=pattern.stream==='flame'?.36:.22;
+  return live.filter(unit=>{
+    const x=unit.x-tower.origin.x,y=unit.y-tower.origin.y;
+    const forward=(x*dx+y*dy)/length;
+    return forward>=0&&forward<=length+halfWidth&&Math.abs(x*dy-y*dx)/length<=halfWidth;
+  }).sort((a,b)=>distance(endpoint,a)-distance(endpoint,b));
+}
+
+function advanceVolley(tower,enemy,aiming,time,dt,pattern,rotating){
+  if(tower.volley&&time+1e-9>=tower.volley.end&&tower.volley.shots===0)tower.volley=null;
+  if(!tower.volley){
+    if(!aiming||tower.cooldown>1e-9)return false;
+    const start=time+pattern.windup;
+    tower.volley={start,end:start+pattern.duration,shots:pattern.shots,next:start,target:enemy.id};
+    if(pattern.finishingBlast)tower.volley.rapid=true;
+    if(pattern.stream==='steam')tower.volley.steamCadence=1;
+    tower.cooldown=pattern.cycle;
+  }
+  const volley=tower.volley;
+  volley.target=enemy?.id??null;
+  if(volley.shots===0||time+1e-9<volley.next)return false;
+  if(rotating&&!pattern.stream&&enemy&&!aiming){
+    // Reserve the shot until the head finishes slewing to a replacement target.
+    volley.next+=dt;
+    volley.end+=dt;
+    tower.cooldown+=dt;
+    return false;
+  }
+  const elapsed=pattern.spacing?Math.max(1,Math.floor((time-volley.next+1e-9)/pattern.spacing)+1):1;
+  volley.shots=Math.max(0,volley.shots-elapsed);
+  volley.next+=pattern.spacing*elapsed;
+  return Boolean(pattern.stream)||Boolean(enemy&&aiming);
+}
+
+export function step(battle,dt,blockedCells) {
   if(battle.done) return 0;
   battle.time+=dt;
+  const movement=beltMotionTime(battle.shutdown,dt);
+  const reverseMotion=battle.flow?flowEntries(battle.flow).map(({line,remaining})=>({
+    line,remaining:beltMotionTime(battle.shutdown,Math.min(dt,remaining)),
+  })):null;
+  battle.beltTime+=movement;
+  battle.entryTime+=movement*(battle.beltSpeed/BASE_BELT_SPEED);
+  battle.shutdown=advanceShutdown(battle.shutdown,dt);
   battle.events=[];
-  while(battle.queue.length && battle.queue[0].at<=battle.time){
+  const modifiers=battle.modifiers??{};
+  while(battle.queue.length && battle.queue[0].at<=battle.entryTime){
     const unit=battle.queue.shift();
-    const hp=enemyHealth(unit.type,battle.healthScale);
-    battle.enemies.push({...unit,...roadPoint(0),progress:0,hp,maxHp:hp,slowed:0,burning:0,burnDps:0,hit:-1});
+    if(unit.type===battle.bossType)battle.bossPhase='active';
+    const weakened=Boolean(useCard(battle,49));
+    const hp=Math.max(1,Math.round(enemyHealth(unit.type,modifiers)*(weakened?.75:1)));
+    const progress=unit.progress??0;
+    battle.enemies.push({...unit,...roadPoint(progress),progress,hp,maxHp:hp,weakened,slowed:0,burning:0,burnDps:0,hit:-1});
   }
   for(const unit of battle.enemies) {
-    if(unit.burning>0){
+    unit.id??=battle.nextEnemyId++;
+    unit.slowed=0;
+    const before=unit.progress;
+    const held=(unit.held??0)>0;
+    unit.held=Math.max(0,(unit.held??0)-dt);
+    if(!held){
+      const speed=battle.beltSpeed*rate(modifiers.speed);
+      unit.progress=moveOnBelt(unit.progress,speed,movement,reverseMotion);
+    }
+    if(before<=ENTRY_PROTECTION_END&&unit.progress>ENTRY_PROTECTION_END&&useCard(battle,50))unit.held=1;
+    Object.assign(unit,roadPoint(unit.progress));
+    if(unit.frostUntil>0&&unit.frostUntil<=battle.time)clearFrost(unit);
+    if(!isAttackableProgress(before)||!isAttackableProgress(unit.progress)){
+      unit.burning=0;
+      unit.burnDps=0;
+      clearFrost(unit);
+    }else if(unit.burning>0){
       unit.hp-=unit.burnDps*Math.min(dt,unit.burning);
       unit.burning=Math.max(0,unit.burning-dt);
-      if(unit.hp<=0)continue;
     }
-    unit.slowed=Math.max(0,unit.slowed-dt);
-    unit.progress+=dt*battle.beltSpeed*(unit.slowed>0?unit.slowFactor:1);
-    Object.assign(unit,roadPoint(unit.progress));
   }
+  battle.flow=advanceFlow(battle.flow,dt);
+  const attackable=battle.enemies.filter(unit=>isAttackableProgress(unit.progress));
+  advanceElementalZones(battle,dt,movement,reverseMotion,attackable);
   for(const tower of battle.towers) {
+    if(blockedCells?.has(tower.cell))continue;
     tower.cooldown-=dt;
     const {type,cell}=tower;
-    const targets=battle.enemies.filter(e=>e.hp>0&&e.progress<ROAD_LENGTH&&distance(tower.origin,e)<=tower.range).sort((a,b)=>b.progress-a.progress);
-    if(!targets.length) continue;
-    const enemy=targets[0];
-    const direction=Math.atan2(enemy.y-tower.origin.y,enemy.x-tower.origin.x)+Math.PI/2;
-    // Turning takes the shortest arc, and a shot fires only once the mount faces its target.
-    tower.aim??=towerFacing(cell);
-    const difference=Math.atan2(Math.sin(direction-tower.aim),Math.cos(direction-tower.aim));
-    const turn=15*dt;
-    tower.aim+=Math.max(-turn,Math.min(turn,difference));
-    if(tower.cooldown>0||Math.abs(difference)>turn+.08)continue;
-    const {damage,cooldown}=towerStats(tower);
-    const profile=TOWERS[type];
-    const {pierce,slow,burn,damageType}=profile;
+    const towerProfile=TOWERS[type];
+    const [primary,secondary=primary]=towerProfile.properties??[type];
+    const rotating=['arrow','bow','cannon'].includes(primary);
+    const {damage:baseDamage,cooldown,pattern,chainLimit,chainRange,frostPerHit,splashRadius:blastRadius,stormRadius,waterRadius}=towerStats(tower,modifiers);
+    const targets=attackable.filter(e=>e.hp>0&&distance(tower.origin,e)<=tower.range).sort((a,b)=>b.progress-a.progress);
+    const guide=chooseTowerTarget(targets,attackable,tower,pattern,modifiers);
+    const turnSpeed=pattern?.stream==='steam'?STEAM_TURN_SPEED:
+      pattern?.stream?STREAM_TURN_SPEED:rotating?TURRET_TURN_SPEED:15;
+    const aiming=aimTower(tower,guide,dt,turnSpeed);
+    const fire=pattern?advanceVolley(tower,guide,aiming,battle.time,dt,pattern,rotating):aiming&&tower.cooldown<=0;
+    if(pattern?.stream&&tower.volley)guideStream(tower,guide,dt);
+    if(!fire)continue;
+    const endpoint=pattern?.stream?streamEndpoint(tower):null;
+    if(pattern?.stream==='steam')battle.events.push({kind:'steam-cloud',...endpoint,radius:pattern.radius});
+    const directed=endpoint?streamTargets(tower,attackable.filter(unit=>unit.hp>0),endpoint,pattern):null;
+    const enemy=directed?directed[0]:guide;
+    if(!enemy)continue;
+    if(!pattern)tower.cooldown=cooldown;
+    const rapid=Boolean(pattern?.finishingBlast);
+    const finisher=rapid&&tower.volley.shots===0;
+    const profile=rapid?{...TOWERS[type],splash:finisher?pattern.finishingBlast:0}:towerProfile;
+    const {armorPenetration,frost,burn,damageType,reaction}=profile;
+    const ignoredDefense=armorPenetration?Math.min(100,armorPenetration+(modifiers.piercing??0))/100:0;
+    const physical=damageType==='물리'?1:damageType==='물리·마법'?.5:0;
     const extra=growth(tower);
-    tower.cooldown=cooldown;
-    const hits=attackTargets(battle.enemies.filter(e=>e.hp>0&&e.progress<ROAD_LENGTH),targets,profile,extra);
+    const splashRadius=rapid&&!finisher?0:blastRadius;
+    const area=pattern?.radius?null:splashRadius?
+      {radius:splashRadius,x:enemy.x,y:enemy.y,color:'#ffbd6c'}:profile.radius?
+      {radius:tower.range,x:tower.origin.x,y:tower.origin.y,color:profile.color}:null;
+    const magicElement=TOWERS[primary].damageType==='마법'?primary:secondary;
+    const elements=profile.resistance??[magicElement];
+    if(reaction==='water'){
+      const radius=waterRadius, remaining=1.75+(tower.tier-3)*.30;
+      const patch=battle.water.find(patch=>Math.abs(patch.progress-enemy.progress)<radius*.55);
+      if(patch){
+        patch.radius=Math.max(patch.radius,radius);
+        patch.remaining=Math.max(patch.remaining,remaining);
+      }else battle.water.push({progress:enemy.progress,radius,remaining});
+    }
+    if(reaction==='storm'){
+      const point=roadPoint(enemy.progress+(.24*battle.beltSpeed));
+      battle.storms.push({reaction,...point,elements,at:battle.time+.45,
+        damage:baseDamage*(physical?.60:1),radius:stormRadius});
+    }
+    if(reaction==='steam')reactWithWater(battle,enemy,attackable,['flame'],baseDamage);
+    if((!reaction&&!frost)||reaction==='plasma'){
+      reactWithWater(battle,enemy,attackable,elements,baseDamage);
+    }
+    const live=attackable.filter(unit=>unit.hp>0);
+    const ordered=directed??[enemy,...targets.filter(unit=>unit!==enemy&&unit.hp>0)];
+    const {hits,chain}=pattern?.radius?{hits:directed.filter(unit=>unit.hp>0),chain:[]}:
+      attackTargets(live,ordered,profile,splashRadius,chainLimit,chainRange);
     const impact=[];
     for(const target of hits) {
-      const physical=damageType==='물리'?1:damageType==='물리·마법'?.5:0;
-      const defense=pierce?0:enemyDefense(target.type);
+      const {elementalResistancePct}=ENEMIES[target.type];
+      const bypass=rapid&&target!==enemy?0:ignoredDefense;
+      const defense=enemyDefense(target.type,modifiers)*(1-bypass);
+      const focusedDamage=target!==enemy&&(pattern?.radius||finisher)?baseDamage*.5:baseDamage;
+      const hitDamage=reaction==='storm'?focusedDamage*(physical?1:0):focusedDamage;
+      let damage=damageAt(target,cell,hitDamage,profile,modifiers,battle.time);
+      if(reaction==='plasma'&&target===enemy){
+        const previous=target.plasma?.[cell];
+        const charge=previous?.since>=battle.time-(pattern?.spacing||cooldown)*1.65?Math.min(4,previous.charge+1):0;
+        (target.plasma??={})[cell]={since:battle.time,charge};
+        damage*=1+.18*charge;
+      }
       const blocked=damage*physical*defense/(100+defense);
-      target.hp-=damage-blocked;
+      const resisted=reaction==='storm'?0:damage*(1-physical)*magicResistance(target,elements);
+      const shatter=physical>0&&(primary==='bow'||primary==='cannon')&&target.frostUntil>battle.time;
+      const frostStacks=Math.max(FREEZE_STACKS,target.frostStacks??0);
+      const shatterBonus=shatter?SHATTER_BONUS[frostStacks-FREEZE_STACKS]:0;
+      if(shatter){
+        clearFrost(target);
+        battle.events.push({kind:'elemental',reaction:'shatter',x:target.x,y:target.y,
+          impact:[{x:target.x,y:target.y}]});
+      }
+      target.hp-=damage-blocked-resisted+(damage*physical-blocked)*shatterBonus;
       target.hit=battle.time;
       impact.push({x:target.x,y:target.y});
-      if(slow) {
-        const factor=Math.max(.28,slow-.035*extra);
-        target.slowFactor=target.slowed>0?Math.min(factor,target.slowFactor):factor;
-        target.slowed=Math.max(target.slowed,1.2+.13*extra);
+      if(frost&&target.hp>0){
+        addFrost(target,frostPerHit,battle.time,modifiers);
+        reactWithWater(battle,target,attackable,['frost'],baseDamage);
       }
       if(burn) {
-        const dps=burn*damage/profile.damage;
+        const fireMultiplier=1-(elementalResistancePct.flame??0)/100;
+        const dps=burn*damage/profile.damage*fireMultiplier;
         target.burnDps=target.burning>0?Math.max(dps,target.burnDps):dps;
         target.burning=Math.max(target.burning,1.55+.13*extra);
       }
     }
-    battle.events.push({kind:'shot',type,cell,aim:tower.aim,x:enemy.x,y:enemy.y,impact});
+    const position=({x,y})=>({x,y});
+    const shot={kind:'shot',type,cell,tower:tower.placement,aim:tower.aim,x:enemy.x,y:enemy.y,
+      impact,chain:chain.map(position),reaction,stream:pattern?.stream,finisher,area};
+    if(pattern?.stream==='plasma'){
+      shot.plasmaTarget=enemy.id;
+      shot.plasmaCharge=enemy.plasma?.[cell]?.charge??0;
+      shot.plasmaElapsed=battle.time-tower.volley.start;
+    }
+    battle.events.push(shot);
   }
-  let defeated=0;
+  let earnedGold=0;
   battle.enemies=battle.enemies.filter(unit=>{
+    const enemy=ENEMIES[unit.type];
     if(unit.hp<=0){
-      defeated++;
+      const mission=missionById(unit.type);
+      let amount=mission?.gold??enemyGold(unit.type,modifiers,useCard(battle,48)?2:1);
+      if(!mission&&modifiers.bounty&&++battle.cardKills%10===0)amount+=modifiers.bounty;
+      earnedGold+=amount;
+      if(amount)battle.events.push({kind:'gold',x:unit.x,y:unit.y,amount,
+        ...(mission?{mission:mission.id}:unit.type===battle.bossType?{boss:true}:{})});
       return false;
     }
-    if(unit.progress<ROAD_LENGTH) return true;
-    if(battle.hp>0) {
-      battle.hp--;
-      battle.events.push({kind:'leak',x:unit.x,y:unit.y});
+    if(unit.progress<ROAD_LENGTH)return true;
+    if(battle.hp>0){
+      const reduction=missionById(unit.type)?0:useCard(battle,47,enemy.gateDamage);
+      const damage=Math.min(battle.hp,enemy.gateDamage-reduction);
+      battle.hp-=damage;
+      battle.events.push({kind:'leak',x:unit.x,y:unit.y,damage});
     }
+    if(unit.type===battle.bossType)battle.failure='boss-escaped';
     return false;
   });
-  battle.done= battle.hp===0 || (!battle.queue.length && !battle.enemies.length);
-  return defeated*DEFEAT_GOLD;
+
+  const empty=!battle.queue.length&&!battle.enemies.length;
+  if(battle.bossPhase==='escort'&&battle.hp>0&&[...battle.queue,...battle.enemies].every(unit=>missionById(unit.type))){
+    battle.bossPhase='warning';
+    battle.queue.push({type:battle.bossType,at:battle.entryTime+BOSS_WARNING_SECONDS});
+    battle.queue.sort((a,b)=>a.at-b.at);
+  }
+  const streaming=empty&&battle.towers.some(tower=>tower.volley?.end>battle.time&&tower.volley.streamReach!==undefined);
+  battle.done=battle.hp===0||Boolean(battle.failure)||(empty&&!streaming&&battle.bossPhase!=='warning');
+  return earnedGold;
 }
 export function stageClearReward(wave) {
   return (wave+1)%STAGE_SIZE===0 ? 100*(wave+1)/STAGE_SIZE : 0;
 }
 
+export function stagePayout(state) {
+  return goldPayout(stageClearReward(state.wave),cardEffects(state).stageGold);
+}
+
+function checkpoint(state) {
+  const {wave,board,merges,builds,gold,hp,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown}=state;
+  return {wave,board,merges,builds,gold,hp,maxHp:GATE_MAX_HP,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown};
+}
+
 export function finish(state,battle,total) {
   const hp=battle.hp;
-  const outcome=hp===0?'loss':state.wave+1===total?'win':null;
+  const outcome=hp===0||battle.failure?'loss':state.wave+1===total?'win':null;
   const wave=state.wave+Number(!outcome);
   const intermission=!outcome&&wave%STAGE_SIZE===0;
-  const gold=state.gold+(battle.done&&hp>0?(battle.clearGold??CLEAR_GOLD)+stageClearReward(state.wave):0);
-  const checkpoint=intermission?{wave,board:state.board,merges:state.merges,gold}:state.checkpoint;
-  return {...state,hp:intermission?5:hp,outcome,wave,intermission,checkpoint,gold};
+  const gold=state.gold+(battle.done&&hp>0&&!battle.failure?(battle.clearGold??CLEAR_GOLD)+stagePayout(state):0);
+  const cardUses=battle.cardUses??state.cardUses??{};
+  const next={...state,hp:intermission?Math.max(GATE_MAX_HP,hp):hp,outcome,failure:battle.failure??null,wave,intermission,gold,
+    cardUses,cardKills:battle.cardKills??state.cardKills};
+  next.flow=intermission||outcome?null:battle.flow;
+  next.shutdown=intermission||outcome?0:battle.shutdown??0;
+  if(intermission||outcome==='win')next.cardUses=expireCards(next,outcome==='win');
+  if(intermission){
+    if(battle.done){
+      const stage=wave/STAGE_SIZE;
+      next.cardOffer=stageOffer(next,stage,slot=>mergeRoll(state.seed^0x2b8b4567,stage*3+slot),MAX_GRADE);
+      next.shownCards=[...new Set([...(state.shownCards??[]),...next.cardOffer])];
+    }
+    next.checkpoint=checkpoint(next);
+  }
+  return next;
+}
+
+export function selectReward(state,id,target) {
+  if(state.outcome||state.wave<STAGE_SIZE||!state.cardOffer?.includes(id)) return null;
+  const stage=stageInfo(state.wave).number-1;
+  const {board}=state;
+  const next={...state,cardOffer:null,cards:[...state.cards,{id,stage}]};
+  if(stage===TIER_TWO_BUILD_STAGE)next.buildUnlockPending=true;
+  const record=next.cards.at(-1);
+  if(CARDS[id].effects){
+    next.checkpoint=checkpoint(next);
+    return next;
+  }
+  if(TEMPORARY[id]){
+    next.cardUses={...next.cardUses,[id]:TEMPORARY[id].count};
+  }else if([41,42,51].includes(id)){
+    const pool=promoteTargets(board,id,MAX_GRADE);
+    if(id===42&&!pool.includes(target)||pool.length<(id===51?2:1))return null;
+    const picks=[];
+    const amount=id===51?2:1;
+    for(let i=0;i<amount;i++){
+      const roll=mergeRoll(state.seed^0x706a433c,stage*2+i);
+      picks.push(pool.splice(id===42?pool.indexOf(target):Math.floor(roll*pool.length),1)[0]);
+    }
+    next.board=board.map((tower,index)=>picks.includes(index)?{...tower,rarity:tower.rarity+1}:tower);
+    record.result=picks.map(index=>title(next.board[index])+' ('+(index%4+1)+'열 '+(Math.floor(index/4)+1)+'행)').join(', ')+' 등급 상승';
+  }else{
+    const gold={39:300,44:Math.min(150,board.filter(Boolean).length*15),46:100,52:stage*100}[id]??0;
+    const lives=id===40?3:id===46?1:0;
+    next.gold+=gold;
+    next.hp+=lives;
+    record.result=[gold?'+'+gold.toLocaleString('ko-KR')+'G':'',lives?'성문 체력 +'+lives:''].filter(Boolean).join(' · ');
+  }
+  next.checkpoint=checkpoint(next);
+  return next;
 }

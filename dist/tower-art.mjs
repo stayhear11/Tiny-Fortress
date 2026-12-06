@@ -1,4 +1,4 @@
-import {ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.4.33';
+import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.11.20';
 
 export const ATLAS_GRID=9;
 export const ATLAS_FRAME=160;
@@ -7,8 +7,22 @@ export const TOWER_ART=[
   ...ELEMENT_TYPES.map(type=>({type,tier:2})),
   ...[3,4,5].flatMap(tier=>RANKED_TYPES.map(type=>({type,tier}))),
 ];
-const keyOf=tower=>tower.tier+':'+tower.type;
-const frameIndex=new Map(TOWER_ART.map((tower,index)=>[keyOf(tower),index]));
+const keyOf=tower=>tower.tier+':'+(TOWERS[tower.type]?.artType??tower.type);
+const fusionColumns={water:0,steam:1,storm:2,plasma:3};
+const fusionArt=load('./art/elemental-fusion.webp');
+function fusionAppearance(tower){
+  const column=fusionColumns[TOWERS[tower.type]?.reaction];
+  if(column===undefined)return null;
+  const fixed=towerArtMode(tower)==='fixed';
+  return {column,fixed,scale:fixed?.82:.38+(tower.tier-3)*.027,offset:fixed?0:.19};
+}
+function drawFusionCore(ctx,appearance,x,y,size){
+  if(!appearance||!ready(fusionArt))return;
+  const {column,scale,offset}=appearance;
+  const width=size*scale;
+  ctx.drawImage(fusionArt,column*160,0,160,160,x-width/2,y-width/2+size*offset,width,width);
+}
+const frameIndex=new Map(TOWER_ART.map((tower,index)=>[tower.tier+':'+tower.type,index]));
 // All 81 towers use AI-derived art; legacy atlas is loading/error fallback.
 export const AI_TOWER_ART=Object.freeze({
   "1:arrow": {
@@ -188,16 +202,20 @@ export const AI_TOWER_ART=Object.freeze({
     "atlasCols": 5,
     "atlasCol": 2,
     "base": "./art/towers/t03-bow-bases.webp",
-    "head": "./art/towers/t03-bow-head.webp",
+    "head": "./art/towers/rapid-cannon-t03-head.webp",
     "muzzles": [
       [
-        0.5,
-        0.09667500000000001
+        0.3951,
+        0.1466
+      ],
+      [
+        0.5964,
+        0.1466
       ]
     ],
     "recoil": {
-      "distance": 0.027,
-      "durationMs": 150
+      "distance": 0.023,
+      "durationMs": 80
     }
   },
   "3:bow-lightning": {
@@ -741,20 +759,24 @@ export const AI_TOWER_ART=Object.freeze({
     "atlasCols": 5,
     "atlasCol": 2,
     "base": "./art/towers/t04-bow-bases.webp",
-    "head": "./art/towers/t04-bow-head.webp",
+    "head": "./art/towers/rapid-cannon-t04-head.webp",
     "muzzles": [
       [
-        0.4486,
-        0.08398125000000001
+        0.3576,
+        0.2452
       ],
       [
-        0.54979375,
-        0.08398125000000001
+        0.5,
+        0.1628
+      ],
+      [
+        0.6405,
+        0.2452
       ]
     ],
     "recoil": {
-      "distance": 0.03,
-      "durationMs": 150
+      "distance": 0.025,
+      "durationMs": 75
     }
   },
   "4:bow-lightning": {
@@ -1326,20 +1348,28 @@ export const AI_TOWER_ART=Object.freeze({
     "atlasCols": 5,
     "atlasCol": 2,
     "base": "./art/towers/t05-bow-bases.webp",
-    "head": "./art/towers/t05-bow-head.webp",
+    "head": "./art/towers/rapid-cannon-t05-head.webp",
     "muzzles": [
       [
-        0.449375,
-        0.09125000000000005
+        0.2867,
+        0.1715
       ],
       [
-        0.543125,
-        0.09125000000000005
+        0.4264,
+        0.1526
+      ],
+      [
+        0.5717,
+        0.1526
+      ],
+      [
+        0.7152,
+        0.1715
       ]
     ],
     "recoil": {
-      "distance": 0.03,
-      "durationMs": 150
+      "distance": 0.027,
+      "durationMs": 70
     }
   },
   "5:bow-lightning": {
@@ -1889,11 +1919,35 @@ function frame(tower){
   const index=frameIndex.get(keyOf(tower));
   return [index%ATLAS_GRID,Math.floor(index/ATLAS_GRID)];
 }
+const idleAppearances=new Map();
+export function towerIdleAppearance(tower){
+  const key=tower.tier+':'+tower.type;
+  if(idleAppearances.has(key))return idleAppearances.get(key);
+  const profile=TOWERS[tower.type];
+  const primary=profile.properties?.[0]??tower.type;
+  const kind=profile.reaction??(profile.burn?'flame':profile.frost?'frost':profile.chain?'lightning':null);
+  const fusion=fusionAppearance(tower);
+  let vents=[[0,0]];
+  if(kind==='steam'){
+    vents=[[-.22,-.19],[.22,-.19]].map(([x,y])=>[x*fusion.scale,y*fusion.scale+fusion.offset]);
+  }else if(kind==='flame'&&primary!=='flame'){
+    vents=[[-.26,.18],[.26,.18]];
+  }else if(fusion){
+    vents=[[0,fusion.offset]];
+  }
+  const appearance=kind?{kind,vents,strength:vents.length>1?.70:1}:null;
+  idleAppearances.set(key,appearance);
+  return appearance;
+}
+
 export function towerArtMarkup(tower){
   const [col,row]=frame(tower);
   const art=AI_TOWER_ART[keyOf(tower)];
   const extra=art?' tower-art--ai tower-art--'+art.type+'-t'+String(art.tier).padStart(2,'0')+(art.mode==='fixed'?' tower-art--fixed':'')+(art.atlasCols?' tower-art--atlas':''):'';
-  return '<span class="tower-art'+extra+'" aria-hidden="true" style="--art-x:'+col*12.5+'%;--art-y:'+row*12.5+'%'+(art?.atlasCols?';--atlas-x:'+art.atlasCol*100/(art.atlasCols-1)+'%':'')+'"></span>';
+  const fusion=fusionAppearance(tower);
+  const core=fusion?'<i class="tower-fusion-core" style="--fusion-x:'+fusion.column*100/3+
+    '%;--fusion-size:'+fusion.scale*100+'%;--fusion-offset:'+fusion.offset*100+'%"></i>':'';
+  return '<span class="tower-art'+extra+'" aria-hidden="true" style="--art-x:'+col*12.5+'%;--art-y:'+row*12.5+'%'+(art?.atlasCols?';--atlas-x:'+art.atlasCol*100/(art.atlasCols-1)+'%':'')+'">'+core+'</span>';
 }
 export function towerRecoil(tower,size,age){
   if(towerArtMode(tower)==='fixed'||!Number.isFinite(age)||age<0)return 0;
@@ -1920,13 +1974,16 @@ function drawAIBase(ctx,art,src,x,y,size){
 }
 export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0){
   const art=readyArt(tower);
+  const fusion=fusionAppearance(tower);
   if(art){
     if(art.mode==='fixed'){
       drawAIBase(ctx,art,art.body,x-size/2,y-size/2,size);
+      drawFusionCore(ctx,fusion,x,y,size);
       return;
     }
     const [px,py]=art.pivot;
     drawAIBase(ctx,art,art.base,x-px*size,y-py*size,size);
+    drawFusionCore(ctx,fusion,x,y,size);
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(angle);
@@ -1941,8 +1998,10 @@ export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0){
   ctx.drawImage(baseImage,...source,x-size/2,y-size/2,size,size);
   if(towerArtMode(tower)==='fixed'){
     ctx.drawImage(headImage,...source,x-size/2,y-size/2,size,size);
+    drawFusionCore(ctx,fusion,x,y,size);
     return;
   }
+  drawFusionCore(ctx,fusion,x,y,size);
   ctx.save();
   ctx.translate(x,y);
   ctx.rotate(angle);

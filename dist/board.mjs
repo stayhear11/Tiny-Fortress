@@ -1,15 +1,16 @@
-import {TOWERS,ENEMIES,inRange,towerStats,BUILD_TOWER} from './engine.mjs?v=0.4.33';
-import {drawTower,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.4.33';
-import {FIELD,MAP_SIZE,ROAD,ROAD_LENGTH,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.4.33';
+import {cardEffects} from './reward-cards.mjs?v=0.11.20';
+import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.11.20';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin} from './tower-art.mjs?v=0.11.20';
+import {drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.11.20';
+import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.11.20';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
 const SLAT_SPACING=14, BELT_CYCLE=SLAT_SPACING*4;
 const TREAD_WIDTH=28, TURN_RADIUS=20;
 const beltPoints=ROAD.map(project);
-const turnExtent=44;
-const playableLeft=beltPoints[1].x-turnExtent;
-const playableRight=beltPoints[3].x+turnExtent;
+const playableLeft=beltPoints[1].x-BELT_EDGE_MARGIN;
+const playableRight=beltPoints[3].x+BELT_EDGE_MARGIN;
 const playableWidth=playableRight-playableLeft;
 let routeDistance=0;
 const beltSegments=beltPoints.slice(1).map((end,i)=>{
@@ -23,12 +24,11 @@ const beltSegments=beltPoints.slice(1).map((end,i)=>{
   return segment;
 });
 const art={};
-for(const name of new Set(Object.entries(ENEMIES).map(([type,enemy])=>enemy.art??type))){
-  art[name]=new Image();
-  art[name].src='./art/'+name+'.webp';
-}
-
 function sprite(ctx,type,x,y,size,alpha=1){
+  if(!art[type]){
+    art[type]=new Image();
+    art[type].src='./art/'+type+'.webp';
+  }
   const image=art[type];
   if(!image?.naturalWidth) return;
   const scale=size/Math.max(image.width,image.height);
@@ -145,16 +145,14 @@ function drawBeltFrame(ctx,left){
   }
 }
 
-function createBeltSlats(){
-  const slats=document.createElement('canvas');
+function drawBeltSlats(slats,ctx){
   const scale=3, width=SLAT_SPACING*scale, height=TREAD_WIDTH*scale;
-  slats.width=width*2;
+  slats.width=width*3;
   slats.height=height;
-  const ctx=slats.getContext('2d');
   ctx.scale(scale,scale);
-  for(const marked of [false,true]){
+  for(const mark of [0,1,2]){
     ctx.save();
-    ctx.translate(marked?SLAT_SPACING:0,0);
+    ctx.translate(mark*SLAT_SPACING,0);
     const steel=metal(ctx,0,TREAD_WIDTH,[[0,'#90a19a'],[.08,'#536560'],[.24,'#455651'],
       [.76,'#3a4946'],[.92,'#63736b'],[1,'#293333']]);
     box(ctx,0,0,SLAT_SPACING-1.5,TREAD_WIDTH,2,steel);
@@ -163,31 +161,31 @@ function createBeltSlats(){
     ctx.fillStyle='#1c2826';
     ctx.fillRect(4,4,6,1);
     ctx.fillRect(4,TREAD_WIDTH-5,6,1);
-    if(marked){
+    if(mark){
+      const tip=mark===2?4:9, edge=mark===2?9:4;
       ctx.lineJoin='round';
       ctx.lineWidth=2.5;
-      trace(ctx,[{x:4,y:9},{x:9,y:14},{x:4,y:19}]);
-      ctx.strokeStyle='#d4af70';
+      trace(ctx,[{x:edge,y:9},{x:tip,y:14},{x:edge,y:19}]);
+      ctx.strokeStyle=mark===2?'#ff666c':'#d4af70';
       ctx.stroke();
     }
     ctx.restore();
   }
-  return slats;
 }
 
-function drawBelt(ctx,slats,travel){
-  const slatPixels=slats.width/2;
-  for(const {start,offset,length,angle,lead,tail} of beltSegments){
+function drawBelt(ctx,slats,travel,segmentOffsets,reversed){
+  const slatPixels=slats.width/3;
+  for(const [index,{start,offset,length,angle,lead,tail}] of beltSegments.entries()){
     ctx.save();
     ctx.translate(start.x,start.y);
     ctx.rotate(angle);
     ctx.beginPath();
     ctx.rect(lead,-TREAD_WIDTH/2,length-lead-tail,TREAD_WIDTH);
     ctx.clip();
-    const phase=((travel-offset-lead)%BELT_CYCLE+BELT_CYCLE)%BELT_CYCLE;
+    const phase=((travel+segmentOffsets[index]-offset-lead)%BELT_CYCLE+BELT_CYCLE)%BELT_CYCLE;
     const first=lead+phase-BELT_CYCLE;
-    for(let x=first,index=0;x<length-tail;x+=SLAT_SPACING,index++){
-      const sourceX=index%4===0?slatPixels:0;
+    for(let x=first,slat=0;x<length-tail;x+=SLAT_SPACING,slat++){
+      const sourceX=slat%4===0?slatPixels*(reversed.has(index)?2:1):0;
       ctx.drawImage(slats,sourceX,0,slatPixels,slats.height,x,-TREAD_WIDTH/2,SLAT_SPACING,TREAD_WIDTH);
     }
     ctx.restore();
@@ -211,19 +209,62 @@ function drawBelt(ctx,slats,travel){
   }
 }
 
+function drawShutdownLights(ctx,ms) {
+  for(const [index,{x,y}] of beltPoints.slice(1,-1).entries()){
+    ctx.save();
+    ctx.translate(x,y);
+    const angle=ms/145+index*Math.PI/3;
+    const glow=ctx.createRadialGradient(0,0,2,0,0,36);
+    glow.addColorStop(0,'#ff735ab0');
+    glow.addColorStop(1,'#ff302500');
+    ellipse(ctx,0,0,36,36,glow);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.arc(0,0,30,-.36,.36);
+    ctx.closePath();
+    ctx.fillStyle='#ff594b77';
+    ctx.fill();
+    ellipse(ctx,0,0,7,7,'#7a251f');
+    ellipse(ctx,0,0,4,4,'#ffad80');
+    ctx.restore();
+  }
+}
+
 export function createBoard(canvas){
   const ctx=canvas.getContext('2d');
   const scenery=document.createElement('canvas');
-  const slats=createBeltSlats();
+  const slats=document.createElement('canvas');
+  const slatsContext=slats.getContext('2d');
   const frame=canvas.parentElement.style;
+  const flowTargets=[...canvas.parentElement.querySelectorAll('.flow-target')].map(button=>{
+    const {segment}=FLOW_LINES[button.dataset.line];
+    const {start,angle,length,lead,tail}=beltSegments[segment];
+    const along=(lead+length-tail)/2;
+    return {button,x:start.x+Math.cos(angle)*along,y:start.y+Math.sin(angle)*along,
+      width:segment===FLOW_LINES.east.segment?TREAD_WIDTH+8:length-lead-tail,
+      height:segment===FLOW_LINES.east.segment?length-lead-tail:TREAD_WIDTH+8};
+  });
   const exit=project(ROAD.at(-1));
   const sceneryContext=scenery.getContext('2d');
+  const contexts=[ctx,sceneryContext,slatsContext];
   const portrait=window.matchMedia('(max-width:680px) and (orientation:portrait)');
-  portrait.addEventListener('change',()=>{resolutionDirty=true;});
   frame.setProperty('--field-ratio',WIDTH+' / '+HEIGHT);
   let resolutionDirty=true, previousDpr=0;
-  let beltTravel=0, beltStart=0, beltSpeed=0, beltBattle=null;
-  new ResizeObserver(()=>{resolutionDirty=true;}).observe(canvas);
+  let view={left:0,top:0,width:WIDTH,height:HEIGHT},scaleX=1,scaleY=1;
+  let beltTravel=0;
+  const segmentOffsets=beltSegments.map(()=>0);
+
+  function invalidate(){
+    resolutionDirty=true;
+  }
+
+  portrait.addEventListener('change',invalidate);
+  new ResizeObserver(invalidate).observe(canvas);
+  for(const surface of [canvas,scenery,slats]){
+    surface.addEventListener('contextlost',invalidate);
+    surface.addEventListener('contextrestored',invalidate);
+  }
 
   function updateResolution(){
     const dpr=Math.min(3,window.devicePixelRatio||1);
@@ -242,22 +283,30 @@ export function createBoard(canvas){
     const width=cssWidth/scale,height=cssHeight/scale;
     const left=Math.min(playableLeft,Math.max(playableRight-width,(WIDTH-width)/2));
     const top=(HEIGHT-height)/2;
-    const scaleX=pixelWidth/width,scaleY=pixelHeight/height;
-    for(const context of [ctx,sceneryContext]){
-      context.setTransform(scaleX,0,0,scaleY,-left*scaleX,-top*scaleY);
-    }
+    view={left,top,width,height};
+    scaleX=pixelWidth/width;
+    scaleY=pixelHeight/height;
+    sceneryContext.setTransform(scaleX,0,0,scaleY,-left*scaleX,-top*scaleY);
     ctx.imageSmoothingQuality='high';
-    terrain(sceneryContext,{left,top,width,height});
+    terrain(sceneryContext,view);
+    drawBeltSlats(slats,slatsContext);
     frame.setProperty('--grid-left',100*(ORIGIN_X-left)/width+'%');
     frame.setProperty('--grid-top',100*(ORIGIN_Y-top)/height+'%');
     frame.setProperty('--grid-width',100*TILE*MAP_SIZE/width+'%');
     frame.setProperty('--grid-height',100*TILE*MAP_SIZE/height+'%');
     frame.setProperty('--exit-left',100*18/width+'%');
     frame.setProperty('--exit-top',100*(exit.y-top)/height+'%');
+    for(const target of flowTargets){
+      const style=target.button.style;
+      style.left=100*(target.x-left)/width+'%';
+      style.top=100*(target.y-top)/height+'%';
+      style.width=100*target.width/width+'%';
+      style.height=100*target.height/height+'%';
+    }
   }
 
-  function highlight(tower,cell){
-    const radius=towerStats(tower).range*TILE;
+  function highlight(tower,cell,modifiers){
+    const radius=towerStats(tower,modifiers).range*TILE;
     const center=project(towerPoint(cell));
     const color=TOWERS[tower.type].color;
     ctx.lineWidth=1.5;
@@ -268,113 +317,146 @@ export function createBoard(canvas){
     // Show the portions of the road this tower can actually hit.
     ctx.lineWidth=12;
     ctx.strokeStyle=color+'bf';
+    ctx.save();
+    ctx.lineCap='butt';
     ctx.beginPath();
     let drawing=false;
-    for(let d=0;d<=ROAD_LENGTH+.02;d+=.035){
+    for(let d=ENTRY_PROTECTION_END;d<EXIT_PROTECTION_START;d+=.035){
       const point=roadPoint(d);
-      if(inRange(tower,cell,point)){
+      if(inRange(tower,cell,point,modifiers)){
         const p=project(point);
         if(drawing)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);
         drawing=true;
       }else drawing=false;
     }
     ctx.stroke();
+    ctx.restore();
     box(ctx,center.x-TILE/2+2,center.y-TILE/2+2,TILE-4,TILE-4,6,null,'#ffe6a1');
   }
 
-  return (state,battle,selected,effects,ms,previewCell,movingPreview,elapsed)=>{
-    updateResolution();
-    ctx.save();
-    ctx.resetTransform();
-    ctx.drawImage(scenery,0,0);
-    ctx.restore();
-    ctx.lineCap='round';
-    if(battle){
-      if(battle!==beltBattle){
-        beltBattle=battle;
-        beltStart=beltTravel;
-        beltSpeed=battle.beltSpeed*TILE;
-      }
-      beltTravel=(beltStart+battle.time*beltSpeed)%BELT_CYCLE;
-    }else{
-      beltTravel=(beltTravel+elapsed*beltSpeed)%BELT_CYCLE;
+  function projectCoin(point){
+    const {x,y}=project(point);
+    return {x:(x-view.left)/view.width,y:(y+10-view.top)/view.height};
+  }
+
+  function render(state,battle,selected,effects,ms,buildPreviews,beltDistance,hiddenActionCells,promotionTargets){
+    if(contexts.some(context=>context.isContextLost?.())){
+      invalidate();
+      return;
     }
-    drawBelt(ctx,slats,beltTravel);
+    updateResolution();
+    ctx.resetTransform();
+    const boardFilter=promotionTargets?'grayscale(1) brightness(.67)':'none';
+    ctx.filter=boardFilter;
+    ctx.drawImage(scenery,0,0);
+    ctx.setTransform(scaleX,0,0,scaleY,-view.left*scaleX,-view.top*scaleY);
+    ctx.lineCap='round';
+    const flow=battle?battle.flow:state.flow;
+    const reversed=new Set(flowEntries(flow).map(({line})=>FLOW_LINES[line].segment));
+    const travel=beltDistance*TILE;
+    beltTravel=(beltTravel+travel)%BELT_CYCLE;
+    for(const index of reversed)segmentOffsets[index]=(segmentOffsets[index]-2*travel)%BELT_CYCLE;
+    drawBelt(ctx,slats,beltTravel,segmentOffsets,reversed);
+    if(battle)drawElementalZones(ctx,battle,project,roadPoint);
+    if((battle?battle.shutdown:state.shutdown)>0)drawShutdownLights(ctx,ms);
     const tower=state.board[selected];
-    if(tower)highlight(tower,selected);
-    if(previewCell!==null){
-      highlight(BUILD_TOWER,previewCell);
-      if(!movingPreview){
-        const {x,y}=project(towerPoint(previewCell));
-        ctx.save();
-        ctx.globalAlpha=.5;
-        drawTower(ctx,BUILD_TOWER,x,y,TILE-11+BUILD_TOWER.tier*2,towerFacing(previewCell));
-        ctx.restore();
+    const modifiers=battle?.modifiers??(tower||buildPreviews?.size?cardEffects(state):{});
+    if(tower)highlight(tower,selected,modifiers);
+    if(buildPreviews.size&&buildTier(state)===1){
+      highlight(BUILD_TOWER,Array.from(buildPreviews).at(-1),modifiers);
+      ctx.save();
+      ctx.globalAlpha=.5;
+      for(const cell of buildPreviews){
+        const {x,y}=project(towerPoint(cell));
+        drawTower(ctx,BUILD_TOWER,x,y,TILE-11+BUILD_TOWER.tier*2,towerFacing(cell));
       }
+      ctx.restore();
     }
 
     const active=new Map(battle?.towers.map(tower=>[tower.cell,tower])??[]);
     state.board.forEach((figure,cell)=>{
-      if(!figure)return;
+      if(!figure||hiddenActionCells.has(cell))return;
       const {x,y}=project(towerPoint(cell));
-      const shot=effects.findLast(effect=>effect.kind==='shot'&&effect.cell===cell);
+      const shot=effects.findLast(effect=>effect.kind==='shot'&&effect.cell===cell&&effect.tower===figure);
       const aim=active.get(cell)?.aim??towerFacing(cell);
       const size=TILE-11+figure.tier*2;
       const recoil=towerRecoil(figure,size,shot?ms-shot.ms:Infinity);
+      if(promotionTargets?.has(cell))ctx.filter='none';
       drawTower(ctx,figure,x,y,size,aim,recoil);
+      const ambient=towerIdleAppearance(figure);
+      if(ambient)drawTowerIdle(ctx,ambient,x,y,size,(ms/1000)+cell*.41);
+      if(promotionTargets)ctx.filter=boardFilter;
     });
 
+    for(const effect of effects){
+      if(effect.kind==='steam-cloud')drawSteamCloud(ctx,project(effect),effect.radius*TILE,ms-effect.ms);
+    }
     for(const figure of battle?.enemies??[]){
       const {x,y}=project(figure);
       const foot=y+10;
       const enemy=ENEMIES[figure.type];
       const size=enemy.size??36;
-      ellipse(ctx,x,foot,12,4,figure.burning?'#fb8048a0':figure.slowed?'#83def2a0':'#151a17aa');
+      ellipse(ctx,x,foot,size/3,size/9,'#151a17aa');
       sprite(ctx,enemy.art??figure.type,x,foot,size,battle.time-figure.hit<.1?.65:1);
-      box(ctx,x-13,foot-size-4,26,4,2,'#211b1b');
-      box(ctx,x-13,foot-size-4,26*Math.max(0,figure.hp/figure.maxHp),4,2,figure.slowed?'#7ee6fd':enemy.art?enemy.color:'#ff8e75');
+      drawStatuses(ctx,figure,{x,y:foot},size,battle.time);
     }
 
+    for(const tower of active.values()){
+      const volley=tower.volley;
+      if(!volley||battle.time<volley.start||battle.time>=volley.end)continue;
+      const pattern=towerPattern(tower,battle.modifiers);
+      const {x,y}=project(tower.origin);
+      const from=towerShotOrigin(tower,x,y,TILE-11+tower.tier*2,tower.aim);
+      if(pattern.stream==='plasma'){
+        const elapsed=battle.time-volley.start;
+        const shot=effects.findLast(effect=>effect.stream==='plasma'&&effect.cell===tower.cell&&
+          effect.tower===tower.placement&&ms-effect.ms<=Math.min(elapsed,pattern.spacing*1.3)*1000+1);
+        const enemy=shot&&battle.enemies.find(unit=>unit.id===shot.plasmaTarget);
+        const endpoint=project(enemy??streamEndpoint(tower));
+        drawPlasmaDischarge(ctx,from,endpoint,battle.time+tower.cell*.41,elapsed,enemy?shot.plasmaCharge:0);
+      }else if(pattern.stream){
+        const endpoint=project(streamEndpoint(tower));
+        drawSustainedAttack(ctx,pattern.stream,from,endpoint,battle.time,(pattern.radius??0)*TILE);
+      }
+    }
     for(const effect of effects){
-      const q=(ms-effect.ms)/(effect.kind==='leak'?770:400);
-      if(q<0||q>=1)continue;
-      const {x,y}=project(effect);
+      const age=ms-effect.ms;
+      if(effect.kind==='steam-cloud')continue;
       if(effect.kind==='leak'){
-        ellipse(ctx,x+4,y,14+q*16,18+q*16,'#fa674450');
+        const {x,y}=project(effect);
+        ellipse(ctx,x+4,y,14+age/48,18+age/48,'#fa674450');
         continue;
       }
-      const profile=TOWERS[effect.type];
+      if(effect.kind==='elemental'){
+        drawElementalImpact(ctx,effect,project,age);
+        continue;
+      }
       const origin=project(towerPoint(effect.cell));
-      const fired=active.get(effect.cell)??state.board[effect.cell];
-      const size=TILE-11+(fired?.tier??1)*2;
-      // Keep the launch origin attached to the shot angle and initial recoil, not the current head angle.
-      const from=fired?towerShotOrigin(fired,origin.x,origin.y,size,effect.aim,towerRecoil(fired,size,0),effect.muzzleIndex??0):origin;
-      const t=Math.min(1,q*3);
-      const tip={x:from.x+(x-from.x)*t,y:from.y+(y-from.y)*t};
-      ctx.globalAlpha=1-q;
-      ctx.strokeStyle=profile.color;
-      ctx.lineWidth=2.5;
-      if(profile.reach){
-        trace(ctx,[{x:from.x+(x-from.x)*Math.max(0,t-.27),y:from.y+(y-from.y)*Math.max(0,t-.27)},tip]);
-        ctx.stroke();
-        if(effect.type==='arrow'){
-          const angle=Math.atan2(y-from.y,x-from.x);
-          trace(ctx,[tip,{x:tip.x-9*Math.cos(angle-.35),y:tip.y-9*Math.sin(angle-.35)},
-            {x:tip.x-9*Math.cos(angle+.35),y:tip.y-9*Math.sin(angle+.35)}]);
-          ctx.closePath();ctx.fillStyle=profile.color;ctx.fill();
-        }
-      }
-      if(profile.splash||profile.radius)ellipse(ctx,x,y,9+q*40,6+q*24,profile.color+'6e');
-      if(profile.chain&&q>.18){
-        let origin={x,y};
-        for(const hit of effect.impact.slice(1)){
-          const target=project(hit);
-          trace(ctx,[origin,{x:(origin.x+target.x)/2+5,y:(origin.y+target.y)/2-9},target]);
-          ctx.stroke();
-          origin=target;
-        }
-      }
-      ctx.globalAlpha=1;
+      const size=TILE-11+effect.tower.tier*2;
+      // Use the tower and firing angle captured when this shot started.
+      const from=towerShotOrigin(effect.tower,origin.x,origin.y,size,effect.aim,towerRecoil(effect.tower,size,0),effect.muzzleIndex);
+      drawShot(ctx,effect,from,project,age);
     }
-  };
+    for(const figure of battle?.enemies??[]){
+      const {x,y}=project(figure);
+      const foot=y+10;
+      const enemy=ENEMIES[figure.type];
+      const size=enemy.size??36;
+      const barWidth=enemy.role==='boss'?42:enemy.role==='elite'?32:26;
+      const stacks=frostStacksAt(figure,battle.time);
+      const stackSpace=stacks>0?6:0;
+      const above=foot-size-4;
+      const barY=above>=view.top+4+stackSpace?above:foot+4+stackSpace;
+      const barX=x-barWidth/2;
+      const frozen=figure.frostUntil>battle.time;
+      box(ctx,barX,barY,barWidth,4,2,'#211b1b');
+      box(ctx,barX,barY,barWidth*Math.max(0,figure.hp/figure.maxHp),4,2,frozen?'#7ee6fd':enemy.color);
+      for(let index=0;index<stacks;index++){
+        const pipX=x-(stacks*5-1)/2+index*5;
+        box(ctx,pipX,barY-5,4,3,1,frozen?'#bbf5ff':'#7ee6fd');
+      }
+    }
+    ctx.filter='none';
+  }
+  return {render,projectCoin,invalidate};
 }

@@ -47,3 +47,15 @@
 .tower-art--cannon-bow-t05::after,.tower-art--cannon-frost-t05::after,.tower-art--cannon-cannon-t05::after,.tower-art--cannon-lightning-t05::after,.tower-art--cannon-flame-t05::after{background-image:url("./art/towers/t05-cannon-head.webp")}
 .tower-art--lightning-bow-t05::before,.tower-art--lightning-frost-t05::before,.tower-art--lightning-cannon-t05::before,.tower-art--lightning-lightning-t05::before,.tower-art--lightning-flame-t05::before{background-image:url("./art/towers/t05-lightning-bases.webp")}
 .tower-art--flame-bow-t05::before,.tower-art--flame-frost-t05::before,.tower-art--flame-cannon-t05::before,.tower-art--flame-lightning-t05::before,.tower-art--flame-flame-t05::before{background-image:url("./art/towers/t05-flame-bases.webp")}
+
+.tower-art::before{z-index:0}
+.tower-art::after{z-index:2}
+.tower-fusion-core{position:absolute;z-index:1;width:var(--fusion-size);aspect-ratio:1;
+  top:calc(50% + var(--fusion-offset));left:50%;transform:translate(-50%,-50%);
+  background:url("./art/elemental-fusion.webp") var(--fusion-x) 0 / 400% 200% no-repeat}
+
+/* Speed-cannon heads share the standard bases and rotate independently. */
+.tower-art--bow-cannon-t03::after{background-image:url("./art/towers/rapid-cannon-t03-head.webp")}
+.tower-art--bow-cannon-t04::after{background-image:url("./art/towers/rapid-cannon-t04-head.webp")}
+.tower-art--bow-cannon-t05::after{background-image:url("./art/towers/rapid-cannon-t05-head.webp")}
+.tower-idle-preview{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}

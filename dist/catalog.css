@@ -43,3 +43,27 @@ dialog form button{width:36px;height:36px;border-radius:8px;border:1px solid var
 .detail-copy dt{color:var(--muted);font-size:12px}
 .detail-copy dd{margin:2px 0 0;font-weight:750;font-size:14px}
 @media(max-width:420px){.matrix{border-spacing:2px}.catalog{padding-inline:7px}.tower-card{padding-inline:1px}}
+.catalog-links{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.monster-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));gap:8px}
+.monster-card{display:grid;justify-items:center;align-content:start;gap:5px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:#23352c}
+.monster-card[data-role=elite]{background:#304235}
+.monster-card[data-role=boss]{background:#3b3528;border-color:#a18453}
+.monster-card:hover{border-color:var(--gold)}
+.monster-card img{width:min(100%,150px);aspect-ratio:1;object-fit:contain}
+.monster-card strong{font-size:14px;text-align:center;overflow-wrap:anywhere}
+.monster-card span{color:var(--muted);font-size:13px}
+.monster-card[data-role=boss] span{color:var(--gold)}
+.monster-design{display:grid;place-items:center;padding:10px}
+.monster-design img{width:min(65vw,220px);aspect-ratio:1;object-fit:contain}
+
+.monster-heading{margin-bottom:10px}
+
+.card-catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,46%),1fr));gap:8px;margin:0;padding:0;list-style:none}
+.card-catalog-grid li{display:grid;grid-template-rows:1fr auto;overflow:hidden;border:1px solid var(--card-border,#577f72);border-radius:9px;background:#1c2b26}
+.card-catalog-grid li[data-type="B"]{--card-border:#977064}
+.card-catalog-grid li[data-type="C"]{--card-border:#8e7950}
+.card-catalog-grid img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;background:#152021}
+.card-catalog-grid li>div{padding:9px}
+.card-catalog-grid h2{margin:0 0 4px;font-size:16px;color:#fff1d5;overflow-wrap:anywhere}
+.card-catalog-grid p{color:#dde7dd;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.card-catalog-grid p+p{margin-top:4px}

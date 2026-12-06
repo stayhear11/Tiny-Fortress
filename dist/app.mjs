@@ -1,36 +1,119 @@
-import {TOWERS,ENEMIES,enemyHealth,enemyDefense,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,towerWeights,ELEMENT_TYPES,ARROW_PRICE,BUILD_TOWER,STARTING_GOLD,CLEAR_GOLD,DEFEAT_GOLD,salePercent,salePrice,sellTower,buyArrow,stageInfo,
-  newGame,restoreGame,retryGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,stageClearReward} from './engine.mjs?v=0.4.33';
-import {CAMPAIGN} from './stages.mjs?v=0.4.33';
-import {createBoard} from './board.mjs?v=0.4.33';
-import {towerArtMarkup} from './tower-art.mjs?v=0.4.33';
+import {watchGameUpdates} from './client-update.mjs?v=0.11.20';
+import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.11.20';
+import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,buildTier,baseBuildPrice,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
+  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.11.20';
+import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.11.20';
+import {CAMPAIGN} from './stages.mjs?v=0.11.20';
+import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.11.20';
+import {createBoard} from './board.mjs?v=0.11.20';
+import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.11.20';
+import {createGoldEffects} from './gold-effects.mjs?v=0.11.20';
+import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.11.20';
+import {flowEntries,towerFacing} from './map.mjs?v=0.11.20';
+import {towerArtMarkup} from './tower-art.mjs?v=0.11.20';
 
 const byId=id=>document.getElementById(id);
-const canvas=byId('field'), dialog=byId('modal'), navigation=byId('navigation');
-const renderBoard=createBoard(canvas);
+const canvas=byId('field'), towerPanel=byId('towerDetails'), lossScene=byId('lossScene');
+const boardFrame=canvas.parentElement;
+const dialog=byId('modal'), navigation=byId('navigation');
+const rewardOffer=byId('rewardOffer'), rewardLog=byId('rewardLog'), rewardOptions=byId('rewardOptions');
+const buildUnlock=byId('buildUnlock');
+const promotionPrompt=byId('promotionPrompt');
+const promotionLockedRegions=document.querySelectorAll('.hud,.scouting,.controls');
+const SURPRISE_PROMOTION_CARD_ID=41;
+const PROMOTION_CARD_ID=42;
+const PROMOTION_REVEAL_MS=1600;
+let promotionTargets=null,promotionReveal=null;
+const openCards=byId('openCards'), effectTab=byId('effectTab'), historyTab=byId('historyTab');
+const shopDialog=byId('shopDialog'), shopButton=byId('shopButton');
+const missionDialog=byId('missionDialog'),missionButton=byId('missionButton'),missionList=byId('missionList');
+const missionBossStatus=byId('missionStatus'), missionNotice=byId('missionNotice');
+let missionNoticeTimeout;
+const missionSections=MISSIONS.map(({id,difficulty,name,gold,art,color})=>{
+  const section=document.createElement('article');
+  section.className='mission-item';
+  section.style.setProperty('--mission-color',color);
+  section.innerHTML='<img src="./art/'+art+'.webp" alt=""><div class="mission-identity"><h3>'+difficulty+'</h3>'+
+    '<p>'+name+'</p><p class="mission-hp"></p></div><strong class="mission-gold">'+gold.toLocaleString('ko-KR')+'G</strong>'+
+    '<button class="shop-button mission-start" type="button" data-mission="'+id+'"></button>';
+  missionList.append(section);
+  return {id,section,hpLabel:section.querySelector('.mission-hp'),button:section.querySelector('button')};
+});
+const shopSections=[...shopDialog.querySelectorAll('.shop-item')];
+const flowButton=byId('flowButton'), flowStatus=byId('flowStatus'), flowTargets=byId('flowTargets'), flowCancel=byId('flowCancel');
+const shutdownButton=byId('shutdownButton'), shutdownStatus=byId('shutdownStatus');
+const flowCount=byId('flowCount'), shutdownCount=byId('shutdownCount');
+const flowNames={north:'북쪽',east:'동쪽',south:'남쪽'};
+const pauseButton=byId('pauseGame'), pauseDialog=byId('pauseDialog'), resumeButton=byId('resumeGame');
+const {render:renderBoard,projectCoin,invalidate:invalidateBoard}=createBoard(canvas);
+const goldEffects=createGoldEffects(canvas,byId('gold'),byId('goldCoins'),byId('goldGains'),projectCoin);
 const path=type=>'./art/'+(TOWERS[type]?.assets[0]??type)+'.webp';
 const store={
   get(key) {try{return JSON.parse(localStorage.getItem('fortress.v1.'+key));}catch{return null;}},
-  set(key,value) {try{localStorage.setItem('fortress.v1.'+key,JSON.stringify(value));}catch{}},
+  set(key,value) {try{localStorage.setItem('fortress.v1.'+key,JSON.stringify(value));return true;}catch{return false;}},
 };
-let state=restoreGame(store.get('campaign'));
-let selected=null,undoSnapshot=null,battle=null,effects=[];
-let placingTower=false;
-let previewCell=null;
-const WAVE_BREAK_SECONDS=3;
-let nextWaveIn=null;
+const {session,...campaign}=store.get('campaign')??{};
+let state=restoreGame(campaign);
+const resumed=session?.version===1&&!state.outcome?session:null;
+let battle=restoreBattle(state,CAMPAIGN[state.wave],resumed?.battle);
+let selected=resumed?.selected??null,effects=[];
+let placingTower=resumed?.placingTower===true;
+const buildPreviews=new Set(placingTower&&Array.isArray(resumed.buildPreviews)?resumed.buildPreviews.filter(index=>Number.isInteger(index)&&state.board[index]===null):[]);
+const WAVE_BREAK_SECONDS=2;
+const REWARD_AFTER_BOSS_PICKUP_MS=500;
+let nextWaveIn=(battle&&!battle.missionOnly)||resumed?.nextWaveIn==null?null:Math.min(resumed.nextWaveIn,WAVE_BREAK_SECONDS);
+const LOSS_SCENE_MS=3000;
+let lossEndsAt=null;
+let pendingResult=null, paused=Boolean(battle||nextWaveIn!==null);
 const shotVisualIndex=new Map();
-let lastFrame=performance.now(),combatTime=0;
+let lastFrame=performance.now(),gameTime=0,nextSaveAt=0;
+let combatTime=battle?(resumed.combatTime??0):0;
+let pendingBossCoin=null;
+let bossRewardAt=null;
+if(resumed?.bossCoin?.event?.boss&&Number.isFinite(resumed.bossCoin.age)){
+  const {event,age}=resumed.bossCoin;
+  pendingBossCoin={event,startedAt:-Math.max(0,age)};
+  goldEffects.drop(event,pendingBossCoin.startedAt);
+}else if(Number.isFinite(resumed?.bossRewardDelay)){
+  bossRewardAt=Math.max(0,resumed.bossRewardDelay);
+}
 const cells=[], gate=byId('gate'), waveAnnouncement=byId('waveAnnouncement');
+const bossWarning=byId('bossWarning'), bossStatus=byId('bossStatus'), bossHealth=byId('bossHealth');
+const warningBossName=byId('warningBossName'), bossName=byId('bossName'), bossHp=byId('bossHp');
 const cellsLayer=byId('cells'), dragTower=byId('dragTower'), buyTower=byId('buyTower');
-let gesture=null, suppressCellClick=false, rewardTimeout;
+const saleZone=byId('saleZone'), saleGold=byId('saleGold');
+const buildActions=byId('buildActions'), buildCost=byId('buildCost'), confirmBuild=byId('confirmBuild'), cancelBuild=byId('cancelBuild');
+const buildToast=byId('buildToast'), removeBuildButtons=[];
+const TOWER_SOURCE_RELEASE_MS=1000;
+const pendingTowerActions=new Set();
+const hiddenActionCells=new Set();
+const actionCells=new Set();
+let gesture=null, suppressCellClick=false, buildToastTimeout;
 for(let i=0;i<16;i++) {
+  const tile=document.createElement('div');
+  tile.className='tile';
   const cell=document.createElement('button');
   cell.className='cell';
   cell.dataset.index=i;
   cell.innerHTML='<span class="tile-tier" aria-hidden="true"></span><span class="tile-name" aria-hidden="true"></span>';
   cell.addEventListener('click',()=>useCell(i));
-  cellsLayer.append(cell);
+
+  const removeBuild=document.createElement('button');
+  removeBuild.className='cancel-tile-build';
+  removeBuild.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 건설 취소');
+  removeBuild.innerHTML='<span aria-hidden="true">×</span>';
+  removeBuild.hidden=true;
+  removeBuild.addEventListener('click',()=>{
+    buildPreviews.delete(i);
+    save();
+    updateControls();
+    cell.focus({preventScroll:true});
+  });
+
+  tile.append(cell,removeBuild);
+  cellsLayer.append(tile);
   cells.push(cell);
+  removeBuildButtons.push(removeBuild);
 }
 cellsLayer.addEventListener('click',event=>{
   if(suppressCellClick&&event.detail>0){
@@ -41,23 +124,26 @@ cellsLayer.addEventListener('click',event=>{
 },true);
 
 cellsLayer.addEventListener('pointerdown',event=>{
-  if(!event.isPrimary||event.button!==0||gesture) return;
+  if(promotionTargets||!event.isPrimary||event.button!==0||gesture) return;
   suppressCellClick=false;
   const cell=event.target.closest('.cell');
   if(!cell||cell.disabled)return;
   const index=Number(cell.dataset.index);
-  const preview=placingTower&&previewCell===index;
-  if(!preview&&(placingTower||!state.board[index]))return;
-  gesture={index,cell,preview,id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false,target:null};
+  if(!state.board[index])return;
+  gesture={index,cell,id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false,target:null};
   cell.setPointerCapture(event.pointerId);
 });
 
-function dragTarget(event,{index,preview}) {
-  const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest('.cell');
+function dragTarget(event,{index}) {
+  const {clientX:x,clientY:y}=event;
+  if(!saleZone.hidden){
+    const {left,right,top,bottom}=saleZone.getBoundingClientRect();
+    if(x>=left&&x<right&&y>=top&&y<bottom)return 'sell';
+  }
+  const cell=document.elementFromPoint(x,y)?.closest('.cell');
   if(!cell||!cellsLayer.contains(cell))return null;
   const target=Number(cell.dataset.index);
-  if(preview)return state.board[target]===null?target:null;
-  return target!==index&&canFuse(state.board[index],state.board[target])?target:null;
+  return target!==index&&!actionCells.has(target)&&canFuse(state.board[index],state.board[target])?target:null;
 }
 
 cellsLayer.addEventListener('pointermove',event=>{
@@ -66,8 +152,7 @@ cellsLayer.addEventListener('pointermove',event=>{
     if(Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<8) return;
     gesture.dragging=true;
     gesture.cell.classList.add('drag-source');
-    dragTower.innerHTML=towerArtMarkup(gesture.preview?BUILD_TOWER:state.board[gesture.index]);
-    dragTower.classList.toggle('drag-preview',gesture.preview);
+    dragTower.innerHTML=towerArtMarkup(state.board[gesture.index]);
     dragTower.hidden=false;
     updateControls();
   }
@@ -82,18 +167,15 @@ cellsLayer.addEventListener('pointermove',event=>{
 function finishGesture(event,drop) {
   if(!gesture||gesture.id!==event.pointerId) return;
   const active=gesture;
-  const {index,cell,dragging,preview}=active;
+  const {index,cell,dragging}=active;
   gesture=null;
   if(!dragging) return;
   suppressCellClick=true;
   cell.classList.remove('drag-source');
   dragTower.hidden=true;
   const destination=drop&&canEditBoard()?dragTarget(event,active):null;
-  if(destination!==null&&!preview){
-    applyFusion(index,destination);
-    return;
-  }
-  if(destination!==null&&placingTower&&previewCell===index)showBuildPreview(destination);
+  if(destination==='sell')applySale(index);
+  else if(destination!==null)applyFusion(index,destination);
   else updateControls();
 }
 
@@ -101,42 +183,213 @@ cellsLayer.addEventListener('pointerup',event=>finishGesture(event,true));
 cellsLayer.addEventListener('pointercancel',event=>finishGesture(event,false));
 cellsLayer.addEventListener('lostpointercapture',event=>finishGesture(event,false));
 
+// Run before other click handlers can select a tower (for example after building).
+document.addEventListener('click',event=>{
+  if(selected===null||gesture||!canEditBoard()||
+    cellsLayer.contains(event.target)||towerPanel.contains(event.target))return;
+  selected=null;
+  updateControls();
+  save();
+},true);
+
 const currentWave=()=>CAMPAIGN[state.wave];
 const currentStage=()=>stageInfo(state.wave);
 const boardFull=()=>state.board.every(Boolean);
-const canEditBoard=()=>!state.outcome&&!battle?.done;
+// Keep pending orders out of the saved balance until the batch is installed.
+const availableGold=()=>state.gold-buildPrice(state,buildPreviews.size);
+const canEditBoard=()=>!paused&&!promotionReveal&&!state.outcome&&!state.cardOffer&&!state.buildUnlockPending&&!battle?.done&&flowTargets.hidden;
 const stageRunning=()=>battle!==null||nextWaveIn!==null;
 const towerLabel=t=>title(t)+' · '+t.tier+'단계 · '+grade(t.rarity).name;
-function save() {
-  store.set('campaign',state);
+function setFlowSelection(open) {
+  flowTargets.hidden=!open;
+  flowCancel.hidden=!open;
+  flowButton.setAttribute('aria-expanded',String(open));
 }
-function showGoldReward(amount) {
-  const reward=byId('goldReward');
-  clearTimeout(rewardTimeout);
-  reward.hidden=!amount;
-  if(!amount)return;
-  reward.textContent='+'+amount.toLocaleString('ko-KR');
-  rewardTimeout=setTimeout(()=>{reward.hidden=true;},2600);
+function updateSupplyControls() {
+  const flow=flowEntries(battle?battle.flow:state.flow);
+  const shutdown=battle?battle.shutdown:state.shutdown;
+  const unavailable=paused||!battle||battle.done;
+  flowButton.disabled=unavailable||!state.supplies.flow;
+  shutdownButton.disabled=unavailable||!state.supplies.shutdown||shutdown>0;
+  flowButton.toggleAttribute('data-active',flow.length>0);
+  shutdownButton.toggleAttribute('data-active',shutdown>0);
+  for(const [count,item] of [[flowCount,'flow'],[shutdownCount,'shutdown']]){
+    const quantity=String(state.supplies[item]??0);
+    if(count.textContent!==quantity)count.textContent=quantity;
+  }
+  flowStatus.hidden=flow.length===0;
+  if(flow.length){
+    const label=flow.map(({line,remaining})=>flowNames[line]+' '+Math.ceil(remaining)+'초').join(' · ');
+    if(flowStatus.textContent!==label)flowStatus.textContent=label;
+  }
+  shutdownStatus.hidden=!(shutdown>0);
+  if(shutdown>0){
+    const label='셧다운 '+Math.ceil(shutdown)+'초';
+    if(shutdownStatus.textContent!==label)shutdownStatus.textContent=label;
+  }
+  if(flowButton.disabled&&!flowTargets.hidden)setFlowSelection(false);
+}
+function updateShop() {
+  byId('shopGold').textContent=availableGold().toLocaleString('ko-KR')+'G';
+  for(const section of shopSections){
+    const item=section.dataset.item;
+    const {name,price}=SHOP_ITEMS[item];
+    const buy=section.querySelector('[data-buy]');
+    const quantity=state.supplies[item]??0;
+    section.querySelector('.shop-stock').textContent='보유 '+quantity+'개';
+    buy.textContent=price+'G 구매';
+    buy.setAttribute('aria-label',name+' '+price+'G 구매');
+    buy.disabled=paused||Boolean(state.outcome||state.cardOffer)||availableGold()<price;
+  }
+}
+shopButton.onclick=()=>{
+  setFlowSelection(false);
+  updateControls();
+  shopDialog.showModal();
+  updateShop();
+};
+shopDialog.addEventListener('click',event=>{
+  const purchase=event.target.closest('[data-buy]');
+  if(!purchase||purchase.disabled)return;
+  const next=buySupply(state,purchase.dataset.buy);
+  if(!next)return;
+  if(!stageRunning())remember();
+  state=next;
+  save();
+  updateControls();
+});
+function showMissionNotice(message) {
+  clearTimeout(missionNoticeTimeout);
+  missionNotice.textContent=message;
+  if(message)missionNoticeTimeout=setTimeout(()=>{missionNotice.textContent='';},1000);
+}
+
+function updateMissions() {
+  const active=activeMission(battle);
+  const inStage=missionStageActive(battle,nextWaveIn);
+  const modifiers=battle?.modifiers??cardEffects(state);
+  const activeBoss=active&&battle.enemies.find(unit=>unit.type===active);
+  for(const {id,section,hpLabel,button} of missionSections){
+    const maxHp=activeBoss?.type===id?activeBoss.maxHp:enemyHealth(id,modifiers);
+    hpLabel.textContent='HP '+maxHp.toLocaleString('ko-KR');
+    const {locked,remaining}=missionStatus(state,id);
+    const seconds=Math.ceil(remaining/1000);
+    const cooldown=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    const label=active===id?'진행 중':locked?'잠김':seconds?cooldown:
+      Object.hasOwn(state.missionClears,id)?'재도전':'도전';
+    if(button.textContent!==label)button.textContent=label;
+    button.disabled=Boolean(!inStage||locked||remaining||active||battle?.done||paused);
+    section.toggleAttribute('data-locked',locked);
+    section.toggleAttribute('data-active',active===id);
+    button.title=locked?'이전 난이도를 먼저 클리어하세요.':seconds?'재도전까지 남은 시간':'';
+    if(seconds&&active!==id&&!locked)button.setAttribute('aria-label','재도전까지 '+seconds+'초');
+    else button.removeAttribute('aria-label');
+  }
+}
+missionButton.onclick=()=>{
+  if(missionButton.disabled)return;
+  setFlowSelection(false);
+  navigation.open=false;
+  closeScoutDetails();
+  updateControls();
+  updateMissions();
+  missionDialog.showModal();
+};
+missionList.addEventListener('click',event=>{
+  const button=event.target.closest('[data-mission]');
+  if(!button||button.disabled||paused)return;
+  const next=launchMission(state,battle,button.dataset.mission,nextWaveIn);
+  if(!next){updateMissions();return;}
+  if(!battle){
+    combatTime=0;
+    effects=[];
+    shotVisualIndex.clear();
+  }
+  battle=next;
+  selected=null;
+  missionDialog.close();
+  save();
+  update();
+});
+function useShutdown() {
+  if(paused||!activateShutdown(state,battle))return;
+  setFlowSelection(false);
+  save();
+  updateControls();
+}
+shutdownButton.onclick=useShutdown;
+function cancelFlowSelection() {
+  setFlowSelection(false);
+  updateControls();
+  flowButton.focus({preventScroll:true});
+}
+function openFlowSelection(keyboard) {
+  if(gesture)finishGesture({pointerId:gesture.id},false);
+  setFlowSelection(true);
+  updateControls();
+  if(keyboard)flowTargets.querySelector('button').focus({preventScroll:true});
+}
+flowButton.onclick=event=>{
+  if(!flowTargets.hidden)cancelFlowSelection();
+  else openFlowSelection(event.detail===0);
+};
+flowTargets.addEventListener('click',event=>{
+  const target=event.target.closest('[data-line]');
+  if(paused||flowTargets.hidden||!target||!activateFlow(state,battle,target.dataset.line))return;
+  setFlowSelection(false);
+  save();
+  updateControls();
+});
+flowCancel.onclick=cancelFlowSelection;
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||flowTargets.hidden)return;
+  event.preventDefault();
+  cancelFlowSelection();
+});
+function save() {
+  const session={version:1,battle:snapshotBattle(battle),nextWaveIn,combatTime,selected,
+    placingTower,buildPreviews:[...buildPreviews],towerActions:[...pendingTowerActions].map(({action})=>action),choosingPromotion:Boolean(promotionTargets),
+    bossCoin:pendingBossCoin&&{event:pendingBossCoin.event,age:gameTime-pendingBossCoin.startedAt},
+    bossRewardDelay:bossRewardAt===null?null:Math.max(0,bossRewardAt-gameTime)};
+  const saved=store.set('campaign',{...state,session});
+  nextSaveAt=gameTime+1000;
+  return saved;
+}
+
+function showPauseDialog() {
+  document.body.classList.toggle('game-paused',paused);
+  if(paused&&!document.hidden&&!pauseDialog.open)pauseDialog.showModal();
+}
+
+function pauseGame() {
+  if(state.outcome)return;
+  if(!stageRunning()){
+    save();
+    return;
+  }
+  if(!paused){
+    paused=true;
+    if(gesture)finishGesture({pointerId:gesture.id},false);
+    navigation.open=false;
+    closeScoutDetails();
+    updateControls();
+    save();
+  }
+  showPauseDialog();
 }
 function updateHud() {
   const hp=battle?.hp??state.hp,stage=currentStage();
   const heart=byId('hearts');
-  heart.setAttribute('aria-label','성문 체력 '+hp+' / 5');
-  heart.innerHTML=Array.from({length:5},(_,i)=>'<span aria-hidden="true" class="'+(i>=hp?'empty':'')+'">♥</span>').join('');
+  const gateHealth=hp+' / '+GATE_MAX_HP;
+  heart.setAttribute('aria-label','성문 체력 '+gateHealth);
+  heart.innerHTML='<span aria-hidden="true">♥ '+gateHealth+'</span>';
+  openCards.querySelector('b').textContent=state.cards.length;
   byId('modeName').textContent='스테이지 '+stage.number+' / '+stage.count;
   byId('waveLabel').textContent=stage.wave+' / '+stage.size;
   byId('progress').innerHTML=Array.from({length:stage.size},(_,i)=>'<i class="'+(i===stage.wave-1?'current':i<stage.wave-1?'past':'')+'"></i>').join('');
-  updatePhase();
-}
-function updatePhase() {
-  const phase=byId('phase');
-  const label=nextWaveIn!==null?'다음 웨이브 '+Math.ceil(nextWaveIn)+'초':
-    state.outcome?'종료':battle?'전투':state.intermission?'재정비':'준비';
-  if(phase.textContent!==label)phase.textContent=label;
-  phase.className='phase'+(nextWaveIn!==null?' intermission':
-    state.outcome?' end':battle?' fight':state.intermission?' intermission':'');
 }
 const scout=byId('scout'), scoutDetails=byId('scoutDetails');
+const enemyRoles={normal:'일반',elite:'정예',boss:'보스'};
 let scoutButton=null;
 
 function closeScoutDetails() {
@@ -149,9 +402,11 @@ function closeScoutDetails() {
 function renderScouting() {
   closeScoutDetails();
   const counts={};
-  for(const type of currentWave().columns.flat()) counts[type]=(counts[type]??0)+1;
+  const plan=currentWave();
+  for(const type of plan.columns.flat()) counts[type]=(counts[type]??0)+1;
+  if(plan.boss)counts[plan.boss]=1;
   scout.innerHTML=Object.entries(ENEMIES).filter(([type])=>counts[type]).map(([type,enemy])=>
-    '<button type="button" class="scout-unit" data-enemy="'+type+'" aria-expanded="false" aria-controls="scoutDetails"><img alt="" src="'+path(enemy.art??type)+'"><span>'+enemy.name+'</span><b>'+counts[type]+'</b></button>').join('');
+    '<button type="button" class="scout-unit" data-role="'+enemy.role+'" data-enemy="'+type+'" aria-expanded="false" aria-controls="scoutDetails"><img alt="" src="'+path(enemy.art??type)+'"><span>'+enemy.name+'</span><b>'+counts[type]+'</b></button>').join('');
 }
 
 scout.addEventListener('click',event=>{
@@ -162,13 +417,19 @@ scout.addEventListener('click',event=>{
   if(wasOpen)return;
   scoutButton=button;
   const type=button.dataset.enemy;
-  const {name}=ENEMIES[type];
-  const defense=enemyDefense(type);
+  const {name,role,gateDamage,elementalResistancePct}=ENEMIES[type];
+  const modifiers=cardEffects(state);
+  const defense=enemyDefense(type,modifiers);
   byId('scoutName').textContent=name;
-  byId('scoutHp').textContent=enemyHealth(type,currentWave().healthScale).toLocaleString('ko-KR');
-  byId('scoutDefense').textContent=defense.toLocaleString('ko-KR');
+  byId('scoutRole').textContent=enemyRoles[role];
+  byId('scoutHp').textContent=enemyHealth(type,modifiers).toLocaleString('ko-KR');
+  byId('scoutDefense').textContent=Math.round(defense).toLocaleString('ko-KR');
   byId('scoutDefenseNote').hidden=!defense;
-  byId('scoutGold').textContent=DEFEAT_GOLD+'골드';
+  byId('scoutGold').textContent=enemyGold(type,modifiers).toLocaleString('ko-KR')+'골드';
+  byId('scoutGateDamage').textContent=gateDamage;
+  const resistances=Object.entries(elementalResistancePct).map(([element,percent])=>MONSTER_ELEMENTS[element]+' '+percent+'%');
+  byId('scoutResistanceRow').hidden=resistances.length===0;
+  byId('scoutResistance').textContent=resistances.join(' · ');
   scoutDetails.style.setProperty('--scout-anchor',button.offsetLeft+'px');
   scoutDetails.hidden=false;
   button.setAttribute('aria-expanded','true');
@@ -180,59 +441,94 @@ document.addEventListener('pointerdown',event=>{
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&scoutButton)closeScoutDetails();
 });
-function describeTower(tower) {
-  const {damageType,attribute,description}=TOWERS[tower.type];
-  return damageType+' / '+attribute+' · '+description;
-}
 function fusionPreview(a,b) {
   const {types}=fusionBlueprint(a,b);
-  const result=types.length===1?title({type:types[0],tier:a.tier+1}):'무작위 포탑 · 5종 각 20%';
+  const tier=Math.min(a.tier+1,MAX_TIER);
+  const result=types.length===1?title({type:types[0],tier}):'무작위 포탑 · 5종 각 20%';
   const totals=new Map();
-  for(const {rarity,percent} of fusionOutcomes(a.rarity,b.rarity)) totals.set(rarity,(totals.get(rarity)??0)+percent);
+  for(const {rarity,percent} of fusionOutcomes(a.rarity,b.rarity,a.tier===MAX_TIER)) totals.set(rarity,(totals.get(rarity)??0)+percent);
   const grades=[...totals].sort(([a],[b])=>a-b).map(([rarity,percent])=>grade(rarity).name+' '+percent+'%');
-  return result+' · '+(a.tier+1)+'단계 · '+grades.join(' / ');
+  return result+' · '+tier+'단계 · '+grades.join(' / ');
 }
-function towerDetails(tower,locked) {
-  const panel=byId('towerDetails');
-  panel.hidden=!tower;
-  if(!tower) return;
-  const stats=towerStats(tower);
-  const weights=towerWeights(tower);
-  const total=weights.reduce((sum,value)=>sum+value,0);
-  const traits=ELEMENT_TYPES.flatMap((type,index)=>weights[index]?
-    [TOWERS[type].attribute+' '+Math.round(weights[index]*100/total)+'%']:[]);
-  const range=stats.range.toFixed(2)+'칸';
-  byId('towerStats').innerHTML='<strong>'+towerLabel(tower)+'</strong>'+
-    '<dl><div><dt>피해</dt><dd>'+Number(stats.damage.toFixed(1))+'</dd></div>'+
-    '<div><dt>공격 간격</dt><dd>'+stats.cooldown.toFixed(2)+'초</dd></div>'+
-    '<div><dt>사거리</dt><dd>'+range+'</dd></div></dl><p>'+describeTower(tower)+'</p>'+
-    (traits.length?'<p>재료 속성 · '+traits.join(' / ')+'</p>':'');
-  const sell=byId('sellTower');
-  sell.textContent='판매 · '+salePrice(tower)+' 골드 ('+salePercent(tower)+'%)';
-  sell.disabled=locked;
+function towerDetailsMarkup(tower) {
+  const stats=towerStats(tower,cardEffects(state));
+  const {pattern,chainLimit,chainRange,areaRadius,splashRadius,stormRadius,waterRadius}=stats;
+  const hasArea=Boolean(areaRadius||splashRadius||stormRadius);
+  const radiusText=(label,value)=>label+' '+Number(value.toFixed(2))+'칸';
+  const summary=[
+    pattern?.shots>1?(pattern.stream?'최대 '+pattern.shots+'타격':pattern.shots+'연발'):'',
+    hasArea?'범위 내 적':chainLimit?'최대 '+chainLimit+'마리':'최대 1마리',
+    hasArea&&chainLimit?'연쇄 최대 '+chainLimit+'마리':'',
+    areaRadius?radiusText('피해 반경',areaRadius):'',
+    splashRadius?radiusText(pattern?.finishingBlast?'마지막 탄 반경':'폭발 반경',splashRadius):'',
+    stormRadius?radiusText('낙뢰 반경',stormRadius):'',
+    waterRadius?radiusText('물길 반경',waterRadius):'',
+    chainLimit?radiusText('연쇄 거리',chainRange):'',
+  ].filter(Boolean);
+  return '<strong>'+towerLabel(tower)+'</strong>'+
+    '<dl><div><dt>타격당 피해</dt><dd>'+Number(stats.damage.toFixed(1))+'</dd></div>'+
+    '<div><dt>'+(stats.pattern?'공격 주기':'공격 간격')+'</dt><dd>'+stats.cooldown.toFixed(2)+'초</dd></div>'+
+    '<div><dt>사거리</dt><dd>'+stats.range.toFixed(2)+'칸</dd></div></dl>'+
+    '<p class="tower-attack-stats">'+summary.join(' · ')+'</p>';
 }
 
+function positionTowerDetails(panel,anchor) {
+  const bounds=panel.offsetParent.getBoundingClientRect();
+  const tile=anchor.getBoundingClientRect();
+  const gap=6;
+  const width=panel.offsetWidth,height=panel.offsetHeight;
+  const x=tile.left-bounds.left+(tile.width-width)/2;
+  const above=tile.top-bounds.top-height-gap;
+  const below=tile.bottom-bounds.top+gap;
+  panel.style.left=Math.max(gap,Math.min(x,bounds.width-width-gap))+'px';
+  panel.style.top=Math.max(gap,Math.min(above>=gap?above:below,bounds.height-height-gap))+'px';
+}
+
+function updateTowerDetails(tower) {
+  towerPanel.hidden=!tower;
+  if(!tower)return;
+  byId('towerStats').innerHTML=towerDetailsMarkup(tower);
+}
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||towerPanel.hidden||document.querySelector('dialog[open]'))return;
+  selected=null;
+  updateControls();
+  save();
+});
+
 function updateControls() {
+  updateSupplyControls();
   const editingLocked=!canEditBoard();
-  const preparationLocked=stageRunning()||Boolean(state.outcome);
   const full=boardFull();
+  const tierTwoBuild=buildTier(state)===2;
   cellsLayer.classList.toggle('placing-tower',placingTower);
+  cellsLayer.toggleAttribute('data-tier-two-build',tierTwoBuild);
   const dragging=Boolean(gesture?.dragging);
-  const candidate=gesture?.preview&&dragging?gesture.target:previewCell;
-  const source=dragging?gesture.index:selected;
+  const source=dragging?gesture.index:null;
+  saleZone.hidden=!dragging||editingLocked;
+  saleZone.toggleAttribute('data-sale-hover',!saleZone.hidden&&gesture.target==='sell');
+  if(!saleZone.hidden){
+    saleGold.textContent=salePrice(state.board[source],state).toLocaleString('ko-KR')+' G';
+  }
   const placed=state.board[selected];
   cells.forEach((button,i)=>{
     const tower=state.board[i];
-    button.disabled=editingLocked;
+    const pending=buildPreviews.has(i);
+    const eligible=Boolean(promotionTargets?.has(i));
+    button.disabled=promotionTargets?!eligible:editingLocked||actionCells.has(i);
+    button.toggleAttribute('data-tower-action',actionCells.has(i));
+    button.toggleAttribute('data-promotion-target',eligible);
     button.toggleAttribute('data-occupied',Boolean(tower));
-    button.toggleAttribute('data-build-preview',i===candidate);
-    const fusible=!editingLocked&&!placingTower&&i!==source&&canFuse(state.board[source],tower);
+    button.toggleAttribute('data-build-preview',pending);
+    removeBuildButtons[i].hidden=!pending;
+    const fusible=dragging&&!editingLocked&&i!==source&&!actionCells.has(i)&&canFuse(state.board[source],tower);
+    button.toggleAttribute('data-fusion-blocked',dragging&&!editingLocked&&Boolean(tower)&&i!==source&&!fusible);
     button.toggleAttribute('data-fusion-target',fusible);
     button.classList.toggle('drop-fuse',fusible&&dragging&&i===gesture.target);
     if(fusible)button.title=fusionPreview(state.board[source],tower);
     else button.removeAttribute('title');
     const [tierTag,nameTag]=button.children;
-    tierTag.hidden=nameTag.hidden=!tower;
+    tierTag.hidden=nameTag.hidden=!tower||hiddenActionCells.has(i);
     if(tower){
       const tierText=String(tower.tier);
       const name=title(tower);
@@ -241,162 +537,344 @@ function updateControls() {
       if(nameTag.textContent!==name)nameTag.textContent=name;
       if(nameTag.style.getPropertyValue('--grade')!==color)nameTag.style.setProperty('--grade',color);
     }
-    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):i===candidate?'다시 눌러 타워 건설':'빈칸')+(fusible?' · 합성 가능':''));
-    button.setAttribute('aria-pressed',String(selected===i||candidate===i));
+    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):pending?(tierTwoBuild?'2단계 타워 건설 예정':'화살탑 건설 예정'):'빈칸')+(eligible?' · 레어 승급 가능':fusible?' · 합성 가능':actionCells.has(i)?' · 작업 중':''));
+    button.setAttribute('aria-pressed',String(selected===i||pending));
   });
-  towerDetails(placed,editingLocked);
-  byId('gold').textContent=state.gold.toLocaleString('ko-KR');
-  buyTower.disabled=editingLocked||full||state.gold<ARROW_PRICE;
-  buyTower.setAttribute('aria-pressed',String(placingTower));
-  byId('undo').disabled=preparationLocked||!undoSnapshot;
-  byId('launch').disabled=stageRunning();
+  updateTowerDetails(!editingLocked&&!dragging&&!placingTower?placed:null);
+  byId('gold').textContent=(availableGold()-(pendingBossCoin?.event.amount??0)).toLocaleString('ko-KR');
+  buyTower.disabled=placingTower||editingLocked||full;
+  if(placingTower){
+    const price=buildPrice(state,Math.max(1,buildPreviews.size));
+    const quote='건설비용: '+price.toLocaleString('ko-KR')+'G';
+    if(buildCost.textContent!==quote)buildCost.textContent=quote;
+  }
+  buildActions.hidden=!placingTower||dragging;
+  confirmBuild.disabled=editingLocked||buildPreviews.size===0;
+  cancelBuild.disabled=paused||!flowTargets.hidden;
+  shopButton.disabled=paused||Boolean(promotionReveal)||placingTower||Boolean(pendingBossCoin||state.outcome||state.cardOffer||state.buildUnlockPending);
+  if(shopDialog.open)updateShop();
+  missionButton.disabled=shopButton.disabled||!missionStageActive(battle,nextWaveIn)||Boolean(battle?.done);
+  pauseButton.disabled=paused||!stageRunning()||Boolean(state.outcome);
+  openCards.disabled=lossEndsAt!==null||Boolean(promotionReveal);
+  byId('launch').disabled=lossEndsAt!==null||Boolean(promotionReveal)||paused||placingTower||stageRunning()||Boolean(state.cardOffer||state.buildUnlockPending);
   byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':nextWaveIn!==null?'다음 웨이브':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
 }
-function update() {updateHud();renderScouting();updateControls();}
-function showBuildPreview(index) {
-  previewCell=index;
-  updateControls();
+function syncBossPresentation() {
+  const warning=battle?.bossPhase==='warning';
+  if(warning&&bossWarning.hidden){
+    warningBossName.textContent=ENEMIES[battle.bossType].name+' 등장 임박';
+  }
+  bossWarning.hidden=!warning;
+  canvas.parentElement.classList.toggle('boss-quake',warning);
+  const boss=battle?.bossPhase==='active'?battle.enemies.find(unit=>unit.type===battle.bossType):null;
+  bossStatus.hidden=!boss;
+  if(boss)updateBossBar(boss,bossHealth,bossName,bossHp);
+  const missionType=activeMission(battle);
+  const mission=missionType&&battle.enemies.find(unit=>unit.type===missionType);
+  missionBossStatus.hidden=!mission;
+  missionBossStatus.classList.toggle('shares-board',Boolean(boss||warning));
+  if(mission)updateBossBar(mission,byId('missionBossHealth'),byId('missionBossName'),byId('missionBossHp'));
+}
+
+function updateBossBar(unit,health,name,hpLabel) {
+  const hp=Math.max(0,Math.ceil(unit.hp));
+  if(health.max!==unit.maxHp)health.max=unit.maxHp;
+  if(health.value!==hp)health.value=hp;
+  const unitName=ENEMIES[unit.type].name;
+  if(name.textContent!==unitName)name.textContent=unitName;
+  const label=hp.toLocaleString('ko-KR')+' / '+unit.maxHp.toLocaleString('ko-KR');
+  if(hpLabel.textContent!==label)hpLabel.textContent=label;
+}
+function update() {updateHud();renderScouting();updateControls();syncBossPresentation();}
+function showBuildToast(message) {
+  clearTimeout(buildToastTimeout);
+  buildToast.textContent=message;
+  if(message)buildToastTimeout=setTimeout(()=>{buildToast.textContent='';},2200);
+}
+
+function clearBuildMode() {
+  placingTower=false;
+  buildPreviews.clear();
+  showBuildToast('');
 }
 
 function useCell(index) {
-  if(!canEditBoard())return;
-  const tower=state.board[index];
-  if(placingTower){
-    if(tower)return;
-    if(previewCell!==index){
-      showBuildPreview(index);
-      return;
-    }
-    const next=buyArrow(state,index);
-    if(!next)return;
-    commitBoard(next);
-    placingTower=false;
-    previewCell=null;
-    selected=index;
-    updateControls();
+  if(promotionTargets){
+    if(promotionTargets.has(index))claimReward(PROMOTION_CARD_ID,index);
     return;
   }
-  if(selected!==index&&canFuse(state.board[selected],tower)){
-    applyFusion(selected,index);
+  if(!canEditBoard()||actionCells.has(index))return;
+  const tower=state.board[index];
+  if(placingTower){
+    if(tower||buildPreviews.has(index))return;
+    if(state.gold<buildPrice(state,buildPreviews.size+1)){
+      showBuildToast('골드가 부족합니다.');
+      return;
+    }
+    buildPreviews.add(index);
+    save();
+    showBuildToast('');
+    updateControls();
     return;
   }
   selected=tower&&selected!==index?index:null;
   updateControls();
 }
 
-function remember() {
-  const {board,merges,gold}=state;
-  undoSnapshot={board,merges,gold};
-}
-
 function commitBoard(next) {
   if(battle){
-    const changed=new Set();
     next.board.forEach((tower,cell)=>{
-      if(tower!==state.board[cell]){
-        changed.add(cell);
-        shotVisualIndex.delete(cell);
-      }
+      if(tower!==state.board[cell])shotVisualIndex.delete(cell);
     });
-    effects=effects.filter(effect=>effect.kind!=='shot'||!changed.has(effect.cell));
     syncBattleTowers(battle,next.board);
-  }else if(nextWaveIn===null)remember();
+    battle.cardUses=next.cardUses;
+  }
   state=next;
-  if(nextWaveIn!==null)save();
 }
 
-function applyFusion(source,index) {
-  const board=fuseTowers(state.board,source,index,{
-    roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
-  });
-  if(!board)return;
-  commitBoard({...state,board,merges:state.merges+1});
-  selected=index;
-  updateControls();
+function playFusionEffect(index,gradeChange,resultGrade) {
+  const layer=cellsLayer.getBoundingClientRect();
+  const center=cell=>{
+    const rect=cells[cell].getBoundingClientRect();
+    return {x:rect.left-layer.left+rect.width/2,y:rect.top-layer.top+rect.height/2};
+  };
+  const to=center(index);
+  const effect=document.createElement('div');
+  effect.className='fusion-effect';
+  effect.dataset.result=gradeChange>0?'up':gradeChange<0?'down':'same';
+  effect.setAttribute('aria-hidden','true');
+  Object.entries({
+    '--to-x':to.x+'px','--to-y':to.y+'px',
+    '--grade-color':resultGrade.color,
+  }).forEach(([key,value])=>effect.style.setProperty(key,value));
+  effect.innerHTML='<span class="fusion-impact"></span><span class="fusion-grade">'+
+    (gradeChange>0?'↑ ':gradeChange<0?'↓ ':'')+resultGrade.name+'</span>';
+  cellsLayer.append(effect);
+  setTimeout(()=>effect.remove(),980);
 }
-byId('sellTower').onclick=()=>{
-  if(!canEditBoard()||typeof selected!=='number')return;
-  const next=sellTower(state,selected);
-  if(!next) return;
-  if(gesture)finishGesture({pointerId:gesture.id},false);
-  commitBoard(next);
-  selected=null;
+
+function clearTowerActions() {
+  for(const {visual} of pendingTowerActions)visual?.remove();
+  pendingTowerActions.clear();
+  hiddenActionCells.clear();
+  actionCells.clear();
+}
+
+function startTowerActions(actions) {
+  const started=[];
+  for(const action of actions){
+    const {source,target,kind,elapsed,releasedTower}=action;
+    const tower=releasedTower??state.board[source];
+    if(!Number.isInteger(source)||!cells[source]||!tower||!TOWERS[tower.type]||
+      (!releasedTower&&actionCells.has(source))||(releasedTower&&(kind==='build'||elapsed<TOWER_SOURCE_RELEASE_MS))||
+      !Number.isFinite(elapsed)||elapsed<0||elapsed>=TOWER_ACTION_MS)continue;
+    if(kind==='fusion'){
+      if(!Number.isInteger(target)||target===source||actionCells.has(target)||
+        !canFuse(tower,state.board[target]))continue;
+      actionCells.add(target);
+    }else if(kind!=='sale'&&kind!=='build')continue;
+    action.aim??=battle?.towers.find(tower=>tower.cell===source)?.aim??towerFacing(source);
+    if(!releasedTower){
+      actionCells.add(source);
+      hiddenActionCells.add(source);
+    }
+    const record={action,visual:null};
+    pendingTowerActions.add(record);
+    started.push(record);
+  }
+  if(!started.length)return;
+  for(const tower of battle?.towers??[]){
+    if(actionCells.has(tower.cell))delete tower.volley;
+  }
+  if(actionCells.has(selected))selected=null;
   updateControls();
-};
+  for(const record of started){
+    const {action}=record;
+    record.visual=createTowerActionVisual(action,action.releasedTower??state.board[action.source],cells,saleZone.parentElement);
+    record.visual.render(record.action.elapsed);
+  }
+  save();
+}
+
+function applyFusion(source,target) {
+  startTowerActions([{kind:'fusion',source,target,elapsed:0}]);
+}
+
+function applySale(source) {
+  startTowerActions([{kind:'sale',source,elapsed:0}]);
+}
+
+function advanceTowerActions(dt) {
+  let changed=false;
+  for(const record of pendingTowerActions){
+    const {action,visual}=record;
+    const {kind,source,target}=action;
+    action.elapsed+=dt*1000;
+    if(kind!=='build'&&!action.releasedTower&&action.elapsed>=TOWER_SOURCE_RELEASE_MS){
+      // The old tower still belongs to this action, even if its tile is used again.
+      const board=state.board.slice();
+      action.releasedTower=board[source];
+      board[source]=null;
+      commitBoard({...state,board});
+      hiddenActionCells.delete(source);
+      actionCells.delete(source);
+      changed=true;
+    }
+    if(action.elapsed<TOWER_ACTION_MS){
+      visual.render(action.elapsed);
+      continue;
+    }
+    if(kind==='fusion'||kind==='sale'){
+      const currentTower=state.board[source];
+      const actionBoard=state.board.slice();
+      actionBoard[source]=action.releasedTower;
+      if(kind==='fusion'){
+        const previousBest=Math.max(action.releasedTower.rarity,actionBoard[target].rarity);
+        const board=fuseTowers(actionBoard,source,target,{
+          roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
+        });
+        board[source]=currentTower;
+        commitBoard({...state,board,merges:state.merges+1});
+        const rarity=board[target].rarity;
+        playFusionEffect(target,rarity-previousBest,grade(rarity));
+        if(!placingTower&&!gesture&&selected===null)selected=target;
+        actionCells.delete(target);
+      }else{
+        const sold=sellTower({...state,board:actionBoard},source);
+        sold.board[source]=currentTower;
+        commitBoard(sold);
+      }
+    }else{
+      hiddenActionCells.delete(source);
+      actionCells.delete(source);
+    }
+    visual.remove();
+    pendingTowerActions.delete(record);
+    changed=true;
+  }
+  if(changed){
+    save();
+    updateControls();
+  }
+}
+
 buyTower.onclick=()=>{
   if(buyTower.disabled)return;
   if(gesture)finishGesture({pointerId:gesture.id},false);
-  placingTower=!placingTower;
-  previewCell=null;
+  placingTower=true;
   selected=null;
   updateControls();
+  cells.find((_,index)=>!state.board[index])?.focus({preventScroll:true});
 };
-byId('undo').onclick=()=>{
-  if(!undoSnapshot||stageRunning()||state.outcome)return;
-  if(gesture)finishGesture({pointerId:gesture.id},false);
-  state={...state,...undoSnapshot};
-  undoSnapshot=null;
-  selected=null;
-  placingTower=false;
-  previewCell=null;
+confirmBuild.onclick=()=>{
+  if(!placingTower||confirmBuild.disabled)return;
+  const orders=[...buildPreviews];
+  let next=state;
+  for(const index of orders){
+    next=buildTower(next,index);
+    if(!next)return;
+  }
+  commitBoard(next);
+  clearBuildMode();
+  startTowerActions(orders.map(source=>({kind:'build',source,elapsed:0})));
+};
+cancelBuild.onclick=()=>{
+  clearBuildMode();
+  save();
   updateControls();
+  buyTower.focus({preventScroll:true});
 };
 byId('launch').onclick=()=>{
-  if(state.outcome){showResult();return;}
-  if(stageRunning())return;
+  if(paused||promotionReveal||lossEndsAt!==null)return;
+  if(state.outcome){
+    showResult(pendingResult);
+    pendingResult=null;
+    return;
+  }
+  if(placingTower||stageRunning()||state.cardOffer||state.buildUnlockPending)return;
   if(gesture)finishGesture({pointerId:gesture.id},false);
-  undoSnapshot=null;
   selected=null;
-  placingTower=false;
-  previewCell=null;
   startWave();
 };
-function startWave() {
+function startWave(carry=0) {
   nextWaveIn=null;
   battle=startBattle(state,currentWave());
   effects=[];
   shotVisualIndex.clear();
-  combatTime=0;
+  combatTime=carry;
   waveAnnouncement.textContent='WAVE '+currentStage().wave;
   waveAnnouncement.hidden=false;
+  save();
   updateHud();updateControls();
 }
+function startLossScene() {
+  lossEndsAt=performance.now()+LOSS_SCENE_MS;
+  navigation.open=false;
+  navigation.inert=true;
+  lossScene.style.setProperty('--loss-duration',LOSS_SCENE_MS+'ms');
+  lossScene.hidden=false;
+  boardFrame.classList.add('defeat-playing');
+}
+
+function stopLossScene() {
+  lossEndsAt=null;
+  navigation.inert=false;
+  boardFrame.classList.remove('defeat-playing');
+  lossScene.hidden=true;
+}
+
 function finishBattle() {
   const previousGold=state.gold;
-  const stageGold=battle.hp>0?stageClearReward(state.wave):0;
-  state=finish(state,battle,CAMPAIGN.length);
-  const clearGold=state.gold-previousGold-stageGold;
+  const missionOnly=battle.missionOnly;
+  state=missionOnly?finishMissionBattle(state,battle):finish(state,battle,CAMPAIGN.length);
   battle=null;
   waveAnnouncement.hidden=true;
-  if(!state.outcome&&!state.intermission)nextWaveIn=WAVE_BREAK_SECONDS;
+  if(state.outcome)nextWaveIn=null;
+  else if(!missionOnly&&!state.intermission)nextWaveIn=WAVE_BREAK_SECONDS;
+  if(state.outcome||state.cardOffer){
+    if(gesture)finishGesture({pointerId:gesture.id},false);
+    clearBuildMode();
+    selected=null;
+  }
+  if(state.outcome==='loss')startLossScene();
   save();
   update();
-  const reward=stageGold?'스테이지 클리어 · +'+stageGold+' 골드 (웨이브 보상 +'+clearGold+')':
-    clearGold?'웨이브 클리어 · +'+clearGold+' 골드':'';
-  showGoldReward(clearGold+stageGold);
-  if(state.outcome){
-    if(gesture)finishGesture({pointerId:gesture.id},false);
-    placingTower=false;
-    previewCell=null;
-    updateControls();
-    showResult(reward);
-  }
+  if(state.outcome)pendingResult=state.gold-previousGold;
+  if(state.cardOffer)showReadyRewardOffer();
 }
-function tick(now) {
-  const dt=Math.min(1,(now-lastFrame)/1000);
-  lastFrame=now;
-  if(battle&&!document.hidden){
+function tick(frameTime) {
+  const dt=paused||rewardLog.open||shopDialog.open||missionDialog.open||document.hidden?0:Math.max(0,Math.min(1,(frameTime-lastFrame)/1000));
+  lastFrame=frameTime;
+  gameTime+=dt*1000;
+  if(dt>0&&missionStageActive(battle,nextWaveIn)){
+    const ready=advanceMissionClock(state,dt*1000);
+    if(ready.length)showMissionNotice((ready.length===1?ready[0].difficulty:'미션 '+ready.length+'개')+' 재도전 가능');
+  }
+  const now=gameTime;
+  let beltDistance=0;
+  if(battle&&dt>0){
+    const previousBeltTime=battle.beltTime;
     combatTime+=dt;
     if(battle.time>=1.5)waveAnnouncement.hidden=true;
-    let earnedGold=0;
+    let earnedGold=0,missionCleared=false;
     while(combatTime>=1/60&&!battle.done){
       combatTime-=1/60;
-      earnedGold+=step(battle,1/60);
+      earnedGold+=step(battle,1/60,actionCells);
       for(const event of battle.events){
+        if(event.kind==='gold'){
+          goldEffects.drop(event,now);
+          if(event.mission){
+            state.missionClears={...state.missionClears,[event.mission]:state.missionPlayTime};
+            missionCleared=true;
+          }
+          if(event.boss&&state.wave<CAMPAIGN.length-1)pendingBossCoin={event,startedAt:now};
+          continue;
+        }
         const muzzleIndex=event.kind==='shot'?(shotVisualIndex.get(event.cell)??0):0;
         if(event.kind==='shot')shotVisualIndex.set(event.cell,muzzleIndex+1);
         effects.push({...event,ms:now,muzzleIndex});
         if(event.kind==='leak'){
+          gate.textContent=event.damage?'−'+event.damage:'방어';
           gate.classList.remove('flash');
           void gate.offsetWidth;
           gate.classList.add('flash');
@@ -404,40 +882,252 @@ function tick(now) {
         }
       }
     }
+    if(battle.done){
+      // Tower actions can outlast combat. Keep the conveyor moving while they finish.
+      battle.beltTime+=beltMotionTime(battle.shutdown,combatTime);
+      battle.shutdown=advanceShutdown(battle.shutdown,combatTime);
+      battle.flow=advanceFlow(battle.flow,combatTime);
+      combatTime=0;
+    }
+    beltDistance=(battle.beltTime-previousBeltTime)*battle.beltSpeed;
+    state.cardUses=battle.cardUses;
+    state.cardKills=battle.cardKills;
     if(earnedGold)state={...state,gold:state.gold+earnedGold};
-    if(battle.done)finishBattle();
-    else if(earnedGold)updateControls();
-  }else if(nextWaveIn!==null&&!document.hidden){
+    if(missionCleared)save();
+    if(battle.done&&!pendingTowerActions.size)finishBattle();
+    else {
+      syncBossPresentation();
+      if(earnedGold)updateControls();
+    }
+  }else if(nextWaveIn!==null&&dt>0){
+    const breakTime=Math.min(dt,nextWaveIn);
+    beltDistance=beltMotionTime(state.shutdown,breakTime)*conveyorSpeed(cardEffects(state));
+    state.shutdown=advanceShutdown(state.shutdown,breakTime);
+    state.flow=advanceFlow(state.flow,breakTime);
     nextWaveIn-=dt;
-    if(nextWaveIn<=0)startWave();
-    else updatePhase();
+    if(nextWaveIn<=0)startWave(dt-breakTime);
   }
-  effects=effects.filter(e=>now-e.ms<780);
-  const movingPreview=Boolean(gesture?.preview&&gesture.dragging);
-  const previewTarget=movingPreview?gesture.target:previewCell;
-  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now,previewTarget,movingPreview,!document.hidden&&nextWaveIn!==null?dt:0);
-  requestAnimationFrame(tick);
+  if(dt>0){
+    advanceTowerActions(dt);
+    updateSupplyControls();
+  }
+  effects=effects.filter(e=>now-e.ms<(e.kind==='steam-cloud'?1050:780));
+  renderBoard(state,battle,gesture?.dragging?gesture.index:selected,effects,now,buildPreviews,beltDistance,hiddenActionCells,promotionTargets);
+  const goldAnimating=goldEffects.animate(now,event=>{
+    if(event!==pendingBossCoin?.event)return;
+    pendingBossCoin=null;
+    bossRewardAt=now+REWARD_AFTER_BOSS_PICKUP_MS;
+    updateControls();
+    save();
+  });
+  if(state.cardOffer&&dt>0)showReadyRewardOffer();
+  const lossComplete=lossEndsAt!==null&&frameTime>=lossEndsAt;
+  if(lossComplete){
+    stopLossScene();
+    updateControls();
+  }
+  if(!paused&&pendingResult!==null&&(lossComplete||lossEndsAt===null&&!goldAnimating)){
+    showResult(pendingResult);
+    pendingResult=null;
+  }
+  if(dt>0&&(stageRunning()||pendingTowerActions.size)&&now>=nextSaveAt)save();
+  if(!applyGameUpdate())requestAnimationFrame(tick);
 }
 function openModal(html) {
   navigation.open=false;
   byId('modalBody').innerHTML=html;
   if(!dialog.open)dialog.showModal();
 }
-const oddsTable=FUSION_ODDS.map((row,gap)=>'<tr><th scope="row">'+(gap===3?'3단계 이상':gap===0?'같은 등급':gap+'단계 차이')+
+function showReadyRewardOffer() {
+  if(promotionTargets||rewardOffer.open||pendingBossCoin||bossRewardAt!==null&&gameTime<bossRewardAt)return;
+  bossRewardAt=null;
+  showRewardOffer();
+}
+
+function showRewardOffer() {
+  const stage=currentStage().number-1;
+  navigation.open=false;
+  rewardOptions.classList.add('reward-revealing');
+  byId('rewardOfferTitle').textContent=stage+'스테이지 클리어';
+  const prompt=byId('rewardOfferPrompt');
+  prompt.textContent='보상 카드를 공개하는 중…';
+  rewardOptions.innerHTML=state.cardOffer.map(id=>{
+    const card=CARDS[id];
+    const rows=offerEffectRows(card,stage);
+    return '<button type="button" class="reward-option" data-card="'+id+'" data-type="'+card.type+'" disabled>'+
+      '<strong class="reward-option-title">'+card.name+'</strong>'+
+      '<span class="reward-option-art"><img src="'+card.art+'" alt="" width="256" height="256"></span>'+
+      '<span class="reward-option-effects">'+rows.map(([label,value,note])=>
+        '<span class="reward-effect"><span>'+label+'</span><b>'+value+'</b>'+
+        (note?'<span class="reward-effect-note">'+note+'</span>':'')+'</span>',
+      ).join('')+'</span><span class="reward-card-back" aria-hidden="true"><span></span></span></button>';
+  }).join('');
+  if(!rewardOffer.open)rewardOffer.showModal();
+  const lastCard=rewardOptions.lastElementChild;
+  const lastFlip=lastCard?.lastElementChild.getAnimations().find(animation=>animation.animationName==='reward-card-back');
+  const reveal=lastFlip?.finished??new Promise(resolve=>setTimeout(resolve,2000));
+  reveal.then(()=>{
+    if(!rewardOffer.open||!state.cardOffer||rewardOptions.lastElementChild!==lastCard)return;
+    rewardOptions.classList.remove('reward-revealing');
+    for(const button of rewardOptions.children)button.disabled=false;
+    prompt.textContent='세 장 중 한 장을 선택하세요.';
+  }).catch(()=>{});
+}
+
+function setPromotionTargets(targets) {
+  promotionTargets=targets;
+  const active=Boolean(targets);
+  document.body.classList.toggle('choosing-promotion',active);
+  promotionPrompt.hidden=!active;
+  for(const region of promotionLockedRegions)region.inert=active;
+}
+
+function beginPromotion() {
+  if(!state.cardOffer?.includes(PROMOTION_CARD_ID))return false;
+  const targets=promoteTargets(state.board,PROMOTION_CARD_ID,MAX_GRADE);
+  if(!targets.length)return false;
+  selected=null;
+  navigation.open=false;
+  closeScoutDetails();
+  rewardOffer.close();
+  setPromotionTargets(new Set(targets));
+  updateControls();
+  save();
+  cells[targets[0]].focus({preventScroll:true});
+  return true;
+}
+
+function finishRewardPresentation() {
+  if(state.buildUnlockPending)showBuildUnlock();
+  else byId('launch').focus({preventScroll:true});
+}
+
+function stopPromotionReveal() {
+  if(!promotionReveal)return;
+  clearTimeout(promotionReveal.timer);
+  promotionReveal.effect.remove();
+  promotionReveal=null;
+}
+
+function playPromotionReveal(index,previousRarity,rarity) {
+  const previous=grade(previousRarity),current=grade(rarity);
+  const effect=document.createElement('div');
+  effect.className='promotion-reveal';
+  effect.style.setProperty('--promotion-color',current.color);
+  effect.style.setProperty('--promotion-duration',PROMOTION_REVEAL_MS+'ms');
+  const label=document.createElement('span');
+  label.className='promotion-result';
+  label.setAttribute('role','status');
+  effect.append(label);
+  cells[index].parentElement.append(effect);
+  label.textContent=title(state.board[index])+' · '+previous.name+' → '+current.name;
+  const timer=setTimeout(()=>{
+    stopPromotionReveal();
+    updateControls();
+    finishRewardPresentation();
+  },PROMOTION_REVEAL_MS);
+  promotionReveal={effect,timer};
+}
+
+function claimReward(id,target) {
+  if(rewardOptions.classList.contains('reward-revealing'))return;
+  const next=selectReward(state,id,target);
+  if(!next)return;
+  const previousBoard=state.board;
+  const promoted=id===SURPRISE_PROMOTION_CARD_ID?
+    next.board.findIndex((tower,index)=>tower&&tower.rarity>previousBoard[index]?.rarity):-1;
+  state=next;
+  selected=null;
+  setPromotionTargets(null);
+  save();
+  rewardOffer.close();
+  if(promoted>=0)playPromotionReveal(promoted,previousBoard[promoted].rarity,state.board[promoted].rarity);
+  update();
+  if(promoted<0)finishRewardPresentation();
+}
+function showBuildUnlock() {
+  byId('buildUnlockPrice').textContent=baseBuildPrice(state)+'G';
+  if(!buildUnlock.open)buildUnlock.showModal();
+}
+buildUnlock.addEventListener('cancel',event=>event.preventDefault());
+byId('confirmBuildUnlock').onclick=()=>{
+  delete state.buildUnlockPending;
+  save();
+  buildUnlock.close();
+  updateControls();
+  buyTower.focus({preventScroll:true});
+};
+rewardOffer.addEventListener('cancel',event=>event.preventDefault());
+rewardOptions.addEventListener('click',event=>{
+  const choice=event.target.closest('[data-card]');
+  if(!choice||choice.disabled)return;
+  const id=Number(choice.dataset.card);
+  if(id===PROMOTION_CARD_ID)beginPromotion();
+  else claimReward(id);
+});
+
+function showEffects() {
+  const effects=cardEffects(state);
+  const allKeys=new Set(state.cards.flatMap(({id})=>Object.keys(CARDS[id].effects??{})));
+  const persistent=[...allKeys].map(key=>{
+    const sources=state.cards.filter(({id})=>Object.hasOwn(CARDS[id].effects??{},key));
+    return '<details><summary>'+effectText(key,effects[key]??0)+'</summary><ul>'+
+      sources.map(({id})=>'<li>'+CARDS[id].name+' · '+effectText(key,CARDS[id].effects[key])+'</li>').join('')+
+      '</ul></details>';
+  }).join('');
+  const temporary=state.cards.filter(({id})=>remaining(state,id)).map(({id,stage})=>{
+    const {label,unit,stage:oneStage}=TEMPORARY[id];
+    return '<li><strong>'+CARDS[id].name+'</strong><span>'+label+' · '+remaining(state,id)+unit+' 남음'+
+      (oneStage?' · '+(stage+1)+'스테이지 한정':'')+'</span></li>';
+  }).join('');
+  return '<section><h3>지속 효과</h3>'+(persistent||'<p>적용 중인 지속 효과가 없습니다.</p>')+'</section>'+
+    '<section><h3>일시 효과</h3>'+(temporary?'<ul class="reward-list">'+temporary+'</ul>':
+      '<p>남은 일시 효과가 없습니다.</p>')+'</section>';
+}
+
+function showHistory() {
+  if(!state.cards.length)return '<p>아직 선택한 카드가 없습니다.</p>';
+  return '<ol class="reward-history">'+state.cards.map(({id,stage,result})=>{
+    const card=CARDS[id];
+    const active=remaining(state,id);
+    const status=card.effects?'적용 중':TEMPORARY[id]?
+      (active?'사용 가능':Object.hasOwn(state.cardUses,id)?'사용 완료':'만료'):'지급 완료';
+    const when=stage===0?'1스테이지 시작 전':stage+'스테이지 클리어 후';
+    return '<li><img src="'+card.art+'" alt="" width="54" height="54"><div><small>'+when+
+      ' · '+status+'</small><strong>'+card.name+'</strong><span>'+
+      (result??cardLines(card,stage).join(' · '))+'</span></div></li>';
+  }).join('')+'</ol>';
+}
+function setRewardTab(history) {
+  effectTab.setAttribute('aria-pressed',String(!history));
+  historyTab.setAttribute('aria-pressed',String(history));
+  byId('rewardLogBody').innerHTML=history?showHistory():showEffects();
+  byId('rewardLogBody').scrollTop=0;
+}
+function showRewardLog() {
+  navigation.open=false;
+  closeScoutDetails();
+  setRewardTab(false);
+  if(!rewardLog.open)rewardLog.showModal();
+}
+openCards.onclick=showRewardLog;
+effectTab.onclick=()=>setRewardTab(false);
+historyTab.onclick=()=>setRewardTab(true);
+
+const oddsTable=FUSION_ODDS.map((row,gap)=>'<tr><th scope="row">'+(gap===3?'3등급 이상':gap===0?'같은 등급':gap+'등급 차이')+
   '</th>'+[0,-1,-2,1].map(change=>'<td>'+(row.find(([delta])=>delta===change)?.[1]??0)+'%</td>').join('')+'</tr>').join('');
-const towerName=(type,tier)=>title({type,tier});
-const elementalRows=ELEMENT_TYPES.map(type=>'<li>'+towerName(type,2)+' · '+TOWERS[type].damageType+' / '+TOWERS[type].attribute+'</li>').join('');
-byId('help').onclick=()=>openModal('<h2>포탑 합성</h2>'+
-  '<p>출격하면 왼쪽 입구에서 나온 적이 컨베이어를 타고 왼쪽 출구까지 이동합니다. 모든 적은 같은 기본 속도로 이동하며, 냉기에 맞은 적은 잠시 느려집니다. 포탑을 선택하면 사거리에 든 구간이 밝아집니다.</p>'+
-  '<p>포탑을 같은 단계의 포탑 위로 드래그하거나 순서대로 누르면 합성합니다. 건설한 포탑은 위치가 고정됩니다. 합성한 포탑은 대상 칸에 남습니다.</p>'+
-  '<p>출격하면 해당 스테이지의 웨이브가 3초 간격으로 이어집니다. 전투와 다음 웨이브 대기 중에도 타워를 건설·합성·판매할 수 있습니다. 되돌리기는 출격 전 가장 최근 행동에만 쓸 수 있습니다.</p>'+
-  '<p>화살탑 두 개를 합치면 2단계 포탑 5종 중 하나가 각각 20% 확률로 나옵니다.</p><ul>'+elementalRows+
-  '</ul><p>3~'+MAX_TIER+'단계는 재료 속성의 누적 비중으로 결정됩니다. 가장 많은 두 속성이 공격 방식에 반영되며, 동률이면 놓는 대상 포탑의 속성을 우선합니다. 한 속성만 있으면 두 순위에 모두 적용됩니다.</p>'+
-  '<p>등급은 두 재료 중 높은 쪽을 기준으로 별도 판정합니다. 되돌려도 같은 순번의 판정은 유지됩니다.</p>'+
-  '<table class="fusion-odds"><thead><tr><th>등급 차이</th><th>유지</th><th>−1</th><th>−2</th><th>+1</th></tr></thead><tbody>'+oddsTable+
-  '</tbody></table><p>포탑을 누르면 상세 스펙과 판매가를 확인할 수 있습니다. 타워 건설을 누른 뒤 빈칸을 선택하면 미리 볼 수 있습니다. 미리보기는 끌어서 옮길 수 있으며, 같은 칸을 한 번 더 누르면 건설됩니다.</p><p>시작 골드 '+STARTING_GOLD+' · 웨이브 클리어 기본 '+CLEAR_GOLD+' · 처치 즉시 '+DEFEAT_GOLD+' 골드를 받습니다.</p>');
+byId('help').onclick=()=>openModal('<h2>포탑 합성</h2><ul class="fusion-rules">'+
+  '<li>같은 단계의 포탑으로 드래그하면 합성합니다. 1~4단계는 한 단계 올라갑니다.</li>'+
+  '<li>화살탑 두 기를 합치면 2단계 포탑 5종 중 하나가 나옵니다. 각각 20%입니다.</li>'+
+  '<li>3~'+MAX_TIER+'단계는 계보의 2단계 재료로 속성을 정합니다. 동률이면 대상 칸의 계보를 우선합니다.</li>'+
+  '<li>5단계 합성은 5단계로 유지합니다. 재료는 적은 속성부터 덜어 8개를 남기고, 등급은 유지되거나 상승합니다. 신화는 5단계 합성에 사용할 수 없습니다.</li>'+
+  '</ul><details class="fusion-details"><summary>합성 등급 확률</summary>'+
+  '<p>높은 재료 등급을 기준으로 판정합니다. 5단계는 아래 표의 하락 확률도 등급 유지에 합산합니다.</p>'+
+  '<table class="fusion-odds"><thead><tr><th scope="col">등급 차이</th><th scope="col">유지</th>'+
+  '<th scope="col">−1</th><th scope="col">−2</th><th scope="col">+1</th></tr></thead><tbody>'+oddsTable+
+  '</tbody></table></details>');
 byId('home').onclick=()=>resetView(newGame());
-navigation.querySelector('a').addEventListener('click',()=>{navigation.open=false;});
+navigation.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>{navigation.open=false;}));
 document.addEventListener('pointerdown',event=>{
   if(navigation.open&&!navigation.contains(event.target))navigation.open=false;
 });
@@ -448,41 +1138,142 @@ navigation.addEventListener('keydown',event=>{
 });
 function resetView(next) {
   if(gesture)finishGesture({pointerId:gesture.id},false);
+  clearTowerActions();
+  stopLossScene();
+  stopPromotionReveal();
+  setPromotionTargets(null);
   battle=null;
   combatTime=0;
   nextWaveIn=null;
   waveAnnouncement.hidden=true;
   navigation.open=false;
   if(dialog.open)dialog.close();
+  if(rewardLog.open)rewardLog.close();
+  if(rewardOffer.open)rewardOffer.close();
+  if(buildUnlock.open)buildUnlock.close();
+  if(shopDialog.open)shopDialog.close();
+  if(missionDialog.open)missionDialog.close();
+  showMissionNotice('');
+  setFlowSelection(false);
   state=next;
-  undoSnapshot=null;
+  paused=false;
+  if(pauseDialog.open)pauseDialog.close();
   selected=null;
-  placingTower=false;
-  previewCell=null;
+  clearBuildMode();
   effects=[];
   shotVisualIndex.clear();
   gate.classList.remove('flash');
+  pendingBossCoin=null;
+  bossRewardAt=null;
   save();
-  showGoldReward(0);
+  goldEffects.clear();
+  for(const effect of cellsLayer.querySelectorAll('.fusion-effect'))effect.remove();
+  pendingResult=null;
   update();
+  if(state.cardOffer)showRewardOffer();
+  else if(state.buildUnlockPending)showBuildUnlock();
 }
 function showResult(reward) {
   const stage=currentStage();
-  const position='스테이지 '+stage.number+' / '+stage.count+' · ';
-  const board=state.board.map(t=>'<div>'+ (t?towerArtMarkup(t)+'<span class="grade" style="--grade:'+
-    grade(t.rarity).color+'">'+t.tier+'단계 · '+grade(t.rarity).name+'</span>':'')+'</div>').join('');
-  const retry=state.outcome==='loss'&&state.checkpoint?'스테이지 '+stage.number+' 다시 도전':'처음부터 다시 도전';
-  openModal('<h2>'+(state.outcome==='win'?'요새 방어 성공':'성문 함락')+'</h2><p>'+position+stage.wave+' / '+stage.size+
-    '웨이브 · 남은 성문 체력 '+state.hp+' / 5 · '+state.gold+' 골드</p>'+(reward?'<p>'+reward+'</p>':'')+'<div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
-    '<div class="modal-options"><button data-action="retry">'+retry+
-    '</button></div>');
+  const board=state.board.map((tower,index)=>{
+    if(!tower)return '<div aria-hidden="true"></div>';
+    const rarity=grade(tower.rarity);
+    return '<button type="button" class="result-tower" data-result-tower="'+index+'" style="--grade:'+rarity.color+
+      '" aria-expanded="false" aria-controls="resultTowerDetails" aria-label="'+towerLabel(tower)+'">'+
+      towerArtMarkup(tower)+'<span class="result-tier" aria-hidden="true">'+tower.tier+'</span></button>';
+  }).join('');
+  const failure={'escort-escaped':'선행 몬스터 놓침 · 보스 미등장','boss-escaped':'보스가 출구를 통과했어요.'}[state.failure];
+  const won=state.outcome==='win';
+  const heading=won?'요새 방어 성공':'패배';
+  openModal('<div class="result-panel"><h2>'+heading+'</h2><dl class="result-stats">'+
+    '<div><dt>스테이지</dt><dd>'+stage.number+'<small>/'+stage.count+'</small></dd></div>'+
+    '<div><dt>웨이브</dt><dd>'+stage.wave+'<small>/'+stage.size+'</small></dd></div>'+
+    '<div><dt>성문</dt><dd><span class="result-heart" aria-hidden="true">♥</span>'+state.hp+'<small> / '+GATE_MAX_HP+'</small></dd></div>'+
+    '<div><dt>골드</dt><dd><span class="result-coin" aria-hidden="true"></span>'+state.gold.toLocaleString('ko-KR')+'</dd></div></dl>'+
+    (failure?'<p class="result-note">'+failure+'</p>':'')+
+    (reward?'<p class="result-note">클리어 보상 <strong>+'+reward.toLocaleString('ko-KR')+'G</strong></p>':'')+
+    '<div class="result-grid" aria-label="최종 4×4 배치">'+board+'</div>'+
+    '<section id="resultTowerDetails" class="tower-details" aria-label="선택한 포탑" hidden></section>'+
+    '<div class="result-actions">'+(won?'<button type="button" class="reward-hud" data-action="cards" aria-label="선택한 카드 '+state.cards.length+'장"><span aria-hidden="true"></span>카드 '+state.cards.length+'</button>':'')+
+    '<button type="button" class="launch" data-action="restart">'+(won?'처음부터 재도전':'처음부터 시작하기')+
+    '</button></div></div>');
 }
+function closeResultTowerDetails(){
+  const panel=byId('resultTowerDetails');
+  if(!panel||panel.hidden)return false;
+  panel.hidden=true;
+  byId('modalBody').querySelector('[data-result-tower][aria-expanded="true"]')?.setAttribute('aria-expanded','false');
+  return true;
+}
+
 byId('modalBody').addEventListener('click',event=>{
-  if(event.target.closest('[data-action="retry"]'))resetView(retryGame(state));
+  const panel=byId('resultTowerDetails');
+  const tile=event.target.closest('[data-result-tower]');
+  if(panel&&tile){
+    const wasExpanded=tile.getAttribute('aria-expanded')==='true';
+    closeResultTowerDetails();
+    if(!wasExpanded){
+      const tower=state.board[Number(tile.dataset.resultTower)];
+      panel.innerHTML=towerDetailsMarkup(tower);
+      panel.style.setProperty('--grade',grade(tower.rarity).color);
+      panel.hidden=false;
+      tile.setAttribute('aria-expanded','true');
+      positionTowerDetails(panel,tile);
+    }
+    return;
+  }
+  if(panel&&!panel.contains(event.target))closeResultTowerDetails();
+  if(event.target.closest('[data-action="cards"]'))showRewardLog();
+  if(event.target.closest('[data-action="restart"]'))resetView(newGame());
 });
-document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();});
-byId('arrowCost').textContent=ARROW_PRICE+' 골드';
+dialog.addEventListener('cancel',event=>{
+  if(closeResultTowerDetails())event.preventDefault();
+});
+window.addEventListener('resize',()=>{
+  const tile=byId('modalBody').querySelector('[data-result-tower][aria-expanded="true"]');
+  if(tile)positionTowerDetails(byId('resultTowerDetails'),tile);
+});
+pauseButton.onclick=pauseGame;
+pauseDialog.addEventListener('cancel',event=>event.preventDefault());
+resumeButton.onclick=()=>{
+  paused=false;
+  invalidateBoard();
+  lastFrame=performance.now();
+  updateControls();
+  pauseDialog.close();
+  document.body.classList.remove('game-paused');
+  pauseButton.focus({preventScroll:true});
+};
+function restoreVisibleBoard(){
+  invalidateBoard();
+  lastFrame=performance.now();
+  showPauseDialog();
+}
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)pauseGame();
+  else restoreVisibleBoard();
+});
+window.addEventListener('pagehide',pauseGame);
+window.addEventListener('pageshow',restoreVisibleBoard);
+
+
+if(battle&&!battle.missionOnly&&battle.time<1.5){
+  waveAnnouncement.textContent='WAVE '+currentStage().wave;
+  waveAnnouncement.hidden=false;
+}
+if(Array.isArray(resumed?.towerActions))startTowerActions(resumed.towerActions.filter(Boolean));
+else if(resumed?.towerAction)startTowerActions([resumed.towerAction]);
+const resumedPromotion=resumed?.choosingPromotion&&beginPromotion();
 save();
 update();
+if(document.hidden)pauseGame();
+else showPauseDialog();
+if(state.cardOffer&&!resumedPromotion)showReadyRewardOffer();
+else if(state.buildUnlockPending)showBuildUnlock();
 requestAnimationFrame(tick);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error=>console.warn('오프라인 캐시 등록 실패',error));
+const applyGameUpdate=watchGameUpdates(()=>(
+  (!stageRunning()||paused&&pauseDialog.open)&&!placingTower&&!gesture&&!pendingTowerActions.size&&!pendingResult&&!promotionReveal&&
+  !state.cardOffer&&!navigation.open&&scoutDetails.hidden&&flowTargets.hidden&&
+  !document.querySelector('dialog[open]:not(#pauseDialog)')
+),save);

@@ -5,15 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14201c">
 <title>포탑 도감 · Tiny Fortress</title>
-<link rel="icon" href="./art/icon-192.png?v=0.4.33">
-<link rel="stylesheet" href="./catalog.css?v=0.4.33">
-<link rel="stylesheet" href="./tower-art.css?v=0.4.33">
+<link rel="icon" href="./art/icon-192.png?v=0.11.20">
+<link rel="stylesheet" href="./catalog.css?v=0.11.20">
+<link rel="stylesheet" href="./tower-art.css?v=0.11.20">
 </head>
 <body>
 <main class="catalog">
   <header class="catalog-top">
     <div><p>Tiny Fortress</p><h1>포탑 도감</h1></div>
-    <a href="./">게임 열기</a>
+    <nav class="catalog-links" aria-label="페이지 이동">
+      <a href="./monsters.html">몬스터 도감</a>
+      <a href="./">게임으로</a>
+    </nav>
   </header>
   <nav class="tiers" aria-label="포탑 단계" id="tiers"></nav>
   <section aria-labelledby="heading">
@@ -34,6 +37,6 @@
     <dl id="towerStats"></dl>
   </div>
 </dialog>
-<script type="module" src="./catalog.mjs?v=0.4.33"></script>
+<script type="module" src="./catalog.mjs?v=0.11.20"></script>
 </body>
 </html>
