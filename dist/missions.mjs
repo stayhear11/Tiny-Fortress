@@ -7,10 +7,13 @@ export const MISSIONS=[
   ['매우 어려움','잿불 비룡',2000,7200,27,76,'#ff9d73'],
   ['헬','심연의 흑기사',3000,14500,40,76,'#ee785f'],
   ['악몽','별을 삼키는 용',5000,28000,50,80,'#d6aafb'],
-].map(([difficulty,name,gold,hp,defense,size,color],index)=>({
+  ['절망','프로스트 드래곤',8000,60000,100,100,'#8cdef8',{frost:65},'missions/8.svg'],
+].map(([difficulty,name,gold,hp,defense,size,color,elementalResistancePct={},art],index)=>({
   id:'mission-'+(index+1),difficulty,name,gold,hp,defense,size,color,
-  art:'missions/'+(index+1),role:'boss',gateDamage:3,elementalResistancePct:{},
+  art:art??'missions/'+(index+1),role:'boss',gateDamage:3,elementalResistancePct,
 }));
+
+export const enemySpritePath=art=>'./art/'+art+(art.endsWith('.svg')?'':'.webp');
 
 const byId=new Map(MISSIONS.map(mission=>[mission.id,mission]));
 export const missionById=id=>byId.get(id);

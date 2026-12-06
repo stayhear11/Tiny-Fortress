@@ -1,6 +1,6 @@
-importScripts('./version.js?v=0.15.3');
+importScripts('./version.js?v=0.16.0');
 
-importScripts('./tier-six-art-cache.js?v=0.15.3');
+importScripts('./tier-six-art-cache.js?v=0.16.0');
 const CACHE_PREFIX='one-tile-fortress-';
 const CACHE=CACHE_PREFIX+GAME_VERSION;
 const CATALOGS=['./towers','./monsters','./cards'];
@@ -9,6 +9,7 @@ const ASSETS=['./','./tier-six-art.mjs?v='+GAME_VERSION,'./tier-six-art-cache.js
   ...['bow','cannon','frost','lightning','flame'].map(type=>'./art/'+type+'.webp'),
   './missions.mjs?v='+GAME_VERSION,
   ...Array.from({length:7},(_,index)=>'./art/missions/'+(index+1)+'.webp'),
+  './art/missions/8.svg',
   ...Array.from({length:75},(_,index)=>'./art/monsters/'+(Math.floor(index/5)+1)+'-'+(index%5+1)+'.webp'),
   './art/towers/rapid-cannon-fx.webp','./art/towers/action-parts.webp',
   ...[3,4,5].map(tier=>'./art/towers/rapid-cannon-t0'+tier+'-head.webp'),

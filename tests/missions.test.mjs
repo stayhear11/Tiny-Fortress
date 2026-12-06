@@ -3,8 +3,8 @@ import test from 'node:test';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {finishMissionBattle,launchMission,newGame,restoreGame,retryGame,startBattle,step} from '../dist/engine.mjs';
 import {ROAD_LENGTH} from '../dist/map.mjs';
-import {MISSIONS,MISSION_COOLDOWN_MS,activeMission,advanceMissionClock,missionStageActive,missionStatus,restoreMissionClears} from '../dist/missions.mjs';
-import {CAMPAIGN} from '../dist/stages.mjs';
+import {MISSIONS,MISSION_COOLDOWN_MS,enemySpritePath,activeMission,advanceMissionClock,missionStageActive,missionStatus,restoreMissionClears} from '../dist/missions.mjs';
+import {CAMPAIGN,ENEMIES} from '../dist/stages.mjs';
 
 test('mission difficulties unlock in order with independent play-time cooldowns',()=>{
   const state=newGame();
@@ -109,4 +109,34 @@ test('mission cooldown completion is reported once when the play clock crosses i
   assert.deepEqual(advanceMissionClock(state,1),[]);
   assert.deepEqual(advanceMissionClock(state,1999),[second]);
   assert.deepEqual(advanceMissionClock(restoreGame(state),1000),[]);
+});
+
+
+test('despair unlocks after nightmare, uses its own sprite and preserves existing clear records',()=>{
+  assert.equal(MISSIONS.length,8);
+  const nightmare=MISSIONS[6],despair=MISSIONS[7];
+  assert.equal(nightmare.difficulty,'악몽');
+  assert.equal(despair.id,'mission-8');
+  assert.equal(despair.difficulty,'절망');
+  assert.equal(despair.name,'프로스트 드래곤');
+  assert.equal(despair.hp,60000);
+  assert.equal(despair.defense,100);
+  assert.equal(despair.gold,8000);
+  assert.deepEqual(despair.elementalResistancePct,{frost:65});
+  assert.equal(enemySpritePath(nightmare.art),'./art/missions/7.webp');
+  assert.equal(enemySpritePath(despair.art),'./art/missions/8.svg');
+  assert.equal(ENEMIES[despair.id].hp,despair.hp);
+  const state=newGame();
+  assert.equal(missionStatus(state,despair.id).locked,true);
+  assert.equal(launchMission(state,null,despair.id,2),null);
+  state.missionClears[nightmare.id]=1000;
+  const restored=restoreGame(state);
+  assert.equal(missionStatus(restored,despair.id).locked,false);
+  assert.ok(launchMission(restored,null,despair.id,2));
+  restored.missionClears[despair.id]=1000;
+  restored.missionPlayTime=1000+MISSION_COOLDOWN_MS-1;
+  assert.equal(missionStatus(restored,despair.id).remaining,1);
+  assert.equal(launchMission(restored,null,despair.id,2),null);
+  restored.missionPlayTime++;
+  assert.ok(launchMission(restored,null,despair.id,2));
 });
