@@ -1,16 +1,16 @@
-import {watchGameUpdates} from './client-update.mjs?v=0.13.0';
-import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.13.0';
-import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
-  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,activateRollback,advanceRollback,rollbackMotionTime,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.13.0';
-import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.13.0';
-import {CAMPAIGN} from './stages.mjs?v=0.13.0';
-import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.13.0';
-import {createBoard} from './board.mjs?v=0.13.0';
-import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.13.0';
-import {createGoldEffects} from './gold-effects.mjs?v=0.13.0';
-import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.13.0';
-import {flowEntries,towerFacing} from './map.mjs?v=0.13.0';
-import {towerArtMarkup} from './tower-art.mjs?v=0.13.0';
+import {watchGameUpdates} from './client-update.mjs?v=0.14.0';
+import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.14.0';
+import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,GRADE_FUSION_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,evolutionBlueprint,fusionOutcomes,buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
+  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,activateRollback,advanceRollback,rollbackMotionTime,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.14.0';
+import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.14.0';
+import {CAMPAIGN} from './stages.mjs?v=0.14.0';
+import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.14.0';
+import {createBoard} from './board.mjs?v=0.14.0';
+import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.14.0';
+import {createGoldEffects} from './gold-effects.mjs?v=0.14.0';
+import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.14.0';
+import {flowEntries,towerFacing} from './map.mjs?v=0.14.0';
+import {towerArtMarkup} from './tower-art.mjs?v=0.14.0';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), towerPanel=byId('towerDetails'), lossScene=byId('lossScene');
@@ -463,12 +463,13 @@ document.addEventListener('keydown',event=>{
 });
 function fusionPreview(a,b) {
   const {types}=fusionBlueprint(a,b);
-  const tier=Math.min(a.tier+1,MAX_TIER);
+  const tier=Math.min(a.tier+1,GRADE_FUSION_TIER);
   const result=types.length===1?title({type:types[0],tier}):'무작위 포탑 · 5종 각 20%';
   const totals=new Map();
-  for(const {rarity,percent} of fusionOutcomes(a.rarity,b.rarity,a.tier===MAX_TIER)) totals.set(rarity,(totals.get(rarity)??0)+percent);
+  for(const {rarity,percent} of fusionOutcomes(a.rarity,b.rarity,a.tier===GRADE_FUSION_TIER)) totals.set(rarity,(totals.get(rarity)??0)+percent);
   const grades=[...totals].sort(([a],[b])=>a-b).map(([rarity,percent])=>grade(rarity).name+' '+percent+'%');
-  return result+' · '+tier+'단계 · '+grades.join(' / ');
+  const evolution=evolutionBlueprint(a,b);
+  return result+' · '+tier+'단계 · '+grades.join(' / ')+(evolution?' / 6단계 '+title({type:evolution.type,tier:6})+' 진화 가능':'');
 }
 function towerDetailsMarkup(tower) {
   const stats=towerStats(tower,cardEffects(state));
@@ -489,7 +490,7 @@ function towerDetailsMarkup(tower) {
     '<dl><div><dt>타격당 피해</dt><dd>'+Number(stats.damage.toFixed(1))+'</dd></div>'+
     '<div><dt>'+(stats.pattern?'공격 주기':'공격 간격')+'</dt><dd>'+stats.cooldown.toFixed(2)+'초</dd></div>'+
     '<div><dt>사거리</dt><dd>'+stats.range.toFixed(2)+'칸</dd></div></dl>'+
-    '<p class="tower-attack-stats">'+summary.join(' · ')+'</p>';
+    '<p class="tower-attack-stats">'+(tower.tier===6?TOWERS[tower.type].description:summary.join(' · '))+'</p>';
 }
 
 function positionTowerDetails(panel,anchor) {
@@ -690,7 +691,7 @@ function startTowerActions(actions) {
       !Number.isFinite(elapsed)||elapsed<0||elapsed>=TOWER_ACTION_MS)continue;
     if(kind==='fusion'){
       if(!Number.isInteger(target)||target===source||actionCells.has(target)||
-        !canFuse(tower,state.board[target]))continue;
+        (!canFuse(tower,state.board[target])||action.evolve&&!evolutionBlueprint(tower,state.board[target])))continue;
       actionCells.add(target);
     }else if(kind!=='sale'&&kind!=='build')continue;
     action.aim??=battle?.towers.find(tower=>tower.cell===source)?.aim??towerFacing(source);
@@ -716,9 +717,25 @@ function startTowerActions(actions) {
   save();
 }
 
+const evolutionDialog=byId('evolutionDialog');
+let evolutionChoice=null;
 function applyFusion(source,target) {
-  startTowerActions([{kind:'fusion',source,target,elapsed:0}]);
+ const incoming=state.board[source],destination=state.board[target],choice=evolutionBlueprint(incoming,destination);
+ if(!choice){startTowerActions([{kind:'fusion',source,target,elapsed:0}]);return;}
+ evolutionChoice={source,target,incoming,destination};
+ byId('evolutionPreview').textContent=title({type:choice.type,tier:6})+' · '+TOWERS[choice.type].description;
+ evolutionDialog.showModal();
+ updateControls();
 }
+evolutionDialog.addEventListener('close',()=>{evolutionChoice=null;updateControls();});
+evolutionDialog.addEventListener('click',event=>{
+ const choice=event.target.closest('[data-fusion-choice]');
+ if(!choice||!evolutionChoice)return;
+ const {source,target,incoming,destination}=evolutionChoice;
+ evolutionChoice=null;evolutionDialog.close();
+ if(paused||!canEditBoard()||state.board[source]!==incoming||state.board[target]!==destination||actionCells.has(source)||actionCells.has(target))return;
+ startTowerActions([{kind:'fusion',source,target,elapsed:0,evolve:choice.dataset.fusionChoice==='evolve'}]);
+});
 
 function applySale(source) {
   startTowerActions([{kind:'sale',source,elapsed:0}]);
@@ -751,7 +768,7 @@ function advanceTowerActions(dt) {
       if(kind==='fusion'){
         const previousBest=Math.max(action.releasedTower.rarity,actionBoard[target].rarity);
         const board=fuseTowers(actionBoard,source,target,{
-          roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),
+          roll:mergeRoll(state.seed,state.merges),typeRoll:mergeRoll(state.seed^0x3c6ef372,state.merges),evolve:action.evolve===true,
         });
         board[source]=currentTower;
         commitBoard({...state,board,merges:state.merges+1});
@@ -852,6 +869,7 @@ function finishBattle() {
   if(state.outcome)nextWaveIn=null;
   else if(!missionOnly&&!state.intermission)nextWaveIn=WAVE_BREAK_SECONDS;
   if(state.outcome||state.cardOffer){
+    if(evolutionDialog.open)evolutionDialog.close();
     if(shopDialog.open)shopDialog.close();
     if(missionDialog.open)missionDialog.close();
     if(gesture)finishGesture({pointerId:gesture.id},false);
@@ -1136,7 +1154,7 @@ byId('help').onclick=()=>openModal('<h2>포탑 합성</h2><ul class="fusion-rule
   '<li>같은 단계의 포탑으로 드래그하면 합성합니다. 1~4단계는 한 단계 올라갑니다.</li>'+
   '<li>화살탑 두 기를 합치면 2단계 포탑 5종 중 하나가 나옵니다. 각각 20%입니다.</li>'+
   '<li>3~'+MAX_TIER+'단계는 계보의 2단계 재료로 속성을 정합니다. 동률이면 대상 칸의 계보를 우선합니다.</li>'+
-  '<li>5단계 합성은 5단계로 유지합니다. 재료는 적은 속성부터 덜어 8개를 남기고, 등급은 유지되거나 상승합니다. 신화도 같은 단계의 타워와 합성할 수 있으며 5단계 신화는 등급이 유지됩니다.</li>'+
+  '<li>5단계 등급 합성은 5단계 유지, 지원 조합은 6단계 진화를 선택할 수 있습니다. 6단계끼리는 합성할 수 없습니다. 재료는 적은 속성부터 덜어 8개를 남기고, 등급은 유지되거나 상승합니다. 신화도 같은 단계의 타워와 합성할 수 있으며 5단계 신화는 등급이 유지됩니다.</li>'+
   '</ul><details class="fusion-details"><summary>합성 등급 확률</summary>'+
   '<p>높은 재료 등급을 기준으로 판정합니다. 5단계는 아래 표의 하락 확률도 등급 유지에 합산합니다.</p>'+
   '<table class="fusion-odds"><thead><tr><th scope="col">등급 차이</th><th scope="col">유지</th>'+
@@ -1163,6 +1181,7 @@ function resetView(next) {
   nextWaveIn=null;
   waveAnnouncement.hidden=true;
   navigation.open=false;
+  if(evolutionDialog.open)evolutionDialog.close();
   if(dialog.open)dialog.close();
   if(rewardLog.open)rewardLog.close();
   if(rewardOffer.open)rewardOffer.close();

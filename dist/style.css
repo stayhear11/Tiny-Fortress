@@ -389,3 +389,5 @@ dialog:has(.fusion-details){max-height:calc(100dvh - 36px);overflow:auto}
   80%{transform:translate(2px,-1px)}
 }
 @media(prefers-reduced-motion:reduce){.boss-quake{animation:none}}
+
+.evolution-dialog{max-height:80dvh;overflow:auto;margin:auto;padding:18px}.evolution-options{display:grid;gap:8px;margin:12px 0}.evolution-options button,.evolution-dialog form button{min-height:44px;padding:8px;border-radius:8px}.evolution-options [data-fusion-choice="evolve"]{background:#573e80;border:1px solid #c7a9ff;color:#fff}.evolution-note{font-size:12px;color:var(--muted)}.tower-art--ascension-prototype{outline:1px dashed #bba8ff;outline-offset:-2px}

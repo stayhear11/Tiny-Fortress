@@ -1,5 +1,5 @@
-import {FIELD} from './map.mjs?v=0.13.0';
-import {TOWERS} from './towers.mjs?v=0.13.0';
+import {FIELD} from './map.mjs?v=0.14.0';
+import {TOWERS} from './towers.mjs?v=0.14.0';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -65,6 +65,20 @@ function drawFlight(ctx,type,from,to,age) {
 }
 
 export function drawShot(ctx,effect,from,project,age) {
+ if(effect.ascension){
+  const alpha=Math.max(0,1-age/550),p=project(effect),color=TOWERS[effect.type].color;
+  if(!alpha)return;ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor=color;ctx.shadowBlur=12;
+  if(effect.ascension==='sky'){
+   const dx=p.x-from.x,dy=p.y-from.y,l=Math.hypot(dx,dy)||1;
+   ctx.strokeStyle=color;ctx.lineWidth=8*alpha;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(from.x+dx/l*Math.max(l,180),from.y+dy/l*Math.max(l,180));ctx.stroke();ctx.strokeStyle='#e6fff4';ctx.lineWidth=2;ctx.stroke();
+  }else if(effect.ascension==='genesis'){for(const hit of effect.impact)electricArc(ctx,from,project(hit),age);}
+  else{
+   const r=(effect.ascension==='antimatter'?36:20)+age*.055,glow=ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,r);
+   glow.addColorStop(0,'#fff8e8');glow.addColorStop(.35,color);glow.addColorStop(1,'transparent');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
+  }
+  for(const hit of effect.impact)burst(ctx,effect.ascension==='zero'?'frost':effect.ascension==='genesis'?'lightning':'cannon',project(hit),age);
+  ctx.restore();return;
+ }
   if(effect.type==='bow-cannon'){
     drawRapidRound(ctx,effect,from,project,age);
     return;

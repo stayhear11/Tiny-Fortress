@@ -1,4 +1,4 @@
-import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.13.0';
+import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.14.0';
 
 export const ATLAS_GRID=9;
 export const ATLAS_FRAME=160;
@@ -7,7 +7,7 @@ export const TOWER_ART=[
   ...ELEMENT_TYPES.map(type=>({type,tier:2})),
   ...[3,4,5].flatMap(tier=>RANKED_TYPES.map(type=>({type,tier}))),
 ];
-const keyOf=tower=>tower.tier+':'+(TOWERS[tower.type]?.artType??tower.type);
+const keyOf=tower=>(tower.tier===6?5:tower.tier)+':'+(TOWERS[tower.type]?.artType??tower.type);
 const fusionColumns={water:0,steam:1,storm:2,plasma:3};
 const fusionArt=load('./art/elemental-fusion.webp');
 function fusionAppearance(tower){
@@ -1947,7 +1947,7 @@ export function towerArtMarkup(tower){
   const fusion=fusionAppearance(tower);
   const core=fusion?'<i class="tower-fusion-core" style="--fusion-x:'+fusion.column*100/3+
     '%;--fusion-size:'+fusion.scale*100+'%;--fusion-offset:'+fusion.offset*100+'%"></i>':'';
-  return '<span class="tower-art'+extra+'" aria-hidden="true" style="--art-x:'+col*12.5+'%;--art-y:'+row*12.5+'%'+(art?.atlasCols?';--atlas-x:'+art.atlasCol*100/(art.atlasCols-1)+'%':'')+'">'+core+'</span>';
+  return '<span class="tower-art'+extra+(tower.tier===6?' tower-art--ascension-prototype':'')+'" aria-hidden="true" style="--art-x:'+col*12.5+'%;--art-y:'+row*12.5+'%'+(art?.atlasCols?';--atlas-x:'+art.atlasCol*100/(art.atlasCols-1)+'%':'')+'">'+core+'</span>';
 }
 export function towerRecoil(tower,size,age){
   if(towerArtMode(tower)==='fixed'||!Number.isFinite(age)||age<0)return 0;

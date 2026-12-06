@@ -1,5 +1,6 @@
-export const MAX_TIER=5;
-const MAX_FUSION_MATERIALS=2**(MAX_TIER-2);
+export const MAX_TIER=6;
+export const GRADE_FUSION_TIER=5;
+const MAX_FUSION_MATERIALS=8;
 
 const element = (names, damageType, attribute, asset, combat) => ({
   names, damageType, attribute, assets:[asset], ...combat,
@@ -95,6 +96,24 @@ TOWERS['bow-cannon'].names=Array(3).fill('속사기관포');
 TOWERS['bow-cannon'].description='직격탄은 적 방어력 30% 무시 · 마지막 탄은 주변에 폭발 피해';
 TOWERS['cannon-bow'].names=Array(3).fill('철갑 파편포');
 
+export const ASCENSIONS=Object.freeze({'bow-bow':'ascension-sky','cannon-cannon':'ascension-armageddon','frost-frost':'ascension-zero','lightning-lightning':'ascension-genesis','cannon-plasma':'ascension-antimatter'});
+for(const [base,name,special,reach,cooldown,description] of [
+ ['bow-bow','천공 관통포','sky',2.35,1.45,'직선상 모든 적 관통 · 방어력 100% 무시'],
+ ['cannon-cannon','아마겟돈 공성포','armageddon',2.20,2.6,'착탄 후 벨트 양방향 4칸 연쇄 폭발 · 파동당 한 번만 피해'],
+ ['frost-frost','절대영도 코어','zero',1.95,1.7,'절대결빙 3초(보스 1초) · 파쇄 시 주변 서리와 얼음 파편'],
+ ['lightning-lightning','테슬라 제네시스','genesis',2.15,1.55,'2.5칸 내 전격 타워의 공격에 연계 방전 · 0.45초 간격'],
+ ['cannon-plasma','반물질 붕괴포','antimatter',2.1,2.5,'벨트 앞뒤 1.8칸의 적을 최대 0.8칸 끌어당겨 폭발 · 보스 25%'],
+]){
+ const p=TOWERS[base];
+ TOWERS[ASCENSIONS[base]]={names:[name],special,baseType:base,artType:p.artType??base,properties:p.properties,damage:p.damage,cooldown,reach,color:p.color,damageType:p.damageType,attribute:p.attribute,description,resistance:p.resistance??[p.properties[0]],assets:p.assets};
+}
+export function evolutionBlueprint(source,target){
+ if(source?.tier!==5||target?.tier!==5)return null;
+ const destination=materialKinds(target),incoming=materialKinds(source);
+ if(destination.length!==8||incoming.length!==8)return null;
+ const type=ASCENSIONS[composition(destination,incoming)];
+ return type?{type,fusionKinds:[...destination,...incoming]}:null;
+}
 // Each pattern gives the firing sequence, the recharge after it, and its targeting preference.
 const burst=(label,shots,spacing,reload,priority)=>({label,shots,spacing,reload,priority});
 const heavy=(label,windup,reload,priority)=>({label,shots:1,spacing:0,windup,reload,priority});
@@ -211,7 +230,7 @@ function composition(target,source) {
 export function fusionBlueprint(source,target) {
   if(source.tier===1)return {types:ELEMENT_TYPES};
   const destination=materialKinds(target), incoming=materialKinds(source);
-  if(source.tier<MAX_TIER)return {types:[composition(destination,incoming)]};
+  if(source.tier<GRADE_FUSION_TIER)return {types:[composition(destination,incoming)]};
   const fusionKinds=rankMaterials(destination,incoming)
     .flatMap(({type,count})=>Array(count).fill(type)).slice(0,MAX_FUSION_MATERIALS);
   return {types:[composition(fusionKinds,[])],fusionKinds};
@@ -220,9 +239,17 @@ export function fusionBlueprint(source,target) {
 export function restoreTower(tower) {
   if(!tower||!Number.isInteger(tower.tier)||tower.tier<1||tower.tier>MAX_TIER||
     !Object.hasOwn(TOWERS,tower.type))return null;
+  if(tower.tier===6){
+    const kinds=tower.fusionKinds;
+    if(!Array.isArray(kinds)||kinds.length!==16||!kinds.every(k=>ELEMENT_TYPES.includes(k)))return null;
+    const type=ASCENSIONS[composition(kinds.slice(0,8),kinds.slice(8))];
+    if(!type)return null;
+    const {weights,materials,legacyKinds,...saved}=tower;
+    return {...saved,type,fusionKinds:kinds};
+  }
   const {fusionKinds,...original}=tower;
   tower=original;
-  if(tower.tier===MAX_TIER&&Array.isArray(fusionKinds)&&fusionKinds.length===MAX_FUSION_MATERIALS&&
+  if(tower.tier===GRADE_FUSION_TIER&&Array.isArray(fusionKinds)&&fusionKinds.length===MAX_FUSION_MATERIALS&&
     fusionKinds.every(kind=>ELEMENT_TYPES.includes(kind))){
     const {weights,materials,legacyKinds,...saved}=tower;
     return {...saved,type:composition(fusionKinds,[]),fusionKinds};
@@ -254,6 +281,7 @@ function validatedMaterials(tower) {
 }
 
 export function catalogTypes(tier){
+  if(tier===6)return Object.values(ASCENSIONS);
   if(tier===1)return ['arrow'];
   if(tier===2)return ELEMENT_TYPES;
   if(tier===3)return [...new Set(ELEMENT_TYPES.flatMap(a=>ELEMENT_TYPES.map(b=>composition([a],[b]))))];
