@@ -1,15 +1,15 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.3';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.3';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.3';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.3';
-export {ENEMIES} from './stages.mjs?v=0.12.3';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.4';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.4';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.4';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.4';
+export {ENEMIES} from './stages.mjs?v=0.12.4';
 
-import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.3';
-export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.3';
+import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.4';
+export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.4';
 
 export const ARROW_PRICE=100;
-export const MAX_BUILD_TIER=4;
-export const BUILD_UPGRADE_PRICES=Object.freeze({2:500,3:1000,4:2000});
+export const MAX_BUILD_TIER=MAX_TIER;
+export const BUILD_UPGRADE_PRICES=Object.freeze({2:500,3:1000,4:2000,5:4000});
 export const BUILD_TOWER=Object.freeze({type:'arrow',tier:1,rarity:1});
 export const STARTING_GOLD=100;
 export const GATE_MAX_HP=5;
@@ -89,13 +89,20 @@ export function buildTower(state,index) {
   const builds=state.builds??0;
   const board=state.board.slice();
   const roll=mergeRoll(state.seed^0x7f4a7c15,builds);
-  const ingredient=slot=>({type:ELEMENT_TYPES[Math.floor(mergeRoll(state.seed^0x5e2d58a9,builds*4+slot)*ELEMENT_TYPES.length)],tier:2,rarity:2});
+  const ingredient=slot=>({type:ELEMENT_TYPES[Math.floor(mergeRoll(state.seed^0x5e2d58a9,builds*(tier===5?8:4)+slot)*ELEMENT_TYPES.length)],tier:2,rarity:2});
   const uniquePair=slot=>fuseTowers([ingredient(slot),ingredient(slot+1)],0,1,{roll:.75})[1];
   let tower;
   if(tier===1)tower={...BUILD_TOWER};
   else if(tier===2)tower={type:ELEMENT_TYPES[Math.floor(mergeRoll(state.seed^0x5e2d58a9,builds)*ELEMENT_TYPES.length)],tier,rarity:rollFusionGrade(1,1,roll)};
   else if(tier===3)tower=fuseTowers([ingredient(0),ingredient(1)],0,1,{roll})[1];
-  else tower=fuseTowers([uniquePair(0),uniquePair(2)],0,1,{roll})[1];
+  else if(tier===4)tower=fuseTowers([uniquePair(0),uniquePair(2)],0,1,{roll})[1];
+  else {
+    // Generate eight random tier-two ancestors through the normal fusion tree.
+    // Direct tier-five construction has its own final grade odds (30% unique, 70% legend).
+    const uniqueTierFour=slot=>fuseTowers([uniquePair(slot),uniquePair(slot+2)],0,1,{roll:0})[1];
+    tower=fuseTowers([uniqueTierFour(0),uniqueTierFour(4)],0,1,{roll:0})[1];
+    tower.rarity=roll<.30?3:4;
+  }
   board[index]={...tower,...(cost!==baseBuildPrice(state)?{invested:cost}:{})};
   const next={...state,board,gold:state.gold-cost,builds:builds+Number(tier>1)};
   useCard(next,43);

@@ -57,7 +57,7 @@ test('free construction tracks consumption and prevents free resale profit',()=>
 });
 
 test('shop upgrades preserve construction grade, ancestry, price and save state',()=>{
-  let state={...newGame(),gold:7000,seed:10};
+  let state={...newGame(),gold:15000,seed:10};
   assert.equal(buildTier(state),1);
   assert.equal(buyBuildUpgrade({...state,gold:499}),null);
   assert.equal(buyBuildUpgrade({...state,cardOffer:[1]}),null);
@@ -84,9 +84,29 @@ test('shop upgrades preserve construction grade, ancestry, price and save state'
     }
     assert.deepEqual(grades,new Set([tier-1,tier]));
   }
+  assert.deepEqual(buildUpgrade(state),{tier:5,price:4000});
+  assert.equal(buyBuildUpgrade({...state,gold:3999}),null);
+  const beforeFinal=state;
+  state=buyBuildUpgrade(state);
+  assert.equal(state.gold,beforeFinal.gold-4000);
+  assert.equal(buildPrice(state),1600);
+  assert.equal(buildTier(restoreGame(state)),5);
+  assert.equal(buildTower({...state,gold:1599},0),null);
+  for(let seed=0;seed<500;seed++){
+    const built=buildTower({...state,seed},0),tower=built.board[0];
+    assert.equal(tower.tier,5);
+    assert.equal(tower.rarity,mergeRoll(seed^0x7f4a7c15,state.builds)<.30?3:4);
+    assert.equal(built.gold,state.gold-1600);
+    assert.equal(tower.materials.length,2);
+    assert.ok(tower.materials.every(m=>m.tier===4&&m.rarity===3));
+    assert.equal(tower.materials.flatMap(m=>m.materials).flatMap(m=>m.materials).length,8);
+    assert.deepEqual(buildTower(restoreGame(built),1),buildTower(built,1));
+    assert.deepEqual(restoreGame(built).board[0],tower);
+  }
+  assert.equal(buildUpgrade(state),null);
   assert.equal(buyBuildUpgrade(state),null);
   const cleared=finish({...state,wave:STAGE_SIZE-1},{hp:5,done:true},CAMPAIGN.length);
-  assert.equal(buildTier(retryGame({...cleared,outcome:'loss'})),4);
+  assert.equal(buildTier(retryGame({...cleared,outcome:'loss'})),5);
   assert.equal(buildTier(newGame()),1);
 });
 test('stage five does not unlock construction; legacy saves keep earned access',()=>{

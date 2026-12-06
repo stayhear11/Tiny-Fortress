@@ -1,16 +1,16 @@
-import {watchGameUpdates} from './client-update.mjs?v=0.12.3';
-import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.12.3';
+import {watchGameUpdates} from './client-update.mjs?v=0.12.4';
+import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.12.4';
 import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,fusionOutcomes,buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
-  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.12.3';
-import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.12.3';
-import {CAMPAIGN} from './stages.mjs?v=0.12.3';
-import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.12.3';
-import {createBoard} from './board.mjs?v=0.12.3';
-import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.12.3';
-import {createGoldEffects} from './gold-effects.mjs?v=0.12.3';
-import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.12.3';
-import {flowEntries,towerFacing} from './map.mjs?v=0.12.3';
-import {towerArtMarkup} from './tower-art.mjs?v=0.12.3';
+  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.12.4';
+import {MISSIONS,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.12.4';
+import {CAMPAIGN} from './stages.mjs?v=0.12.4';
+import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.12.4';
+import {createBoard} from './board.mjs?v=0.12.4';
+import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.12.4';
+import {createGoldEffects} from './gold-effects.mjs?v=0.12.4';
+import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.12.4';
+import {flowEntries,towerFacing} from './map.mjs?v=0.12.4';
+import {towerArtMarkup} from './tower-art.mjs?v=0.12.4';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), towerPanel=byId('towerDetails'), lossScene=byId('lossScene');
@@ -233,10 +233,10 @@ function updateShop() {
   byId('shopGold').textContent=availableGold().toLocaleString('ko-KR')+'G';
   const upgrade=buildUpgrade(state);
   byId('buildUpgradeLevel').textContent=buildTier(state)+'단계 건설 가능';
-  byId('buildUpgradeName').textContent=upgrade?'기본 타워 업그레이드 '+['','I','II','III'][upgrade.tier-1]:'기본 타워 업그레이드 완료';
+  byId('buildUpgradeName').textContent=upgrade?'기본 타워 업그레이드 '+['','I','II','III','IV'][upgrade.tier-1]:'기본 타워 업그레이드 완료';
   byId('buildUpgradeDescription').textContent=upgrade?
-    upgrade.tier+'단계 타워 즉시 건설 · 기본 건설비 '+(100*2**(upgrade.tier-1)).toLocaleString('ko-KR')+'G · '+grade(upgrade.tier-1).name+'/'+grade(upgrade.tier).name+' 각 50%':
-    '4단계 타워까지 직접 건설할 수 있습니다.';
+    upgrade.tier+'단계 타워 즉시 건설 · 기본 건설비 '+(100*2**(upgrade.tier-1)).toLocaleString('ko-KR')+'G · '+(upgrade.tier===5?'유니크 30% / 레전드 70%':grade(upgrade.tier-1).name+'/'+grade(upgrade.tier).name+' 각 50%'):
+    '5단계 타워까지 직접 건설할 수 있습니다.';
   buildUpgradeBuy.textContent=upgrade?upgrade.price.toLocaleString('ko-KR')+'G 구매':'완료';
   buildUpgradeBuy.disabled=!upgrade||paused||Boolean(state.outcome||state.cardOffer)||availableGold()<upgrade.price;
   for(const section of shopSections){
