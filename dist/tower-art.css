@@ -59,3 +59,6 @@
 .tower-art--bow-cannon-t04::after{background-image:url("./art/towers/rapid-cannon-t04-head.webp")}
 .tower-art--bow-cannon-t05::after{background-image:url("./art/towers/rapid-cannon-t05-head.webp")}
 .tower-idle-preview{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}
+
+.tower-art--tier-six::before{background-image:var(--six-base);background-size:100% 100%;background-position:center}
+.tower-art--tier-six::after{background-image:var(--six-head);background-size:100% 100%;background-position:center}

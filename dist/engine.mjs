@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.14.1';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.14.1';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.14.1';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.14.1';
-export {ENEMIES} from './stages.mjs?v=0.14.1';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.14.2';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.14.2';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.14.2';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.14.2';
+export {ENEMIES} from './stages.mjs?v=0.14.2';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.14.1';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.14.1';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.14.2';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.14.2';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
@@ -592,7 +592,16 @@ function ascensionHit(battle,tower,profile,enemy,amount,physical=0,ignoreArmor=f
  const damage=damageAt(enemy,tower.cell,amount,profile,battle.modifiers,battle.time);
  const defense=ignoreArmor?0:armorAfterDebuffs(enemy,battle.modifiers,battle.time);
  const resist=physical===1?0:magicResistance(enemy,profile.resistance??['lightning'],battle.time);
- enemy.hp-=damage*(physical*100/(100+defense)+(1-physical)*(1-resist));enemy.hit=battle.time;return true;
+ const physicalDamage=damage*physical*100/(100+defense);
+ let shatter=0;
+ if(physical>0&&profile.special!=='icebolt'&&enemy.frostUntil>battle.time){
+  const absolute=(enemy.absoluteFrozenUntil??0)>battle.time;
+  shatter=SHATTER_BONUS[Math.min(2,Math.max(0,(enemy.frostStacks??3)-FREEZE_STACKS))]*physicalDamage;
+  clearFrost(enemy);enemy.absoluteFrozenUntil=0;
+  if(absolute)for(const u of battle.enemies.filter(u=>u!==enemy&&u.hp>0&&isAttackableProgress(u.progress)&&distance(u,enemy)<=.9)){u.hp-=damage*.35*(1-magicResistance(u,['frost'],battle.time));u.hit=battle.time;if(u.hp>0)addFrost(u,2,battle.time,battle.modifiers);}
+  battle.events.push({kind:'elemental',reaction:'shatter',x:enemy.x,y:enemy.y,impact:[{x:enemy.x,y:enemy.y}]});
+ }
+ enemy.hp-=physicalDamage+damage*(1-physical)*(1-resist)+shatter;enemy.hit=battle.time;return true;
 }
 function ascensionEffect(battle,tower,profile,target,hits,extra={}){
  battle.events.push({kind:'shot',type:tower.type,cell:tower.cell,tower:tower.placement,aim:tower.aim??0,x:target.x,y:target.y,impact:hits.map(({x,y})=>({x,y})),chain:[],ascension:profile.special,...extra});
@@ -637,7 +646,7 @@ function ascLine(tower,target,live,length,width=.3){
  const dx=target.x-tower.origin.x,dy=target.y-tower.origin.y,l=Math.hypot(dx,dy)||1;
  return live.filter(u=>{const x=u.x-tower.origin.x,y=u.y-tower.origin.y,along=(x*dx+y*dy)/l;return along>=0&&along<=length&&Math.abs(x*dy-y*dx)/l<=width;});
 }
-function ascMove(u,delta){u.progress=Math.max(ENTRY_PROTECTION_END+1e-6,Math.min(EXIT_PROTECTION_START-1e-6,u.progress+delta));Object.assign(u,roadPoint(u.progress));}
+function ascMove(u,delta,time){if(ascBoss(u)){if((u.ascMoveReady??0)>time)return;u.ascMoveReady=time+1.5;}u.progress=Math.max(ENTRY_PROTECTION_END+1e-6,Math.min(EXIT_PROTECTION_START-1e-6,u.progress+delta));Object.assign(u,roadPoint(u.progress));}
 function ascZone(battle,tower,target,kind,damage,duration,interval,radius,extra={}){
  battle.ascensionZones.push({kind,tower:ascSnapshot(tower),progress:target.progress,targetId:target.id,damage,until:battle.time+duration,next:battle.time+interval,interval,radius,hitIds:[],...extra});
 }
@@ -673,7 +682,7 @@ function fireExtraAscension(battle,tower,p,target,candidates,live,damage){
  if(s==='steamjet'){const hits=ascLine(tower,target,live,tower.range,.5);for(const u of hits){u.exposure=Math.min(.30,((u.exposureUntil??0)>time?u.exposure:0)+.06);u.exposureUntil=time+3;hit(u,.55);}return hits;}
  if(s==='cloud'){hit(target,.55);ascZone(battle,tower,target,s,damage*.45,4,.5,.85);return [target];}
  if(s==='erosion'){hit(target,.7);const entry=target.ascPlasma?.[tower.cell],charge=entry&&time-entry.at<2?entry.charge+1:1;(target.ascPlasma??={})[tower.cell]={at:time,charge:charge>=5?0:charge};if(charge>=5&&target.hp>0)hit(target,Math.min(3,(target.maxHp??target.hp)*(boss?.01:.06)/Math.max(1,damage)));return [target];}
- if(s==='icebolt'){const frozen=target.frostUntil>time,absolute=(target.absoluteFrozenUntil??0)>time;hit(target,frozen?1.7:1,.5);if(frozen){clearFrost(target);target.absoluteFrozenUntil=0;const hits=live.filter(u=>u!==target&&u.progress>target.progress&&u.progress-target.progress<=2.5);for(const u of hits){hit(u,.65,.5);if(u.hp>0)addFrost(u,2,time,battle.modifiers);}if(absolute)for(const u of ascNearby(live,target,.9))if(u!==target&&!hits.includes(u)){hit(u,.35);if(u.hp>0)addFrost(u,2,time,battle.modifiers);}return [target,...hits];}if(target.hp>0)addFrost(target,2,time,battle.modifiers);return [target];}
+ if(s==='icebolt'){const frozen=target.frostUntil>time,absolute=(target.absoluteFrozenUntil??0)>time;hit(target,frozen?1.7:1,.5);if(frozen){clearFrost(target);target.absoluteFrozenUntil=0;const hits=ascLine(tower,target,live,distance(tower.origin,target)+2.5,.35).filter(u=>u!==target&&distance(tower.origin,u)>distance(tower.origin,target));for(const u of hits){hit(u,.65,.5);if(u.hp>0)addFrost(u,2,time,battle.modifiers);}if(absolute)for(const u of ascNearby(live,target,.9))if(u!==target&&!hits.includes(u)){hit(u,.35);if(u.hp>0)addFrost(u,2,time,battle.modifiers);}return [target,...hits];}if(target.hp>0)addFrost(target,2,time,battle.modifiers);return [target];}
  if(s==='phoenix'){const hits=[target];hit(target,1,.5);for(let n=0;n<3&&hits.at(-1).hp<=0;n++){const prev=hits.at(-1),next=live.filter(u=>u.hp>0&&!hits.includes(u)&&distance(u,prev)<=1.8).sort((x,y)=>distance(x,prev)-distance(y,prev))[0];if(!next)break;hit(next,.8);hits.push(next);}return hits;}
  if(s==='rail'){const hits=ascLine(tower,target,live,tower.range+.65,.28);for(const u of hits){hit(u,1.1,.75,true);if(u.hp>0)hit(u,.30);}return hits;}
  if(s==='hydro'){const wet=battle.water.some(z=>Math.abs(target.progress-z.progress)<=z.radius);hit(target,1,.5);ascWater(battle,target.progress,.6,3);if(wet){const hits=ascNearby(live,target,1);for(const u of hits)hit(u,.65);return [target,...hits.filter(u=>u!==target)];}return [target];}
@@ -683,7 +692,7 @@ function fireExtraAscension(battle,tower,p,target,candidates,live,damage){
  if(s==='icefield'||s==='lava'){const hits=area(.8,.7);ascZone(battle,tower,target,s,damage*.23,4,.5,.85);return hits;}
  if(s==='emp'){const hits=ascNearby(live,target,1.15);for(const u of hits){u.empUntil=time+3;u.empReduction=ascBoss(u)?15:30;hit(u,1,.5);}return hits;}
  if(s==='mine'){const existing=battle.ascensionZones.filter(z=>z.kind===s&&z.tower.cell===tower.cell);if(existing.length>=3)battle.ascensionZones=battle.ascensionZones.filter(z=>z!==existing[0]);ascZone(battle,tower,target,s,damage*1.3,8,.15,.75,{progress:Math.min(EXIT_PROTECTION_START-1e-6,target.progress+.45)});return [];}
- if(s==='push'){const hits=ascNearby(live,target,1);for(const u of hits){hit(u,1,.5);if(u.hp>0)ascMove(u,ascBoss(u)?-.25:-1);}return hits;}
+ if(s==='push'){const hits=ascNearby(live,target,1);for(const u of hits){hit(u,1,.5);if(u.hp>0)ascMove(u,ascBoss(u)?-.25:-1,time);}return hits;}
  if(s==='stormfall'){const hits=area(.65,1),group=tower.cell+':'+time;for(let n=1;n<=3;n++){const progress=target.progress+n;if(isAttackableProgress(progress))battle.ascensionWaves.push({at:time+n*.25,progress,damage:damage*.6,group,hitIds:[],repeat:true,physical:0,tower:ascSnapshot(tower)});}return hits;}
  throw Error('Unknown ascension '+s);
 }
@@ -726,8 +735,8 @@ function fireAscension(battle,tower,profile,attackable,dt,blockedCells){
   hits=live.filter(u=>Math.abs(u.progress-center)<=1.8);
   for(const u of hits){
    const delta=center-u.progress,limit=ENEMIES[u.type].role==='boss'?.2:.8;
-   u.progress=Math.max(ENTRY_PROTECTION_END+1e-6,Math.min(EXIT_PROTECTION_START-1e-6,u.progress+Math.sign(delta)*Math.min(Math.abs(delta),limit)));
-   Object.assign(u,roadPoint(u.progress));ascensionHit(battle,tower,profile,u,damage*(1+Math.min(.5,(hits.length-1)*.07)),.5);
+   if(delta!==0)ascMove(u,Math.sign(delta)*Math.min(Math.abs(delta),limit),battle.time);
+   ascensionHit(battle,tower,profile,u,damage*(1+Math.min(.5,(hits.length-1)*.07)),.5);
   }
   ascensionEffect(battle,tower,profile,point,hits);return;
  }else hits=fireExtraAscension(battle,tower,profile,target,candidates,live,damage);
@@ -837,7 +846,7 @@ export function step(battle,dt,blockedCells) {
     if((!reaction&&!frost)||reaction==='plasma'){
       reactWithWater(battle,enemy,attackable,elements,baseDamage);
     }
-    const live=attackable.filter(unit=>unit.hp>0);
+    const live=attackable.filter(unit=>unit.hp>0&&isAttackableProgress(unit.progress));
     const ordered=directed??[enemy,...targets.filter(unit=>unit!==enemy&&unit.hp>0)];
     const {hits,chain}=pattern?.radius?{hits:directed.filter(unit=>unit.hp>0),chain:[]}:
       attackTargets(live,ordered,profile,splashRadius,chainLimit,chainRange);

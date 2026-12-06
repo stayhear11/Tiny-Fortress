@@ -1,6 +1,6 @@
-import {roadPoint} from './map.mjs?v=0.14.1';
-import {FIELD} from './map.mjs?v=0.14.1';
-import {TOWERS} from './towers.mjs?v=0.14.1';
+import {roadPoint} from './map.mjs?v=0.14.2';
+import {FIELD} from './map.mjs?v=0.14.2';
+import {TOWERS} from './towers.mjs?v=0.14.2';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -67,18 +67,37 @@ function drawFlight(ctx,type,from,to,age) {
 
 export function drawShot(ctx,effect,from,project,age) {
  if(effect.ascension){
-  const alpha=Math.max(0,1-age/550),p=project(effect),color=TOWERS[effect.type].color;
-  if(!alpha)return;ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor=color;ctx.shadowBlur=12;
-  if(effect.ascension==='sky'){
-   const dx=p.x-from.x,dy=p.y-from.y,l=Math.hypot(dx,dy)||1;
-   ctx.strokeStyle=color;ctx.lineWidth=8*alpha;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(from.x+dx/l*Math.max(l,180),from.y+dy/l*Math.max(l,180));ctx.stroke();ctx.strokeStyle='#e6fff4';ctx.lineWidth=2;ctx.stroke();
-  }else if(effect.ascension==='genesis'){for(const hit of effect.impact)electricArc(ctx,from,project(hit),age);}
-  else{
-   const r=(effect.ascension==='antimatter'?36:20)+age*.055,glow=ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,r);
-   glow.addColorStop(0,'#fff8e8');glow.addColorStop(.35,color);glow.addColorStop(1,'transparent');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
+  const id=effect.ascension,p=project(effect);
+  if(age<0||age>760)return;
+  const pulse=Math.max(0,1-age/640),angle=heading(from,p),length=Math.hypot(p.x-from.x,p.y-from.y),center={x:(from.x+p.x)/2,y:(from.y+p.y)/2};
+  if(['sky','rail','cutter','steamjet'].includes(id)){
+   const reaction=id==='steamjet'||id==='cutter'?'steam':id==='rail'?'conduct':'plasma';
+   fusionSprite(ctx,reaction,center,length+12,id==='steamjet'?35:17,angle,pulse);
+   if(id==='rail')electricArc(ctx,from,p,age);
+  }else if(['genesis','mark','cloud','stormfall','emp'].includes(id)){
+   if(id==='cloud'||id==='stormfall')drawStormCloud(ctx,offset(p,0,-24),85,44,pulse);
+   for(const hit of effect.impact)electricArc(ctx,id==='cloud'||id==='stormfall'?offset(p,0,-45):from,project(hit),age);
+   if(id==='emp')fusionSprite(ctx,'conduct',p,110+age*.08,110+age*.08,0,pulse);
+  }else if(['zero','icebolt','icefield'].includes(id)){
+   for(const hit of effect.impact){const pos=project(hit);sprite(ctx,FRAMES.ice,pos,38+age*.055,38+age*.055,age*.004,pulse);}
+   if(id==='icebolt')drawFlight(ctx,'bow',from,p,age);
+  }else if(['solar','phoenix','lava'].includes(id)){
+   if(id==='phoenix')drawFlight(ctx,'flame',from,p,age);
+   for(const hit of effect.impact){const pos=project(hit);sprite(ctx,FRAMES.embers,pos,52+age*.05,52+age*.05,age*.006,pulse);burst(ctx,'flame',pos,age);}
+  }else if(['tsunami','hydro','mine'].includes(id)){
+   fusionSprite(ctx,'water',p,75+age*.05,52+age*.04,angle,pulse);
+   if(id==='hydro')drawFlight(ctx,'bow',from,p,age);
+  }else if(['erosion','execute','antimatter'].includes(id)){
+   if(id!=='antimatter')fusionProjectile(ctx,'plasma',from,p,age,130);
+   const scale=id==='antimatter'?105:58;
+   fusionSprite(ctx,'plasma',p,scale*(.55+pulse*.45),scale*(.55+pulse*.45),-age*.01,pulse);
+   for(const hit of effect.impact)fusionSprite(ctx,'plasma',project(hit),30,30,age*.01,pulse);
+  }else{
+   if(!effect.wave)drawFlight(ctx,id==='overdrive'?'bow':'cannon',from,p,age);
+   burst(ctx,'cannon',p,Math.max(0,age-(effect.wave?0:80)),angle,id==='armageddon'?45:0);
+   sprite(ctx,FRAMES.smoke,p,54+age*.04,54+age*.04,angle,pulse*.65);
   }
-  for(const hit of effect.impact)burst(ctx,effect.ascension==='zero'?'frost':effect.ascension==='genesis'?'lightning':'cannon',project(hit),age);
-  ctx.restore();return;
+  return;
  }
   if(effect.type==='bow-cannon'){
     drawRapidRound(ctx,effect,from,project,age);
@@ -140,6 +159,9 @@ export function drawStatuses(ctx,figure,foot,size,time) {
   const pulse=.8+.2*Math.sin(time*13+figure.progress);
   if(figure.frostUntil>time)sprite(ctx,FRAMES.ice,offset(foot,0,-size*.3),size*.93,size*.94,0,.9);
   else if(figure.frostStackUntil>time&&figure.frostStacks>0)sprite(ctx,FRAMES.ice,foot,size*.78,size*.48,0,.14*figure.frostStacks*pulse);
+  if((figure.absoluteFrozenUntil??0)>time)sprite(ctx,FRAMES.ice,offset(foot,0,-size*.3),size*1.2,size*1.2,0,.8*pulse);
+  if((figure.empUntil??0)>time)sprite(ctx,FRAMES.lightning,offset(foot,0,-size*.2),size*.75,size*.75,time*2,.5*pulse);
+  if((figure.exposureUntil??0)>time)sprite(ctx,FRAMES.smoke,offset(foot,0,-size*.25),size*.8,size*.8,0,.4*pulse);
   if(figure.burning>0)sprite(ctx,FRAMES.embers,offset(foot,0,-size*.43),size*.84,size*.92,0,.7*pulse);
 }
 
@@ -590,6 +612,6 @@ export function drawAscensionFields(ctx,battle,project,hidden,ms){
   const from=project(hub.origin),to=project(target.origin);ctx.strokeStyle='#b8a6ff88';ctx.lineWidth=1.6;ctx.setLineDash([4,5]);ctx.lineDashOffset=-ms/90;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
  }
  ctx.setLineDash([]);
- for(const z of battle.ascensionZones??[]){const point=project(roadPoint(z.progress)),r=z.radius*FIELD.tile,color={cloud:'#a78aff',tsunami:'#59cfff',icefield:'#8ce7ff',lava:'#ff723c',mine:'#61d8d1'}[z.kind]??'#fff';ctx.globalAlpha=.3+.05*Math.sin(ms/180);ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(point.x,point.y,r,r*.55,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.75;ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();}
+ for(const z of battle.ascensionZones??[]){const point=project(roadPoint(z.progress)),r=z.radius*FIELD.tile,color={cloud:'#a78aff',tsunami:'#59cfff',icefield:'#8ce7ff',lava:'#ff723c',mine:'#61d8d1'}[z.kind]??'#fff';ctx.globalAlpha=.85;const angle=ms/700,alpha=.55+.15*Math.sin(ms/180);if(z.kind==='cloud')drawStormCloud(ctx,offset(point,0,-22),r*2.4,r*1.1,alpha);else if(z.kind==='tsunami'||z.kind==='mine')fusionSprite(ctx,'water',point,r*2,r*1.3,angle,alpha);else sprite(ctx,z.kind==='icefield'?FRAMES.ice:FRAMES.embers,point,r*2,r*1.4,0,alpha);}
  ctx.restore();
 }

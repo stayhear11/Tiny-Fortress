@@ -1,4 +1,5 @@
-import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.14.1';
+import {TIER_SIX_ART} from './tier-six-art.mjs?v=0.14.2';
+import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.14.2';
 
 export const ATLAS_GRID=9;
 export const ATLAS_FRAME=160;
@@ -1908,9 +1909,11 @@ function load(src){
 }
 const baseImage=load('./art/tower-bases-2x.webp');
 const headImage=load('./art/tower-heads-2x.webp');
-const images=new Map(Object.values(AI_TOWER_ART).flatMap(art=>[art.body,art.base,art.head].filter(Boolean)).map(src=>[src,load(src)]));
+const images=new Map([...Object.values(AI_TOWER_ART),...Object.values(TIER_SIX_ART)].flatMap(art=>[art.body,art.base,art.head].filter(Boolean)).map(src=>[src,load(src)]));
 const ready=img=>Boolean(img?.naturalWidth);
 function readyArt(tower){
+  const custom=tower.tier===6?TIER_SIX_ART[tower.type]:null;
+  if(custom&&(custom.mode==='fixed'?ready(images.get(custom.body)):ready(images.get(custom.base))&&ready(images.get(custom.head))))return custom;
   const art=AI_TOWER_ART[keyOf(tower)];
   if(!art)return null;
   return (art.mode==='fixed'?ready(images.get(art.body)):ready(images.get(art.base))&&ready(images.get(art.head)))?art:null;
@@ -1941,7 +1944,12 @@ export function towerIdleAppearance(tower){
 }
 
 export function towerArtMarkup(tower){
-  const [col,row]=frame(tower);
+ const custom=tower.tier===6?TIER_SIX_ART[tower.type]:null;
+ if(custom){
+  const fixed=custom.mode==='fixed';
+  return `<span class="tower-art tower-art--ai tower-art--tier-six${fixed?' tower-art--fixed':''}" aria-hidden="true" style="--six-base:url('${fixed?custom.body:custom.base}');--six-head:${fixed?'none':"url('"+custom.head+"')"}"></span>`;
+ }
+ const [col,row]=frame(tower);
   const art=AI_TOWER_ART[keyOf(tower)];
   const extra=art?' tower-art--ai tower-art--'+art.type+'-t'+String(art.tier).padStart(2,'0')+(art.mode==='fixed'?' tower-art--fixed':'')+(art.atlasCols?' tower-art--atlas':''):'';
   const fusion=fusionAppearance(tower);
@@ -1974,7 +1982,7 @@ function drawAIBase(ctx,art,src,x,y,size){
 }
 export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0){
   const art=readyArt(tower);
-  const fusion=fusionAppearance(tower);
+  const fusion=art===TIER_SIX_ART[tower.type]?null:fusionAppearance(tower);
   if(art){
     if(art.mode==='fixed'){
       drawAIBase(ctx,art,art.body,x-size/2,y-size/2,size);
