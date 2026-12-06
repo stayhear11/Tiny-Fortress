@@ -1,14 +1,15 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.11.20';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.11.20';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.11.20';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.11.20';
-export {ENEMIES} from './stages.mjs?v=0.11.20';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.12.0';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.12.0';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.12.0';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.12.0';
+export {ENEMIES} from './stages.mjs?v=0.12.0';
 
-import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.11.20';
-export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.11.20';
+import {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.12.0';
+export {MAX_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.12.0';
 
 export const ARROW_PRICE=100;
-const TIER_TWO_BUILD_STAGE=5;
+export const MAX_BUILD_TIER=4;
+export const BUILD_UPGRADE_PRICES=Object.freeze({2:500,3:1000,4:2000});
 export const BUILD_TOWER=Object.freeze({type:'arrow',tier:1,rarity:1});
 export const STARTING_GOLD=100;
 export const GATE_MAX_HP=5;
@@ -56,7 +57,16 @@ export function salePercent(tower,state) {
   return remaining(state??{},45)?Math.max(normal,100):normal;
 }
 export const salePrice=(tower,state)=>Math.floor(invested(tower)*salePercent(tower,state)/100);
-export const buildTier=state=>state.wave>=TIER_TWO_BUILD_STAGE*STAGE_SIZE?2:1;
+export const buildTier=state=>Number.isInteger(state.buildTier)&&state.buildTier>=1&&state.buildTier<=MAX_BUILD_TIER?state.buildTier:1;
+export function buildUpgrade(state) {
+  const tier=buildTier(state)+1;
+  return tier<=MAX_BUILD_TIER?{tier,price:BUILD_UPGRADE_PRICES[tier]}:null;
+}
+export function buyBuildUpgrade(state) {
+  const upgrade=buildUpgrade(state);
+  if(!upgrade||state.outcome||state.cardOffer||state.gold<upgrade.price)return null;
+  return {...state,buildTier:upgrade.tier,gold:state.gold-upgrade.price};
+}
 export const baseBuildPrice=state=>baseInvestment({tier:buildTier(state)});
 export const buildPrice=(state,count=1)=>Math.max(0,count-remaining(state,43))*
   Math.ceil(baseBuildPrice(state)*rate(cardEffects(state).build));
@@ -72,16 +82,22 @@ export function sellTower(state,index) {
 }
 
 export function buildTower(state,index) {
-  if(!Number.isInteger(index)||state.board[index]!==null||state.outcome||state.cardOffer||state.buildUnlockPending)return null;
+  if(!Number.isInteger(index)||state.board[index]!==null||state.outcome||state.cardOffer)return null;
   const cost=buildPrice(state);
   if(state.gold<cost)return null;
   const tier=buildTier(state);
   const builds=state.builds??0;
-  const type=tier===1?'arrow':ELEMENT_TYPES[Math.floor(mergeRoll(state.seed^0x5e2d58a9,builds)*ELEMENT_TYPES.length)];
   const board=state.board.slice();
-  const rarity=tier===1?1:rollFusionGrade(1,1,mergeRoll(state.seed^0x7f4a7c15,builds));
-  board[index]={type,tier,rarity,...(cost!==baseBuildPrice(state)?{invested:cost}:{})};
-  const next={...state,board,gold:state.gold-cost,builds:builds+Number(tier===2)};
+  const roll=mergeRoll(state.seed^0x7f4a7c15,builds);
+  const ingredient=slot=>({type:ELEMENT_TYPES[Math.floor(mergeRoll(state.seed^0x5e2d58a9,builds*4+slot)*ELEMENT_TYPES.length)],tier:2,rarity:2});
+  const uniquePair=slot=>fuseTowers([ingredient(slot),ingredient(slot+1)],0,1,{roll:.75})[1];
+  let tower;
+  if(tier===1)tower={...BUILD_TOWER};
+  else if(tier===2)tower={type:ELEMENT_TYPES[Math.floor(mergeRoll(state.seed^0x5e2d58a9,builds)*ELEMENT_TYPES.length)],tier,rarity:rollFusionGrade(1,1,roll)};
+  else if(tier===3)tower=fuseTowers([ingredient(0),ingredient(1)],0,1,{roll})[1];
+  else tower=fuseTowers([uniquePair(0),uniquePair(2)],0,1,{roll})[1];
+  board[index]={...tower,...(cost!==baseBuildPrice(state)?{invested:cost}:{})};
+  const next={...state,board,gold:state.gold-cost,builds:builds+Number(tier>1)};
   useCard(next,43);
   return next;
 }
@@ -170,7 +186,7 @@ export function mergeRoll(seed, count) {
 
 export function newGame() {
   return {schema:SAVE_SCHEMA,mode:'campaign',wave:0,hp:GATE_MAX_HP,board:Array(16).fill(null),gold:STARTING_GOLD,outcome:null,failure:null,
-    seed:Math.floor(Math.random()*4294967296),merges:0,builds:0,intermission:false,checkpoint:null,maxHp:GATE_MAX_HP,cards:[],shownCards:[],cardUses:{},cardOffer:null,cardKills:0,missionClears:{},missionPlayTime:0,supplies:{},flow:null,shutdown:0};
+    seed:Math.floor(Math.random()*4294967296),merges:0,builds:0,buildTier:1,intermission:false,checkpoint:null,maxHp:GATE_MAX_HP,cards:[],shownCards:[],cardUses:{},cardOffer:null,cardKills:0,missionClears:{},missionPlayTime:0,supplies:{},flow:null,shutdown:0};
 }
 
 export function migrateBoard(board) {
@@ -186,6 +202,10 @@ export function migrateBoard(board) {
   return towers.every(t=>t===null||(t&&Number.isInteger(t.rarity)&&t.rarity>=1&&t.rarity<=MAX_GRADE))?towers:null;
 }
 
+// Preserve previously earned access for legacy saves only.
+function legacyBuildTier(saved) {
+  return Object.hasOwn(saved,'buildTier')?buildTier(saved):saved.wave>=5*STAGE_SIZE?2:1;
+}
 export function restoreGame(saved) {
   const board=migrateBoard(saved?.board);
   if(!saved||saved.mode!=='campaign'||!board||!Number.isInteger(saved.wave)||
@@ -195,11 +215,12 @@ export function restoreGame(saved) {
   const legacyGrant=(saved.schema??0)<SAVE_SCHEMA?STARTING_GOLD:0;
   const balance=value=>(Number.isSafeInteger(value)&&value>=0?value:0)+legacyGrant;
   const gold=balance(saved.gold);
-  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.checkpoint.flow),gold:balance(saved.checkpoint.gold),builds:saved.checkpoint.builds??0}:null;
-  if(checkpoint)delete checkpoint.goldRemainder;
-  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.flow),
+  const checkpoint=checkpointBoard?{...saved.checkpoint,board:checkpointBoard,maxHp:GATE_MAX_HP,flow:restoreFlow(saved.checkpoint.flow),gold:balance(saved.checkpoint.gold),builds:saved.checkpoint.builds??0,buildTier:legacyBuildTier(saved.checkpoint)}:null;
+  if(checkpoint){delete checkpoint.goldRemainder;delete checkpoint.buildUnlockPending;}
+  const migrated={...newGame(),...progress,schema:SAVE_SCHEMA,board,checkpoint,gold,buildTier:legacyBuildTier(saved),maxHp:GATE_MAX_HP,flow:restoreFlow(saved.flow),
     missionPlayTime:Number.isFinite(saved.missionPlayTime)?saved.missionPlayTime:0,
     missionClears:restoreMissionClears(saved)};
+  delete migrated.buildUnlockPending;
   if(migrated.wave===0&&migrated.cardOffer){
     // A pending test offer should no longer block the first launch.
     migrated.shownCards=migrated.shownCards.filter(id=>!migrated.cardOffer.includes(id));
@@ -299,7 +320,7 @@ export function startMissionBattle(state) {
 
 export function launchMission(state,battle,id,nextWaveIn=null) {
   const {locked,remaining}=missionStatus(state,id);
-  if(!missionStageActive(battle,nextWaveIn)||locked||remaining||state.outcome||state.cardOffer||state.buildUnlockPending||battle?.done||activeMission(battle))return null;
+  if(!missionStageActive(battle,nextWaveIn)||locked||remaining||state.outcome||state.cardOffer||battle?.done||activeMission(battle))return null;
   const next=battle??startMissionBattle(state);
   next.queue.push({type:id,at:next.entryTime+1,progress:ENTRY_ARRIVAL_PROGRESS});
   next.queue.sort((a,b)=>a.at-b.at);
@@ -732,8 +753,8 @@ export function stagePayout(state) {
 }
 
 function checkpoint(state) {
-  const {wave,board,merges,builds,gold,hp,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown}=state;
-  return {wave,board,merges,builds,gold,hp,maxHp:GATE_MAX_HP,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown};
+  const {wave,board,merges,builds,buildTier,gold,hp,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown}=state;
+  return {wave,board,merges,builds,buildTier,gold,hp,maxHp:GATE_MAX_HP,cardUses,cardKills,cards,shownCards,cardOffer,supplies,flow,shutdown};
 }
 
 export function finish(state,battle,total) {
@@ -764,7 +785,6 @@ export function selectReward(state,id,target) {
   const stage=stageInfo(state.wave).number-1;
   const {board}=state;
   const next={...state,cardOffer:null,cards:[...state.cards,{id,stage}]};
-  if(stage===TIER_TWO_BUILD_STAGE)next.buildUnlockPending=true;
   const record=next.cards.at(-1);
   if(CARDS[id].effects){
     next.checkpoint=checkpoint(next);

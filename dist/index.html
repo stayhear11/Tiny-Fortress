@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1619">
 <meta name="description" content="4×4 요새 외곽의 컨베이어를 방어하는 모바일 전략 게임">
-<link rel="manifest" href="./manifest.webmanifest?v=0.11.20" crossorigin="use-credentials">
-<link rel="icon" href="./art/icon-192.png?v=0.11.20">
-<link rel="apple-touch-icon" href="./art/icon-192.png?v=0.11.20">
-<link rel="stylesheet" href="./style.css?v=0.11.20">
-<link rel="stylesheet" href="./tower-art.css?v=0.11.20">
-<link rel="stylesheet" href="./reward-card-layout.css?v=0.11.20">
+<link rel="manifest" href="./manifest.webmanifest?v=0.12.0" crossorigin="use-credentials">
+<link rel="icon" href="./art/icon-192.png?v=0.12.0">
+<link rel="apple-touch-icon" href="./art/icon-192.png?v=0.12.0">
+<link rel="stylesheet" href="./style.css?v=0.12.0">
+<link rel="stylesheet" href="./tower-art.css?v=0.12.0">
+<link rel="stylesheet" href="./reward-card-layout.css?v=0.12.0">
 <title>Tiny Fortress</title>
 </head>
 <body>
@@ -121,6 +121,10 @@
   <h2 id="shopTitle">상점</h2>
   <p class="shop-balance">보유 골드 <strong id="shopGold"></strong></p>
   <div class="shop-items">
+    <article id="buildUpgradeItem" class="shop-item">
+      <div><h3 id="buildUpgradeName">기본 타워 업그레이드</h3><p id="buildUpgradeLevel" class="shop-stock"></p><p id="buildUpgradeDescription"></p></div>
+      <button id="buildUpgradeBuy" class="shop-button shop-buy" type="button" data-buy="build-upgrade"></button>
+    </article>
     <article class="shop-item" data-item="flow">
       <div>
         <h3>흐름 제어 <span class="shop-stock"></span></h3>
@@ -147,11 +151,6 @@
   <h2 id="pauseTitle">일시정지</h2>
   <button id="resumeGame" class="launch" type="button" autofocus>계속하기</button>
 </dialog>
-<dialog id="buildUnlock" class="pause-dialog build-unlock" aria-labelledby="buildUnlockTitle" aria-describedby="buildUnlockDescription">
-  <h2 id="buildUnlockTitle">2단계 타워 건설 해금</h2>
-  <p id="buildUnlockDescription">빈칸에 위치를 표시한 뒤 건설을 누르면 무작위 2단계 타워가 설치돼요. 일반과 레어가 각각 50% 확률로 나오며, 기본 건설비는 <strong id="buildUnlockPrice"></strong>예요.</p>
-  <button id="confirmBuildUnlock" class="launch" type="button" autofocus>확인</button>
-</dialog>
 <dialog id="rewardOffer" class="reward-offer" aria-labelledby="rewardOfferTitle">
   <div class="reward-stage">
     <header class="reward-stage-heading">
@@ -169,6 +168,6 @@
 <dialog id="modal"><form method="dialog"><button class="close icon" aria-label="닫기">×</button></form><div id="modalBody"></div></dialog>
 <div id="goldCoins" class="gold-coins" aria-hidden="true"></div>
 <div id="dragTower" class="drag-tower" aria-hidden="true" hidden></div>
-<script type="module" src="./app.mjs?v=0.11.20"></script>
+<script type="module" src="./app.mjs?v=0.12.0"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import {towerArtMarkup,towerArtMode} from './tower-art.mjs?v=0.11.20';
-import {TOWERS} from './towers.mjs?v=0.11.20';
+import {towerArtMarkup,towerArtMode} from './tower-art.mjs?v=0.12.0';
+import {TOWERS} from './towers.mjs?v=0.12.0';
 
 export const TOWER_ACTION_MS=2000;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');

@@ -1,6 +1,6 @@
-import {restoreFlow} from './map.mjs?v=0.11.20';
-import {enemyHealth,startBattle,startMissionBattle,towerPattern} from './engine.mjs?v=0.11.20';
-import {ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from './stages.mjs?v=0.11.20';
+import {restoreFlow} from './map.mjs?v=0.12.0';
+import {enemyHealth,startBattle,startMissionBattle,towerPattern} from './engine.mjs?v=0.12.0';
+import {ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from './stages.mjs?v=0.12.0';
 
 const legacySlots={foot:0,runner:1,shield:2,heavy:3,charger:1,captain:3};
 const previousRosters=[

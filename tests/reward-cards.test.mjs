@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {accessSync} from 'node:fs';
-import {buildPrice,buildTower,ELEMENT_TYPES,enemyDefense,enemyHealth,finish,fuseTowers,mergeRoll,newGame,restoreGame,retryGame,selectReward,sellTower,startBattle,step} from '../dist/engine.mjs';
+import {buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,buildTower,ELEMENT_TYPES,enemyDefense,enemyHealth,finish,fuseTowers,mergeRoll,newGame,restoreGame,retryGame,selectReward,sellTower,startBattle,step} from '../dist/engine.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {CARDS,cardEffects,offerEffectRows,remaining} from '../dist/reward-cards.mjs';
 import {CAMPAIGN,ENEMIES,STAGE_SIZE} from '../dist/stages.mjs';
@@ -56,33 +56,50 @@ test('free construction tracks consumption and prevents free resale profit',()=>
   assert.equal(remaining(retryGame({...state,outcome:'loss'}),43),2);
 });
 
-test('the fifth reward unlocks saved, deterministic tier-two construction',()=>{
+test('shop upgrades preserve construction grade, ancestry, price and save state',()=>{
+  let state={...newGame(),gold:7000,seed:10};
+  assert.equal(buildTier(state),1);
+  assert.equal(buyBuildUpgrade({...state,gold:499}),null);
+  assert.equal(buyBuildUpgrade({...state,cardOffer:[1]}),null);
+  for(const [tier,price,cost] of [[2,500,200],[3,1000,400],[4,2000,800]]){
+    assert.deepEqual(buildUpgrade(state),{tier,price});
+    const previous=state;
+    state=buyBuildUpgrade(state);
+    assert.equal(state.gold,previous.gold-price);
+    assert.equal(buildTier(restoreGame(state)),tier);
+    assert.equal(buildPrice(state),cost);
+    assert.equal(buildTower({...state,gold:cost-1},0),null);
+    const grades=new Set();
+    for(let seed=0;seed<80;seed++){
+      const built=buildTower({...state,seed},0),tower=built.board[0];
+      grades.add(tower.rarity);
+      assert.equal(tower.tier,tier);
+      assert.equal(built.gold,state.gold-cost);
+      if(tier>=3){
+        assert.equal(tower.materials.length,2);
+        assert.ok(tower.materials.every(m=>m.tier===tier-1&&m.rarity===tier-1));
+        assert.equal(tower.type,fuseTowers([tower.materials[1],tower.materials[0]],0,1)[1].type);
+      }else assert.ok(ELEMENT_TYPES.includes(tower.type));
+      assert.deepEqual(buildTower(restoreGame(built),1),buildTower(built,1));
+    }
+    assert.deepEqual(grades,new Set([tier-1,tier]));
+  }
+  assert.equal(buyBuildUpgrade(state),null);
+  const cleared=finish({...state,wave:STAGE_SIZE-1},{hp:5,done:true},CAMPAIGN.length);
+  assert.equal(buildTier(retryGame({...cleared,outcome:'loss'})),4);
+  assert.equal(buildTier(newGame()),1);
+});
+test('stage five does not unlock construction; legacy saves keep earned access',()=>{
   const state={...newGame(),wave:5*STAGE_SIZE-1,gold:600,seed:10};
-  assert.equal(buildPrice(state),100);
-  assert.equal(buildTower(state,0).board[0].type,'arrow');
   const cleared=finish(state,{hp:5,done:true},CAMPAIGN.length);
-  assert.equal(buildTower(cleared,0),null);
   const claimed=selectReward(cleared,cleared.cardOffer[0]);
-  const resumed=restoreGame(JSON.parse(JSON.stringify(claimed)));
-  assert.equal(resumed.buildUnlockPending,true);
-  assert.equal(buildTower(resumed,0),null);
-  delete resumed.buildUnlockPending;
-  const ready={...resumed,cards:[]};
-  assert.equal(buildPrice(ready),200);
-  assert.equal(buildTower({...ready,gold:199},0),null);
-  const built=buildTower(ready,0);
-  assert.equal(built.gold,ready.gold-200);
-  assert.equal(built.board[0].tier,2);
-  const arrow={type:'arrow',tier:1,rarity:1};
-  const roll=mergeRoll(ready.seed^0x7f4a7c15,0);
-  assert.equal(built.board[0].rarity,fuseTowers([arrow,arrow],0,1,{roll})[1].rarity);
-  const grades=new Set(Array.from({length:24},(_,seed)=>buildTower({...ready,seed},0).board[0].rarity));
-  assert.deepEqual(grades,new Set([1,2]));
-  assert.ok(ELEMENT_TYPES.includes(built.board[0].type));
-  assert.equal(buildTower(built,0),null);
-  assert.deepEqual(buildTower(restoreGame(built),1),buildTower(built,1));
-  const retried=retryGame({...built,outcome:'loss'});
-  assert.deepEqual(buildTower({...retried,cards:[]},0).board[0],built.board[0]);
+  assert.equal(claimed.buildUnlockPending,undefined);
+  assert.equal(buildTier(restoreGame(claimed)),1);
+  const old={...claimed,buildUnlockPending:true};
+  delete old.buildTier;
+  const resumed=restoreGame(old);
+  assert.equal(buildTier(resumed),2);
+  assert.equal(resumed.buildUnlockPending,undefined);
 });
 
 test('temporary enemy effects persist through a reload and expire after their stage',()=>{

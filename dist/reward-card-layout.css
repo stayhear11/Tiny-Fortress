@@ -48,17 +48,18 @@
 .reward-effect b{color:var(--gem);white-space:nowrap;font-variant-numeric:tabular-nums}
 .reward-effect-note{grid-column:1/-1;color:#c1cdc3;font-size:.9em;line-height:1.25}
 .reward-effect+.reward-effect{padding-top:4px;border-top:1px solid color-mix(in srgb,var(--metal) 27%,transparent)}
-.reward-log{border:1px solid #56625a;background:#14201f;color:var(--text);padding:18px;border-radius:15px;box-shadow:0 20px 60px #050b0bd0;max-height:calc(100dvh - 22px)}
+.reward-log{border:1px solid #56625a;background:#14201f;color:var(--text);padding:18px;border-radius:15px;box-shadow:0 20px 60px #050b0bd0;max-height:min(80dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px))}
 .reward-log::backdrop{background:#080e10bc}
 .reward-log h2{font-size:20px;color:#f4dfad}
 .reward-log-body p{color:var(--muted);font-size:14px;margin-block:5px 12px}
-.reward-log{width:min(520px,calc(100% - 16px));margin:auto auto max(8px,env(safe-area-inset-bottom));overflow:hidden}
+.reward-log{width:min(520px,calc(100% - 16px));position:fixed;inset:0;margin:auto;transform:translateY(-5dvh);overflow:hidden}
 .reward-log[open]{display:flex;flex-direction:column}
+.reward-log header,.reward-tabs{flex:none}
 .reward-log header{display:flex;justify-content:space-between;align-items:center}
 .reward-tabs{display:flex;gap:7px;margin:8px 0}
 .reward-tabs button{background:#223432;border:1px solid #577065;padding:8px 10px;border-radius:7px;min-height:42px;font-size:14px}
 .reward-tabs [aria-pressed="true"]{color:#ffe6ac;border-color:#c5a373;background:#3d382c}
-.reward-log-body{overflow-y:auto;overscroll-behavior:contain;padding:0 2px;font-size:14px;line-height:1.4}
+.reward-log-body{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:0 2px;font-size:14px;line-height:1.4}
 .reward-log-body section+section{margin-top:16px}
 .reward-log-body h3{font-size:15px;margin:0 0 5px;color:var(--gold)}
 .reward-log-body details{padding:7px;border-bottom:1px solid var(--line)}
