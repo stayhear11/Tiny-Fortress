@@ -13,6 +13,12 @@ class FortressHandler(SimpleHTTPRequestHandler):
         ".webp": "image/webp",
     }
 
+    def translate_path(self, path):
+        route = path.split("?", 1)[0]
+        if route in {"/towers", "/monsters", "/cards"}:
+            path = route + ".html"
+        return super().translate_path(path)
+
     def end_headers(self):
         if self.path.split("?", 1)[0] in {"/sw.js", "/", "/index.html"}:
             self.send_header("Cache-Control", "no-cache")
