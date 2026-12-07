@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {elementalLinks,fuseTowers,newGame,startBattle,step,streamEndpoint,syncBattleTowers,towerStats} from '../dist/engine.mjs';
+import {fuseTowers,newGame,startBattle,step,streamEndpoint,syncBattleTowers,towerStats} from '../dist/engine.mjs';
 import {BELT_TURN_RADIUS,ENTRY_PROTECTION_END,FIELD,FLOW_LINES,beltZoneSpan,roadPoint} from '../dist/map.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {stageRoster} from '../dist/stages.mjs';
@@ -342,27 +342,48 @@ test('cold attacks add one stack per frost tower in the fusion lineage',()=>{
 
 const basicTower=type=>({type,tier:2,rarity:1});
 
-test('lightning links are orthogonal, share a cooldown, and survive a resumed battle',()=>{
-  const state=newGame();
-  for(const cell of [0,1,5,15])state.board[cell]=basicTower('lightning');
-  assert.deepEqual(elementalLinks(state.board),[
-    {element:'lightning',from:0,to:1},
-    {element:'lightning',from:1,to:5},
-  ]);
-  const battle=encounter([], [.98,.70,.49,.27]);
-  syncBattleTowers(battle,state.board);
-  aim(battle.towers[0],battle.enemies[0]);
-  step(battle,0);
-  assert.equal(battle.events.find(event=>event.kind==='shot')?.chain.length,2);
-  assert.deepEqual(battle.towers.map(tower=>tower.lightningNetworkReady),[2,2,2,undefined]);
+test('every connected lightning tower adds a target and damage on each attack up to a full board',()=>{
+  for(const size of [1,2,3,16]){
+    const state=newGame();
+    for(let cell=0;cell<size;cell++)state.board[cell]=basicTower('lightning');
+    if(size<16)state.board[15]=basicTower('lightning');
+    const battle=encounter([],Array.from({length:18},(_,i)=>1.2-i*.05));
+    syncBattleTowers(battle,state.board);
+    const [tower,...others]=battle.towers;
+    for(const other of others)other.cooldown=99;
+    aim(tower,battle.enemies[0]);
+    const expectedDamage=towerStats(tower).damage*(1+.20*(size-1));
+    step(battle,0);
+    assert.equal(battle.events.find(event=>event.kind==='shot')?.chain.length,size);
+    for(const [index,enemy] of battle.enemies.entries()){
+      assert.ok(Math.abs(300-enemy.hp-(index<=size?expectedDamage:0))<1e-9);
+    }
 
-  const plan={columns:[[]]};
-  const resumed=restoreBattle(state,plan,JSON.parse(JSON.stringify(snapshotBattle(battle))));
-  const tower=resumed.towers[0];
-  assert.equal(tower.lightningNetworkReady,2);
-  tower.cooldown=0;
-  step(resumed,0);
-  assert.equal(resumed.events.find(event=>event.kind==='shot')?.chain.length,1);
+    const resumed=restoreBattle(state,{columns:[[]]},JSON.parse(JSON.stringify(snapshotBattle(battle))));
+    resumed.towers[0].cooldown=0;
+    step(resumed,0);
+    assert.equal(resumed.events.find(event=>event.kind==='shot')?.chain.length,size);
+  }
+});
+
+test('each orthogonally connected lightning tower adds .2 tiles of jump range',()=>{
+  for(const [cells,expected] of [[[7,10],0],[[7,6],1],[[7,6,5],2]]){
+    const state=newGame();
+    for(const cell of cells)state.board[cell]=basicTower('lightning');
+    const battle=encounter([],[]);
+    const start=FLOW_LINES.east.start;
+    const progress=[start+3,start+1.90,start+.60];
+    battle.enemies=progress.map(value=>({
+      type:stageRoster(0)[0],progress:value,...roadPoint(value),hp:300,maxHp:300,
+    }));
+    syncBattleTowers(battle,state.board);
+    for(const tower of battle.towers){
+      if(tower.cell===7)aim(tower,battle.enemies[0]);
+      else tower.cooldown=99;
+    }
+    step(battle,0);
+    assert.equal(battle.events.find(event=>event.kind==='shot')?.chain.length,expected);
+  }
 });
 
 test('water fusion widens a wet belt and water evaporates at the turning hardware',()=>{
@@ -398,7 +419,7 @@ test('linked flames leave damaging ground, and the overlap with water becomes co
   aim(battle.towers[0],lead);
   step(battle,0);
   assert.equal(battle.flameZones.length,1);
-  assert.equal(battle.towers[1].flameNetworkReady,3);
+  assert.equal(battle.flameZones[0].remaining,1.5);
 
   const hp=lead.hp;
   step(battle,.1,new Set([0,1]));
@@ -413,7 +434,13 @@ test('linked flames leave damaging ground, and the overlap with water becomes co
   const resumed=restoreBattle(state,{columns:[[]]},JSON.parse(JSON.stringify(snapshotBattle(battle))));
   assert.deepEqual(resumed.flameZones,battle.flameZones);
   assert.deepEqual(resumed.steamZones,battle.steamZones);
-  assert.equal(resumed.towers[1].flameNetworkReady,3);
+  for(const unit of resumed.enemies)unit.burning=0;
+  const steamDps=resumed.steamZones[0].dps;
+  const hpBeforeSteam=resumed.enemies[1].hp;
+  const dryHp=resumed.enemies[2].hp;
+  step(resumed,.20,new Set([0,1]));
+  assert.ok(Math.abs(hpBeforeSteam-resumed.enemies[1].hp-steamDps*.20)<1e-9);
+  assert.equal(resumed.enemies[2].hp,dryHp);
   state.board[0]=basicTower('lightning');
   state.board[1]=null;
   syncBattleTowers(resumed,state.board);
@@ -425,4 +452,38 @@ test('linked flames leave damaging ground, and the overlap with water becomes co
   assert.deepEqual(reaction?.impact.map(unit=>unit.progress),[wet.progress]);
   assert.ok(resumed.steamZones.length===0);
   assert.equal(dryAfter.progress,dry.progress);
+});
+
+
+test('only immediate flame neighbors raise zone duration and damage',()=>{
+  for(const [cells,neighbors] of [[[0,5],0],[[0,1,2],1],[[0,1,4,5],2]]){
+    const state=newGame();
+    for(const cell of cells)state.board[cell]=basicTower('flame');
+    const battle=encounter([], [.80]);
+    syncBattleTowers(battle,state.board);
+    const [tower,...others]=battle.towers;
+    for(const other of others)other.cooldown=99;
+    aim(tower,battle.enemies[0]);
+    step(battle,0);
+    assert.equal(battle.flameZones.length,neighbors?1:0);
+    if(!neighbors)continue;
+    const [zone]=battle.flameZones;
+    assert.equal(zone.remaining,1.5+.5*(neighbors-1));
+    assert.ok(Math.abs(zone.dps-towerStats(tower).damage*.35*(1+.30*neighbors))<1e-9);
+  }
+});
+
+test('flame zones drift with the belt and are extinguished at a corner in either direction',()=>{
+  const {start,end,segment}=FLOW_LINES.north;
+  const turn=BELT_TURN_RADIUS/FIELD.tile;
+  for(const reverse of [false,true]){
+    const battle=encounter([], [2]);
+    const initial=reverse?start+turn+.22:end-turn-.22;
+    battle.flameZones=[{progress:initial,radius:.5,remaining:2,dps:5,segment}];
+    if(reverse)battle.rollback=1;
+    step(battle,.08);
+    assert.ok(Math.abs(battle.flameZones[0].progress-initial-battle.beltSpeed*.08*(reverse?-1:1))<1e-9);
+    step(battle,.10);
+    assert.deepEqual(battle.flameZones,[]);
+  }
 });

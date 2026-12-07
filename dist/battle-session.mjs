@@ -15,7 +15,7 @@ for(const roster of previousRosters)roster.forEach((type,slot)=>{legacySlots[typ
 export function snapshotBattle(battle) {
   if(!battle)return null;
   const {hp,time,done,failure,missionOnly,queue,enemies,water,flameZones,steamZones,storms,ascensionWaves,ascensionZones,towers,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId}=battle;
-  return {hp,time,done,failure,missionOnly,queue,enemies,water,flameZones,steamZones,storms,ascensionWaves,ascensionZones,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley,networkReady,lightningNetworkReady,flameNetworkReady,heat,heatUntil,solarCharge})=>({cell,aim,cooldown,volley:volley??null,...Object.fromEntries(Object.entries({networkReady,lightningNetworkReady,flameNetworkReady,heat,heatUntil,solarCharge}).filter(([,value])=>Number.isFinite(value)))}))};
+  return {hp,time,done,failure,missionOnly,queue,enemies,water,flameZones,steamZones,storms,ascensionWaves,ascensionZones,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley,networkReady,heat,heatUntil,solarCharge})=>({cell,aim,cooldown,volley:volley??null,...Object.fromEntries(Object.entries({networkReady,heat,heatUntil,solarCharge}).filter(([,value])=>Number.isFinite(value)))}))};
 }
 
 export function restoreBattle(state,plan,snapshot) {
@@ -62,7 +62,7 @@ export function restoreBattle(state,plan,snapshot) {
     if(!previous)continue;
     tower.aim=Number.isFinite(previous.aim)?previous.aim:null;
     if(Number.isFinite(previous.cooldown))tower.cooldown=previous.cooldown;
-    for(const key of ['networkReady','lightningNetworkReady','flameNetworkReady','heat','heatUntil','solarCharge'])if(Number.isFinite(previous[key]))tower[key]=previous[key];
+    for(const key of ['networkReady','heat','heatUntil','solarCharge'])if(Number.isFinite(previous[key]))tower[key]=previous[key];
     if(!previous.volley||tower.type==='bow-cannon'&&!previous.volley.rapid)continue;
     tower.volley={...previous.volley};
     const pattern=towerPattern(tower,battle.modifiers);
