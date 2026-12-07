@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {accessSync} from 'node:fs';
-import {buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,buildTower,ELEMENT_TYPES,enemyDefense,enemyHealth,finish,fuseTowers,mergeRoll,newGame,restoreGame,retryGame,selectReward,sellTower,startBattle,step} from '../dist/engine.mjs';
+import {buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,buildTower,ELEMENT_TYPES,enemyDefense,enemyHealth,finish,fuseTowers,mergeRoll,newGame,restoreGame,retryGame,selectReward,salePercent,salePrice,sellTower,startBattle,step} from '../dist/engine.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {CARDS,cardEffects,offerEffectRows,remaining} from '../dist/reward-cards.mjs';
 import {CAMPAIGN,ENEMIES,STAGE_SIZE} from '../dist/stages.mjs';
@@ -55,6 +55,29 @@ test('free construction tracks consumption and prevents free resale profit',()=>
   state=sellTower(state,0);
   assert.equal(state.gold,newGame().gold);
   assert.equal(remaining(retryGame({...state,outcome:'loss'}),43),2);
+});
+
+test('each purchased build upgrade adds five points to previews and paid sales',()=>{
+  let state={...newGame(),gold:15000};
+  const arrow={type:'arrow',tier:1,rarity:1};
+  const legend={type:'cannon',tier:2,rarity:4,invested:180};
+  const resaleCard=Object.values(CARDS).find(card=>card.effects?.sale===15);
+  const withSaleCard={cards:[{id:resaleCard.id}]};
+  assert.equal(salePercent(arrow),50);
+  for(let upgrades=0;upgrades<=4;upgrades++){
+    const restored=restoreGame(JSON.parse(JSON.stringify(state)));
+    for(const [tower,expected] of [[arrow,50+5*upgrades],[legend,100+5*upgrades]]){
+      restored.board[0]=tower;
+      const investment=tower.invested??100;
+      const price=Math.floor(investment*expected/100);
+      assert.equal(salePercent(tower,restored),expected);
+      assert.equal(salePrice(tower,restored),price);
+      assert.equal(sellTower(restored,0).gold-restored.gold,price);
+      assert.equal(salePrice({...tower,invested:0},restored),0);
+    }
+    assert.equal(salePercent(arrow,{...restored,...withSaleCard}),65+5*upgrades);
+    if(upgrades<4)state=buyBuildUpgrade(state);
+  }
 });
 
 test('shop upgrades preserve construction grade, ancestry, price and save state',()=>{

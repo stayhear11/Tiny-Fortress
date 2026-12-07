@@ -1,6 +1,6 @@
-import {redesignedTower,readyRedesign,redesignedMarkup,drawRedesignedTower} from './tower-redesign.mjs?v=0.16.14';
-import {TIER_SIX_ART} from './tier-six-art.mjs?v=0.16.14';
-import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.16.14';
+import {redesignedTower,readyRedesign,redesignedMarkup,drawRedesignedTower} from './tower-redesign.mjs?v=0.16.15';
+import {TIER_SIX_ART} from './tier-six-art.mjs?v=0.16.15';
+import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.16.15';
 
 export const ATLAS_GRID=9;
 export const ATLAS_FRAME=160;

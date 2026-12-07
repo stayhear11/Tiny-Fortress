@@ -1,4 +1,4 @@
-import {redesignNames} from './tower-redesign-data.mjs?v=0.16.14';
+import {redesignNames} from './tower-redesign-data.mjs?v=0.16.15';
 
 export const MAX_TIER=6;
 export const GRADE_FUSION_TIER=5;

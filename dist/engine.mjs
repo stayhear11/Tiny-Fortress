@@ -1,14 +1,15 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.14';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.14';
-import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.14';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.14';
-export {ENEMIES} from './stages.mjs?v=0.16.14';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.15';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.15';
+import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.15';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.15';
+export {ENEMIES} from './stages.mjs?v=0.16.15';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,fireFrostReaction,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.14';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.14';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,fireFrostReaction,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.15';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.15';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
+const BUILD_UPGRADE_SALE_BONUS=5;
 export const BUILD_UPGRADE_PRICES=Object.freeze({2:500,3:1000,4:2000,5:4000});
 export const BUILD_TOWER=Object.freeze({type:'arrow',tier:1,rarity:1});
 export const STARTING_GOLD=100;
@@ -55,14 +56,15 @@ function standardSalePercent(tower,state) {
   const base=50+20*(tower.rarity-1);
   const bonus=cardEffects(state??{}).sale;
   const cap=tower.invested===undefined?Math.max(100,base):100;
-  return Math.max(0,Math.min(cap,base+(bonus??0)));
+  return Math.max(0,Math.min(cap,base+(bonus??0)))+buildUpgradeSaleBonus(state);
 }
 export function salePercent(tower,state) {
   const normal=standardSalePercent(tower,state);
   return remaining(state??{},45)?Math.max(normal,100):normal;
 }
 export const salePrice=(tower,state)=>Math.floor(invested(tower)*salePercent(tower,state)/100);
-export const buildTier=state=>Number.isInteger(state.buildTier)&&state.buildTier>=1&&state.buildTier<=MAX_BUILD_TIER?state.buildTier:1;
+export const buildTier=state=>Number.isInteger(state?.buildTier)&&state.buildTier>=1&&state.buildTier<=MAX_BUILD_TIER?state.buildTier:1;
+export const buildUpgradeSaleBonus=state=>(buildTier(state)-1)*BUILD_UPGRADE_SALE_BONUS;
 export function buildUpgrade(state) {
   const tier=buildTier(state)+1;
   return tier<=MAX_BUILD_TIER?{tier,price:BUILD_UPGRADE_PRICES[tier]}:null;

@@ -1,5 +1,5 @@
-import {MISSIONS} from './missions.mjs?v=0.16.14';
-import {MONSTER_STAGES,monsterArt} from './monster-roster.mjs?v=0.16.14';
+import {MISSIONS} from './missions.mjs?v=0.16.15';
+import {MONSTER_STAGES,monsterArt} from './monster-roster.mjs?v=0.16.15';
 
 export const ENEMY_SPAWN_INTERVAL=1.05;
 export const CLOSE_SPAWN_INTERVAL=.37;
