@@ -1,10 +1,10 @@
-import {towerMotion} from './tower-redesign.mjs?v=0.16.9';
-import {enemySpritePath} from './missions.mjs?v=0.16.9';
-import {cardEffects} from './reward-cards.mjs?v=0.16.9';
-import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.9';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.9';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.9';
-import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.9';
+import {towerMotion} from './tower-redesign.mjs?v=0.16.13';
+import {enemySpritePath} from './missions.mjs?v=0.16.13';
+import {cardEffects} from './reward-cards.mjs?v=0.16.13';
+import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.13';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.13';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.13';
+import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.13';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -62,7 +62,66 @@ function drawDeath(ctx,effect,age){
   ctx.drawImage(atlas,(slot-1)*128,((stage-1)%5)*128,128,128,x-size/2,y+5-size/2,size,size);
   ctx.restore();
 }
-function sprite(ctx,type,x,y,size,alpha=1){
+// Cache both full-silhouette textures. The stack count controls their opacity.
+const iceSkins=new WeakMap();
+function iceSkin(image){
+  if(iceSkins.has(image))return iceSkins.get(image);
+  const frost=document.createElement('canvas');
+  const ice=document.createElement('canvas');
+  const scale=Math.min(1,160/Math.max(image.width,image.height));
+  const w=Math.max(1,Math.round(image.width*scale));
+  const h=Math.max(1,Math.round(image.height*scale));
+  frost.width=ice.width=w;
+  frost.height=ice.height=h;
+  const frostCtx=frost.getContext('2d');
+  const iceCtx=ice.getContext('2d');
+  frostCtx.drawImage(image,0,0,w,h);
+  const frosted=frostCtx.getImageData(0,0,w,h);
+  const solid=iceCtx.createImageData(w,h);
+  const powder=frosted.data, glass=solid.data;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4;
+    const alpha=powder[i+3];
+    if(!alpha)continue;
+    const luma=.24*powder[i]+.62*powder[i+1]+.14*powder[i+2];
+    const grain=((x*17+y*31+x*y*13)%41)-20;
+    powder[i]=193+luma*.18+grain;
+    powder[i+1]=220+luma*.11+grain;
+    powder[i+2]=235+luma*.08+grain;
+    powder[i+3]=alpha*(.48+(grain+20)*.011);
+    const u=x/w+y/h*.25,v=y/h-x/w*.38;
+    const a=u*7+Math.sin(v*19)*.21,b=v*9+Math.sin(u*15)*.16;
+    const facet=(a%1+b%1>1?19:-11)+14*Math.cos(Math.floor(a)*2+Math.floor(b));
+    const seamDistance=Math.abs(a+b-Math.round(a+b));
+    const sheen=Math.max(0,1-seamDistance/.13)*53;
+    glass[i]=31+.63*luma+facet+sheen;
+    glass[i+1]=110+.52*luma+facet+sheen;
+    glass[i+2]=159+.40*luma+facet+sheen;
+    glass[i+3]=alpha;
+  }
+  frostCtx.putImageData(frosted,0,0);
+  iceCtx.putImageData(solid,0,0);
+  const skin={frost,ice};
+  iceSkins.set(image,skin);
+  return skin;
+}
+
+function drawIceSkin(ctx,image,x,foot,w,h,stacks){
+  const {frost,ice}=iceSkin(image);
+  const progress=Math.min(1,stacks/10);
+  const solid=Math.max(0,(progress-.18)/.82);
+  ctx.save();
+  const alpha=ctx.globalAlpha;
+  ctx.globalAlpha=alpha*(.09+.74*Math.sqrt(progress));
+  ctx.drawImage(frost,x-w/2,foot-h,w,h);
+  if(solid>0){
+    ctx.globalAlpha=alpha*solid**1.35;
+    ctx.drawImage(ice,x-w/2,foot-h,w,h);
+  }
+  ctx.restore();
+}
+
+function sprite(ctx,type,x,y,size,alpha=1,stacks=0){
   if(!art[type]){
     art[type]=new Image();
     art[type].src=enemySpritePath(type);
@@ -73,6 +132,7 @@ function sprite(ctx,type,x,y,size,alpha=1){
   const w=image.width*scale,h=image.height*scale;
   ctx.globalAlpha=alpha;
   ctx.drawImage(image,x-w/2,y-h,w,h);
+  if(stacks>0)drawIceSkin(ctx,image,x,y,w,h,stacks);
   ctx.globalAlpha=1;
 }
 
@@ -489,7 +549,7 @@ export function createBoard(canvas){
       const enemy=ENEMIES[figure.type];
       const size=enemy.size??36;
       ellipse(ctx,x,foot,size/3,size/9,'#151a17aa');
-      sprite(ctx,enemy.art??figure.type,x,foot,size,battle.time-figure.hit<.1?.65:1);
+      sprite(ctx,enemy.art??figure.type,x,foot,size,battle.time-figure.hit<.1?.65:1,frostStacksAt(figure,battle.time));
       drawStatuses(ctx,figure,{x,y:foot},size,battle.time);
     }
 
@@ -548,9 +608,9 @@ export function createBoard(canvas){
       box(ctx,barX,barY,barWidth*Math.max(0,figure.hp/figure.maxHp),4,2,frozen?'#7ee6fd':enemy.color);
       if(figure.wetUntil>battle.time)box(ctx,barX-6,barY,4,4,2,'#2cadff');
       if(figure.plasmaHeatUntil>battle.time)box(ctx,barX+barWidth+2,barY,4,4,1,'#ff845d');
-      for(let index=0;index<stacks;index++){
-        const pipX=x-(stacks*5-1)/2+index*5;
-        box(ctx,pipX,barY-5,4,3,1,frozen?'#bbf5ff':'#7ee6fd');
+      if(stacks>0){
+        box(ctx,barX,barY-4,barWidth,2,1,'#18303a');
+        box(ctx,barX,barY-4,barWidth*stacks/10,2,1,frozen?'#dcfbff':'#77d9fa');
       }
     }
     ctx.filter='none';

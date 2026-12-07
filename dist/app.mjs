@@ -1,16 +1,17 @@
-import {watchGameUpdates} from './client-update.mjs?v=0.16.9';
-import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.16.9';
+import {watchGameUpdates} from './client-update.mjs?v=0.16.13';
+import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.16.13';
 import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,GRADE_FUSION_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,evolutionBlueprint,fusionOutcomes,buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
-  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,activateRollback,advanceRollback,rollbackMotionTime,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.16.9';
-import {MISSIONS,enemySpritePath,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.16.9';
-import {CAMPAIGN} from './stages.mjs?v=0.16.9';
-import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.16.9';
-import {createBoard} from './board.mjs?v=0.16.9';
-import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.16.9';
-import {createGoldEffects} from './gold-effects.mjs?v=0.16.9';
-import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.16.9';
-import {flowEntries,towerFacing} from './map.mjs?v=0.16.9';
-import {towerArtMarkup} from './tower-art.mjs?v=0.16.9';
+  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,activateRollback,advanceRollback,rollbackMotionTime,advanceFlow,selectReward,launchMission,finishMissionBattle,carryMissionBattle} from './engine.mjs?v=0.16.13';
+import {MISSIONS,enemySpritePath,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.16.13';
+import {CAMPAIGN} from './stages.mjs?v=0.16.13';
+import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.16.13';
+import {createBoard} from './board.mjs?v=0.16.13';
+import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.16.13';
+import {createGoldEffects} from './gold-effects.mjs?v=0.16.13';
+import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.16.13';
+import {flowEntries,towerFacing} from './map.mjs?v=0.16.13';
+import {towerArtMarkup} from './tower-art.mjs?v=0.16.13';
+import {mainTowerAttributes,towerAttributeName} from './towers.mjs?v=0.16.13';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), towerPanel=byId('towerDetails'), lossScene=byId('lossScene');
@@ -96,7 +97,7 @@ for(let i=0;i<16;i++) {
   const cell=document.createElement('button');
   cell.className='cell';
   cell.dataset.index=i;
-  cell.innerHTML='<span class="tile-tier" aria-hidden="true"></span><span class="tile-name" aria-hidden="true"></span>';
+  cell.innerHTML='<span class="tower-badges" aria-hidden="true" hidden><span class="tile-tier"></span></span><span class="tile-name" aria-hidden="true"></span>';
   cell.addEventListener('click',()=>useCell(i));
 
   const removeBuild=document.createElement('button');
@@ -199,7 +200,10 @@ const boardFull=()=>state.board.every(Boolean);
 // Keep pending orders out of the saved balance until the batch is installed.
 const availableGold=()=>state.gold-buildPrice(state,buildPreviews.size);
 const canEditBoard=()=>!paused&&!promotionReveal&&!state.outcome&&!state.cardOffer&&!state.buildUnlockPending&&!battle?.done&&flowTargets.hidden;
+const campaignRunning=()=>missionStageActive(battle,nextWaveIn);
 const stageRunning=()=>battle!==null||nextWaveIn!==null;
+const towerAttributeBadge=kind=>'<span class="tower-attribute" data-attribute="'+kind+'"></span>';
+const towerAttributeLabel=type=>mainTowerAttributes(type).map(kind=>' · '+towerAttributeName(kind)).join('');
 const towerLabel=t=>title(t)+' · '+t.tier+'단계 · '+grade(t.rarity).name;
 function setFlowSelection(open) {
   flowTargets.hidden=!open;
@@ -547,17 +551,21 @@ function updateControls() {
     button.classList.toggle('drop-fuse',fusible&&dragging&&i===gesture.target);
     if(fusible)button.title=fusionPreview(state.board[source],tower);
     else button.removeAttribute('title');
-    const [tierTag,nameTag]=button.children;
-    tierTag.hidden=nameTag.hidden=!tower||hiddenActionCells.has(i);
+    const [badges,nameTag]=button.children;
+    badges.hidden=nameTag.hidden=!tower||hiddenActionCells.has(i);
     if(tower){
       const tierText=String(tower.tier);
       const name=title(tower);
       const color=grade(tower.rarity).color;
-      if(tierTag.textContent!==tierText)tierTag.textContent=tierText;
+      if(badges.dataset.type!==tower.type){
+        badges.innerHTML='<span class="tile-tier"></span>'+mainTowerAttributes(tower.type).map(towerAttributeBadge).join('');
+        badges.dataset.type=tower.type;
+      }
+      if(badges.firstElementChild.textContent!==tierText)badges.firstElementChild.textContent=tierText;
       if(nameTag.textContent!==name)nameTag.textContent=name;
       if(nameTag.style.getPropertyValue('--grade')!==color)nameTag.style.setProperty('--grade',color);
     }
-    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower):pending?(currentBuildTier>1?currentBuildTier+'단계 타워 건설 예정':'화살탑 건설 예정'):'빈칸')+(eligible?' · 레어 승급 가능':fusible?' · 합성 가능':actionCells.has(i)?' · 작업 중':''));
+    button.setAttribute('aria-label',(i%4+1)+'열 '+(Math.floor(i/4)+1)+'행 '+(tower?towerLabel(tower)+towerAttributeLabel(tower.type):pending?(currentBuildTier>1?currentBuildTier+'단계 타워 건설 예정':'화살탑 건설 예정'):'빈칸')+(eligible?' · 레어 승급 가능':fusible?' · 합성 가능':actionCells.has(i)?' · 작업 중':''));
     button.setAttribute('aria-pressed',String(selected===i||pending));
   });
   updateTowerDetails(!editingLocked&&!dragging&&!placingTower?placed:null);
@@ -577,8 +585,8 @@ function updateControls() {
   missionButton.disabled=shopButton.disabled||!missionStageActive(battle,nextWaveIn)||Boolean(battle?.done);
   pauseButton.disabled=paused||!stageRunning()||Boolean(state.outcome);
   openCards.disabled=lossEndsAt!==null||Boolean(promotionReveal);
-  byId('launch').disabled=lossEndsAt!==null||Boolean(promotionReveal)||paused||placingTower||stageRunning()||Boolean(state.cardOffer);
-  byId('launch').textContent=state.outcome?'결과 보기':battle?'전투 중':nextWaveIn!==null?'다음 웨이브':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
+  byId('launch').disabled=lossEndsAt!==null||Boolean(promotionReveal)||paused||placingTower||campaignRunning()||Boolean(state.cardOffer);
+  byId('launch').textContent=state.outcome?'결과 보기':battle&&!battle.missionOnly?'전투 중':nextWaveIn!==null?'다음 웨이브':state.intermission?'스테이지 '+currentStage().number+' 시작':'출격';
 }
 function syncBossPresentation() {
   const warning=battle?.bossPhase==='warning';
@@ -828,16 +836,19 @@ byId('launch').onclick=()=>{
     pendingResult=null;
     return;
   }
-  if(placingTower||stageRunning()||state.cardOffer)return;
+  if(placingTower||campaignRunning()||state.cardOffer)return;
   if(gesture)finishGesture({pointerId:gesture.id},false);
   selected=null;
   startWave();
 };
 function startWave(carry=0) {
   nextWaveIn=null;
-  battle=startBattle(state,currentWave());
-  effects=[];
-  shotVisualIndex.clear();
+  const missionBattle=battle?.missionOnly?battle:null;
+  battle=startBattle(state,currentWave(),missionBattle);
+  if(!missionBattle){
+    effects=[];
+    shotVisualIndex.clear();
+  }
   combatTime=carry;
   waveAnnouncement.textContent='WAVE '+currentStage().wave;
   waveAnnouncement.hidden=false;
@@ -864,11 +875,12 @@ function finishBattle() {
   const previousGold=state.gold;
   const missionOnly=battle.missionOnly;
   state=missionOnly?finishMissionBattle(state,battle):finish(state,battle,CAMPAIGN.length);
-  battle=null;
+  battle=missionOnly?null:carryMissionBattle(state,battle);
   waveAnnouncement.hidden=true;
   if(state.outcome)nextWaveIn=null;
   else if(!missionOnly&&!state.intermission)nextWaveIn=WAVE_BREAK_SECONDS;
   if(state.outcome||state.cardOffer){
+    if(state.outcome&&rewardOffer.open)rewardOffer.close();
     if(evolutionDialog.open)evolutionDialog.close();
     if(shopDialog.open)shopDialog.close();
     if(missionDialog.open)missionDialog.close();
@@ -892,10 +904,12 @@ function tick(frameTime) {
   }
   const now=gameTime;
   let beltDistance=0, rollbackDistance=0;
+  const betweenWaves=battle?.missionOnly&&nextWaveIn!==null;
   if(battle&&dt>0){
     const previousBeltTime=battle.beltTime, previousRollbackTime=battle.rollbackBeltTime??0;
-    combatTime+=dt;
-    if(battle.time>=1.5)waveAnnouncement.hidden=true;
+    const battleTime=betweenWaves?Math.min(dt,nextWaveIn):dt;
+    combatTime+=battleTime;
+    if(battle.time-(battle.waveStartedAt??0)>=1.5)waveAnnouncement.hidden=true;
     let earnedGold=0,missionCleared=false;
     while(combatTime>=1/60&&!battle.done){
       combatTime-=1/60;
@@ -941,6 +955,10 @@ function tick(frameTime) {
     else {
       syncBossPresentation();
       if(earnedGold)updateControls();
+    }
+    if(betweenWaves&&nextWaveIn!==null){
+      nextWaveIn-=dt;
+      if(nextWaveIn<=0)startWave(combatTime+dt-battleTime);
     }
   }else if(nextWaveIn!==null&&dt>0){
     const breakTime=Math.min(dt,nextWaveIn);
@@ -1212,8 +1230,9 @@ function showResult(reward) {
     if(!tower)return '<div aria-hidden="true"></div>';
     const rarity=grade(tower.rarity);
     return '<button type="button" class="result-tower" data-result-tower="'+index+'" style="--grade:'+rarity.color+
-      '" aria-expanded="false" aria-controls="resultTowerDetails" aria-label="'+towerLabel(tower)+'">'+
-      towerArtMarkup(tower)+'<span class="result-tier" aria-hidden="true">'+tower.tier+'</span></button>';
+      '" aria-expanded="false" aria-controls="resultTowerDetails" aria-label="'+towerLabel(tower)+towerAttributeLabel(tower.type)+'">'+
+      towerArtMarkup(tower)+'<span class="tower-badges" aria-hidden="true"><span class="result-tier">'+tower.tier+'</span>'+
+      mainTowerAttributes(tower.type).map(towerAttributeBadge).join('')+'</span></button>';
   }).join('');
   const failure={'escort-escaped':'선행 몬스터 놓침 · 보스 미등장','boss-escaped':'보스가 출구를 통과했어요.'}[state.failure];
   const won=state.outcome==='win';
@@ -1291,7 +1310,7 @@ window.addEventListener('pagehide',pauseGame);
 window.addEventListener('pageshow',restoreVisibleBoard);
 
 
-if(battle&&!battle.missionOnly&&battle.time<1.5){
+if(battle&&!battle.missionOnly&&battle.time-(battle.waveStartedAt??0)<1.5){
   waveAnnouncement.textContent='WAVE '+currentStage().wave;
   waveAnnouncement.hidden=false;
 }

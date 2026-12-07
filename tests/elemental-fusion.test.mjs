@@ -33,7 +33,7 @@ for(const [type,reaction] of [['lightning','conduct'],['frost','freeze']]){
     assert.equal(event.impact.length,2);
     assert.equal(battle.water.length,reaction==='conduct'?1:0);
     if(reaction==='freeze'){
-      assert.ok(wet.frostUntil>0);
+      assert.ok(wet.frostStacks>0 && wet.frostStacks<1);
       assert.equal(wet.held,0);
     }
     else assert.ok(wet.hp<300);
@@ -99,33 +99,16 @@ test('steam picks a new in-range target without restarting its current volley',(
   assert.equal(tower.volley.shots,2);
 });
 
-test('cold builds three stacks, leaves belt movement intact, and shatters once on a physical hit',()=>{
-  const battle=encounter(['frost','bow'],[.35,.21]);
-  const [target,other]=battle.enemies;
-  const [cold,bow]=battle.towers;
-  bow.cooldown=99;
-  for(let i=0;i<3;i++){
-    cold.cooldown=0;
-    aim(cold,target);
-    step(battle,0);
-    if(i<2)assert.equal(target.frostStacks,i+1);
-  }
-  assert.equal(target.frostUntil,2);
-  cold.cooldown=99;
+test('cold stacks leave conveyor movement and ordinary piercing hits intact',()=>{
+  const battle=encounter(['bow'],[.35]);
+  const [target]=battle.enemies;
+  Object.assign(target,{frostStacks:10,frostStackUntil:3,frostUntil:3});
+  aim(battle.towers[0],target);
   const before=target.progress;
   step(battle,.1);
   assert.ok(Math.abs(target.progress-before-battle.beltSpeed*.1)<1e-9);
-  bow.cooldown=0;
-  aim(bow,target);
-  const hp=target.hp;
-  step(battle,0);
-  const shatterDamage=hp-target.hp;
-  assert.equal(target.frostUntil,0);
-  bow.cooldown=0;
-  const after=target.hp;
-  step(battle,0);
-  assert.ok(Math.abs(shatterDamage-1.3*(after-target.hp))<1e-9);
-  assert.ok(other.frostUntil>.1);
+  assert.equal(target.frostStacks,10);
+  assert.equal(battle.events.some(event=>event.reaction==='shatter'),false);
 });
 
 test('each rapid cannon tier fires its stated number of rounds and splashes only the last',()=>{
@@ -268,75 +251,124 @@ test('a pre-update steam volley resumes on the slower cadence without a repeated
   assert.equal(active.cooldown,3.25);
 });
 
-test('Winter Is Long preserves shatter eligibility past the normal freeze duration',()=>{
-  for(const [chill,duration] of [[0,2],[25,2.5]]){
-    const battle=encounter(['frost','bow'],[.35]);
+test('ten stacks hold for three seconds, then lose one every two battle seconds',()=>{
+  for(const [chill,duration] of [[0,3],[25,3.75]]){
+    const battle=encounter(['frost'],[.35]);
     battle.modifiers.chill=chill;
     const [target]=battle.enemies;
-    const [cold,bow]=battle.towers;
-    bow.cooldown=99;
-    for(let hit=0;hit<3;hit++){
-      cold.cooldown=0;
-      aim(cold,target);
-      step(battle,0);
-    }
+    const [tower]=battle.towers;
+    target.hp=10000;
+    aim(tower,target);
+    for(let hit=0;hit<14;hit++){tower.cooldown=0;step(battle,0);}
+    assert.equal(target.frostStacks,10);
     assert.equal(target.frostUntil,duration);
-    battle.time=2.2;
-    bow.cooldown=0;
-    aim(bow,target);
-    step(battle,0);
-    assert.equal(battle.events.some(event=>event.reaction==='shatter'),chill>0);
+    for(const [time,expected] of [[1,10],[duration,9],[duration+1.99,9],[duration+2,8],[duration+18,0]]){
+      battle.time=time;
+      tower.cooldown=time===1?0:99;
+      step(battle,0);
+      assert.equal(target.frostStacks,expected);
+    }
   }
 });
 
-
-test('frost stacks cap at five and scale a single shatter without renewing the freeze',()=>{
-  for(const [hits,bonus] of [[3,.30],[4,.45],[7,.60]]){
-    const battle=encounter(['frost','bow'],[.35]);
-    const [target]=battle.enemies;
-    const [cold,bow]=battle.towers;
-    bow.cooldown=99;
-    for(let hit=0;hit<hits;hit++){
-      if(hit===3)battle.time=.5;
-      cold.cooldown=0;
-      aim(cold,target);
-      step(battle,0);
-    }
-    assert.equal(target.frostStacks,Math.min(5,hits));
-    assert.equal(target.frostUntil,2);
-    cold.cooldown=99;
-    bow.cooldown=0;
-    aim(bow,target);
+test('explosive ingredients consume all stacks at five or higher using post-defense hit damage',()=>{
+  for(const [stacks,bonus] of [[4.99,0],[5,.1],[6,.15],[7,.25],[8,.4],[9,.6],[10,.85]]){
+    const battle=encounter(['cannon'],[.35]);
+    const [tower]=battle.towers,[target]=battle.enemies;
+    Object.assign(target,{frostStacks:stacks,frostStackUntil:3,frostUntil:stacks===10?3:0});
+    aim(tower,target);
     const hp=target.hp;
     step(battle,0);
-    const shatterDamage=hp-target.hp;
-    assert.equal(target.frostStacks,0);
-    assert.equal(target.frostUntil,0);
-    bow.cooldown=0;
+    assert.equal(target.frostStacks,bonus?0:stacks);
+    assert.equal(battle.events.some(e=>e.reaction==='shatter'),bonus>0);
     const after=target.hp;
-    step(battle,0);
-    assert.ok(Math.abs(shatterDamage-(1+bonus)*(after-target.hp))<1e-9);
+    tower.cooldown=0;step(battle,0);
+    assert.ok(Math.abs((hp-after)-(1+bonus)*(after-target.hp))<1e-9);
   }
 });
 
-test('cold attacks add one stack per frost tower in the fusion lineage',()=>{
-  const battle=encounter(['frost-frost'],[.35]);
-  const [target]=battle.enemies;
-  const [tower]=battle.towers;
-  tower.materials=[{type:'frost',tier:2},{type:'frost',tier:2}];
-  aim(tower,target);
-  step(battle,0);
-  assert.equal(target.frostStacks,2);
-  assert.equal(target.frostUntil,undefined);
-  battle.time=.22;
-  step(battle,0);
-  assert.equal(target.frostStacks,4);
-  assert.equal(target.frostUntil,2.22);
-  battle.time=.44;
-  step(battle,0);
-  assert.equal(target.frostStacks,5);
+test('cold ingredients accumulate fractional progress and use the target frost resistance',()=>{
+  for(const [type,count,expected] of [[null,1,.75],[null,8,6],['mission-8',8,2.1]]){
+    const battle=encounter(['frost'],[.35]);
+    const [tower]=battle.towers,[target]=battle.enemies;
+    if(type)target.type=type;
+    if(count>1)Object.assign(tower,{type:'frost-frost',tier:5,legacyKinds:Array(count).fill('frost')});
+    aim(tower,target);
+    step(battle,0);
+    assert.equal(target.frostStacks,expected);
+  }
 });
 
+test('physical fire and steam shatter at five stacks while pure variants thaw and water is neutral',()=>{
+  const types=[
+    ['flame-flame','thaw'],['cannon-flame','shatter'],['bow-flame','shatter'],
+    ['flame-frost','thaw'],['cannon-steam','shatter'],['bow-steam','shatter'],
+    ['cannon-water','neutral'],['bow-water','neutral'],['frost-flame','neutral'],
+  ];
+  for(const [type,reaction] of types)for(const stacks of [4,5,8]){
+    const run=initialStacks=>{
+      const battle=encounter([type],[.75]);
+      const [tower]=battle.towers,[enemy]=battle.enemies;
+      const weapon=type.split('-')[0];
+      const physical=weapon==='bow'||weapon==='cannon'?[weapon,weapon]:['bow','cannon'];
+      Object.assign(tower,{tier:5,fusionKinds:['flame','flame','flame','frost','frost','lightning',...physical]});
+      Object.assign(enemy,{frostStacks:initialStacks,frostStackUntil:2,hp:10000});
+      aim(tower,enemy);
+      for(let frames=0;frames<50&&!Number.isFinite(enemy.hit);frames++)step(battle,.016);
+      assert.ok(Number.isFinite(enemy.hit),type+' should hit');
+      return {enemy,shattered:battle.events.some(e=>e.reaction==='shatter')};
+    };
+    const {enemy,shattered}=run(stacks);
+    const shatter=reaction==='shatter'&&stacks>=5;
+    const caseName=type+' with '+stacks+' stacks';
+    assert.equal(enemy.frostStacks,reaction==='thaw'?stacks-3:shatter?0:stacks,caseName);
+    assert.equal(shattered,shatter,caseName);
+    if(shatter){
+      const base=10000-run(0).enemy.hp;
+      assert.ok(Math.abs(10000-enemy.hp-base*(stacks===5?1.10:1.40))<1e-8,caseName);
+    }
+  }
+});
+
+test('steam formed on the belt inherits the fire source reaction',()=>{
+  for(const reaction of [{blast:true},{heat:2}]){
+    const battle=encounter([],[1],FLOW_LINES.north.start);
+    const [target]=battle.enemies;
+    Object.assign(target,{frostStacks:5,frostStackUntil:2});
+    const zone={progress:target.progress,radius:.35,remaining:2,dps:10};
+    battle.water=[{...zone}];
+    battle.flameZones=[{...zone,frostReaction:reaction,heat:.65}];
+    step(battle,.1);
+    step(battle,.1);
+    assert.equal(target.frostStacks,reaction.blast?0:4.8);
+  }
+});
+
+test('cannon ancestry can shatter even on a finished piercing tower, while cold only adds',()=>{
+  for(const [type,expected] of [['bow-bow',0],['cannon-frost',7.75]]){
+    const battle=encounter([type],[.35]);
+    const [tower]=battle.towers,[enemy]=battle.enemies;
+    Object.assign(tower,{tier:4,fusionKinds:type==='bow-bow'?['bow','bow','bow','cannon']:['cannon','cannon','bow','frost']});
+    Object.assign(enemy,{frostStacks:7,frostStackUntil:2,hp:10000});
+    aim(tower,enemy);
+    for(let frame=0;frame<50&&!Number.isFinite(enemy.hit);frame++)step(battle,.016);
+    assert.equal(enemy.frostStacks,expected,type);
+  }
+});
+
+test('an old frozen save resumes with its remaining deadline and new saves preserve fractions',()=>{
+  const state=newGame(),plan={columns:[[]]},battle=encounter(['frost'],[.35]);
+  const snapshot=snapshotBattle(battle);
+  delete snapshot.frostRules;
+  Object.assign(snapshot.enemies[0],{frostUntil:1.5,frostStacks:3,frostStackUntil:2});
+  const old=restoreBattle(state,plan,snapshot);
+  assert.equal(old.enemies[0].frostStacks,10);
+  assert.equal(old.enemies[0].frostStackUntil,1.5);
+  Object.assign(old.enemies[0],{frostStacks:6.35,frostUntil:0,frostStackUntil:1.7});
+  const resumed=restoreBattle(state,plan,JSON.parse(JSON.stringify(snapshotBattle(old))));
+  assert.equal(resumed.enemies[0].frostStacks,6.35);
+  assert.equal(resumed.enemies[0].frostStackUntil,1.7);
+});
 
 const basicTower=type=>({type,tier:2,rarity:1});
 

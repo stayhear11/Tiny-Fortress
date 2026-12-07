@@ -1,7 +1,7 @@
-import {TOWERS,ELEMENT_TYPES,catalogTypes,title,attackSummary} from './towers.mjs?v=0.16.9';
-import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.16.9';
-import {drawTowerIdle} from './combat-effects.mjs?v=0.16.9';
-import {towerArtMarkup,towerIdleAppearance} from './tower-art.mjs?v=0.16.9';
+import {TOWERS,ELEMENT_TYPES,catalogTypes,title,fireFrostReaction,attackSummary} from './towers.mjs?v=0.16.13';
+import {MAX_TIER,GRADES,towerStats} from './engine.mjs?v=0.16.13';
+import {drawTowerIdle} from './combat-effects.mjs?v=0.16.13';
+import {towerArtMarkup,towerIdleAppearance} from './tower-art.mjs?v=0.16.13';
 
 const byId=id=>document.getElementById(id);
 const detail=byId('detail');
@@ -41,7 +41,14 @@ function updateStats(){
     ['타격당 피해',Number(damage.toFixed(1))],[pattern?'공격 주기':'공격 간격',cooldown.toFixed(2)+'초'],['사거리',range.toFixed(2)+'칸'],
   ];
   if(chainLimit)stats.push(['연쇄 · 전격 '+chainMaterials+'기 기준',chainLimit+'마리 · '+chainRange.toFixed(2)+'칸']);
-  if(frostPerHit)stats.push(['타격당 서리 · 기본 계보 기준',Math.min(5,frostPerHit)+'스택']);
+  if(frostPerHit)stats.push(['타격당 서리 · 기본 계보 기준',frostPerHit+'스택 (저항 0%)']);
+  const profile=TOWERS[TOWERS[opened.type].baseType??opened.type];
+  const reaction=fireFrostReaction(profile);
+  const shatter='서리 5~10 전부 소모 · 파쇄 +10/15/25/40/60/85%';
+  if(reaction==='thaw')stats.push(['서리 해빙 · 화염 재료 1개당','1스택']);
+  else if(reaction==='shatter')stats.push(['서리 반응',shatter]);
+  else if(profile.reaction==='water')stats.push(['서리 반응','스택 유지']);
+  else if(!profile.frost&&opened.tier>=2)stats.push(['계보에 폭발 재료가 있으면',shatter]);
   byId('towerStats').innerHTML=stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
 }
 

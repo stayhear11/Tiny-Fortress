@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
-import {finishMissionBattle,launchMission,newGame,restoreGame,retryGame,startBattle,step} from '../dist/engine.mjs';
+import {carryMissionBattle,finish,finishMissionBattle,launchMission,newGame,restoreGame,retryGame,startBattle,step} from '../dist/engine.mjs';
 import {ROAD_LENGTH} from '../dist/map.mjs';
 import {MISSIONS,MISSION_COOLDOWN_MS,enemySpritePath,activeMission,advanceMissionClock,missionStageActive,missionStatus,restoreMissionClears} from '../dist/missions.mjs';
 import {CAMPAIGN,ENEMIES} from '../dist/stages.mjs';
@@ -88,6 +88,53 @@ test('escaping mission bosses cost three lives and do not suppress the campaign 
   assert.equal(battle.failure,null);
   assert.equal(battle.queue[0].type,CAMPAIGN[9].boss);
   assert.equal(missionStatus(state,mission.id).remaining,0);
+});
+
+test('a living mission carries across the break and into the next campaign wave',()=>{
+  const state=newGame();
+  const {id}=MISSIONS[0];
+  const battle=startBattle(state,CAMPAIGN[0]);
+  launchMission(state,battle,id);
+  battle.queue=battle.queue.filter(unit=>unit.type===id);
+  step(battle,1);
+  assert.equal(battle.done,true);
+  const [boss]=battle.enemies;
+  boss.hp-=20;
+  const between=finish(state,battle,CAMPAIGN.length);
+  assert.equal(between.wave,1);
+  const carry=carryMissionBattle(between,battle);
+  const resumed=restoreBattle(between,CAMPAIGN[1],JSON.parse(JSON.stringify(snapshotBattle(carry))));
+  assert.equal(resumed.missionOnly,true);
+  const progress=resumed.enemies[0].progress;
+  step(resumed,1);
+  assert.equal(resumed.done,false);
+  assert.ok(resumed.enemies[0].progress>progress);
+  const next=startBattle(between,CAMPAIGN[1],resumed);
+  assert.equal(next.enemies[0].hp,boss.hp);
+  assert.equal(next.enemies[0].id,boss.id);
+  assert.ok(next.queue[0].at>next.entryTime);
+  step(next,.25);
+  assert.ok(next.enemies.some(enemy=>enemy.type!==id));
+  assert.equal(next.done,false);
+});
+
+test('a queued mission survives a stage clear and keeps its arrival time',()=>{
+  const state={...newGame(),wave:9};
+  const battle=startBattle(state,CAMPAIGN[9]);
+  battle.bossPhase='active';
+  battle.queue=[];
+  launchMission(state,battle,MISSIONS[0].id);
+  step(battle,0);
+  assert.equal(battle.done,true);
+  const between=finish(state,battle,CAMPAIGN.length);
+  assert.equal(between.wave,10);
+  assert.ok(between.cardOffer.length);
+  const carry=carryMissionBattle(between,battle);
+  const deadline=carry.queue[0].at;
+  step(carry,.25);
+  const next=startBattle(between,CAMPAIGN[10],carry);
+  assert.equal(next.queue.find(unit=>unit.type===MISSIONS[0].id).at,deadline);
+  assert.equal(next.waveStartedAt,carry.time);
 });
 
 test('a queued mission also blocks other challenges during a wave',()=>{

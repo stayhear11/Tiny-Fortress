@@ -1,7 +1,7 @@
-import {drawRedesignShot,drawRedesignEffect} from './tower-redesign.mjs?v=0.16.9';
-import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.9';
-import {FIELD} from './map.mjs?v=0.16.9';
-import {TOWERS} from './towers.mjs?v=0.16.9';
+import {drawRedesignShot,drawRedesignEffect} from './tower-redesign.mjs?v=0.16.13';
+import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.13';
+import {FIELD} from './map.mjs?v=0.16.13';
+import {TOWERS} from './towers.mjs?v=0.16.13';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -130,9 +130,15 @@ export function drawShot(ctx,effect,from,project,age) {
 
 export function drawStatuses(ctx,figure,foot,size,time) {
   const pulse=.8+.2*Math.sin(time*13+figure.progress);
-  if(figure.frostUntil>time)sprite(ctx,FRAMES.ice,offset(foot,0,-size*.3),size*.93,size*.94,0,.9);
-  else if(figure.frostStackUntil>time&&figure.frostStacks>0)sprite(ctx,FRAMES.ice,foot,size*.78,size*.48,0,.14*figure.frostStacks*pulse);
-  if((figure.absoluteFrozenUntil??0)>time)sprite(ctx,FRAMES.ice,offset(foot,0,-size*.3),size*1.2,size*1.2,0,.8*pulse);
+  if((figure.absoluteFrozenUntil??0)>time){
+    ctx.save();
+    ctx.strokeStyle='rgba(184,245,255,'+(.65*pulse)+')';
+    ctx.lineWidth=1.2;
+    ctx.beginPath();
+    ctx.ellipse(foot.x,foot.y,size*.37,size*.11,0,0,Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
   if((figure.empUntil??0)>time)sprite(ctx,FRAMES.lightning,offset(foot,0,-size*.2),size*.75,size*.75,time*2,.5*pulse);
   if((figure.exposureUntil??0)>time)sprite(ctx,FRAMES.smoke,offset(foot,0,-size*.25),size*.8,size*.8,0,.4*pulse);
   if(figure.burning>0)sprite(ctx,FRAMES.embers,offset(foot,0,-size*.43),size*.84,size*.92,0,.7*pulse);

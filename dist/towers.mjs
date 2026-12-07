@@ -1,4 +1,4 @@
-import {redesignNames} from './tower-redesign-data.mjs?v=0.16.9';
+import {redesignNames} from './tower-redesign-data.mjs?v=0.16.13';
 
 export const MAX_TIER=6;
 export const GRADE_FUSION_TIER=5;
@@ -15,7 +15,7 @@ const elemental = {
   bow: element(['석궁탑','연노탑','공성 연노','요새 관통포'],'물리','관통','bow',
     {damage:17,cooldown:.49,reach:1.45,armorPenetration:BOW_PENETRATION,color:'#80e0ae',description:'적 한 명을 직접 타격하고 '+armorPenetrationText(BOW_PENETRATION)}),
   frost: element(['냉기탑','빙결탑','극지탑','영구동토탑'],'마법','냉기','frost',
-    {damage:9,cooldown:.76,radius:1.18,frost:1,color:'#7ad7ff',description:'타격당 냉기 재료 수만큼 서리 · 3스택 또는 물길이 빙판으로 얼 때 2초 결빙 · 최대 5스택 · 석궁·대포 파쇄 피해 +30/45/60%'}),
+    {damage:9,cooldown:.76,radius:1.18,frost:1,color:'#7ad7ff',description:'냉기 재료당 서리 0.75 · 냉기 저항 적용 · 최대 10스택 · 2초마다 1 감소 · 10스택은 기본 3초 유지'}),
   cannon: element(['대포탑','곡사포대','중곡사포','공성 대포'],'물리','폭발','cannon',
     {damage:22,cooldown:1.25,reach:1.47,splash:1.05,color:'#ffbd6c',description:'착탄 지점 주변에 폭발 피해'}),
   lightning: element(['전기탑','뇌전탑','폭뢰탑','천둥 첨탑'],'마법','전격','lightning',
@@ -27,7 +27,7 @@ const elemental = {
 export const ELEMENT_TYPES=Object.keys(elemental);
 const secondaryEffect={
   bow: {armorPenetration:SECONDARY_PENETRATION,description:armorPenetrationText(SECONDARY_PENETRATION)},
-  frost: {frost:1,description:'서리 최대 5스택 · 석궁·대포의 파쇄 피해가 스택에 따라 증가'},
+  frost: {frost:1,description:'냉기 재료와 대상 냉기 저항에 따라 서리 축적 · 최대 10스택'},
   cannon: {splash:.83,description:'보조 폭발'},
   lightning: {chain:2,description:'보조 연쇄 번개'},
   flame: {burn:7,description:'보조 화상'},
@@ -112,14 +112,14 @@ for(const [base,name,special,reach,cooldown,description] of [
 ["flame-frost","초임계 증기로","steamjet",2.35,0.4,"직선 고압 증기 · 받는 피해 6%씩 증가(최대 30%, 3초)"],
 ["frost-lightning","천벌의 제단","cloud",2.15,3,"4초 추적 뇌운 · 0.5초마다 주변 낙뢰"],
 ["lightning-flame","플라즈마 특이점","erosion",2.2,0.48,"동일 적 5회 적중 시 최대 HP 6% 폭발과 2초간 방어력 20% 감소 · 보스는 각 1%와 10%, 폭발은 기본 피해 3배 상한"],
-["bow-frost","빙정 저격포","icebolt",2.55,1.25,"결빙 적 강제 파쇄 · 후방 2.5칸 얼음 파편"],
+["bow-frost","빙정 저격포","icebolt",2.55,1.25,"완전 결빙된 적을 맞히면 후방 2.5칸에 얼음 파편 · 서리 유지"],
 ["bow-flame","불사조 쇠뇌","phoenix",2.35,1.05,"직격 처치 시 다음 적에게 화염 투사체 · 최대 3회 연쇄"],
 ["bow-lightning","레일건","rail",2.65,2.1,"충전 사격 · 직선 관통 및 전격 추가 피해"],
 ["bow-water","심해 관통포","hydro",2.35,1.2,"젖은 적 적중 시 수압 폭발 · 물길 확산"],
 ["bow-steam","증기 절단포","cutter",2.3,0.85,"방어력 20% 및 속성 저항 20%p 감소 3초 · 보스 절반"],
 ["bow-storm","천뢰 저격포","mark",2.55,1.1,"표식 3개마다 집중 낙뢰 · 주변 절반 피해"],
 ["bow-plasma","양전자 소멸포","execute",2.5,1.45,"출구 근접 적 우선 · HP 10% 이하 일반·정예 처치 · 보스 제외"],
-["cannon-frost","빙하 붕괴포","icefield",2.25,2.7,"4초 얼음 지대 · 0.5초마다 피해와 서리 2스택"],
+["cannon-frost","빙하 붕괴포","icefield",2.25,2.7,"4초 얼음 지대 · 0.5초마다 피해와 냉기 재료에 따른 서리 축적"],
 ["cannon-flame","지옥불 유성포","lava",2.3,2.7,"4초 용암 지대 · 0.5초마다 피해"],
 ["cannon-lightning","전자기 충격포","emp",2.3,2.3,"범위 EMP · 3초 저항 30%p 감소 · 보스 15%p"],
 ["cannon-water","심해 기뢰포","mine",2.3,1.9,"최대 3개 기뢰 · 8초 유지 · 접근 시 폭발과 물길"],
@@ -203,6 +203,26 @@ export const title = ({type,tier}) => {
   const names=TOWERS[type].names;
   return names.length===1?names[0]:names[tier+names.length-6];
 };
+
+export function mainTowerAttributes(type){
+  if(type==='arrow')return [];
+  const tower=TOWERS[type];
+  const profile=TOWERS[tower.baseType]??tower;
+  const elements=profile.properties??[type];
+  const physical=elements.find(kind=>physicalTypes.includes(kind));
+  const magic=profile.reaction??elements.find(kind=>magicTypes.includes(kind));
+  return [physical,magic].filter(Boolean);
+}
+
+export function towerAttributeName(kind){
+  return magicLabels[kind]??elemental[kind].attribute;
+}
+
+export function fireFrostReaction(profile){
+  if(profile.reaction!=='steam'&&!profile.burn)return null;
+  const physical=profile.properties?.some(kind=>kind==='cannon'||kind==='bow');
+  return physical?'shatter':'thaw';
+}
 
 // Children are stored in board order: destination first, dragged tower second.
 export function materialKinds(tower) {
