@@ -1,9 +1,9 @@
-import {enemySpritePath} from './missions.mjs?v=0.16.5';
-import {cardEffects} from './reward-cards.mjs?v=0.16.5';
-import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.5';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.5';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.5';
-import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.5';
+import {enemySpritePath} from './missions.mjs?v=0.16.6';
+import {cardEffects} from './reward-cards.mjs?v=0.16.6';
+import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.6';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.6';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.6';
+import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.6';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -555,6 +555,8 @@ export function createBoard(canvas){
       const frozen=figure.frostUntil>battle.time;
       box(ctx,barX,barY,barWidth,4,2,'#211b1b');
       box(ctx,barX,barY,barWidth*Math.max(0,figure.hp/figure.maxHp),4,2,frozen?'#7ee6fd':enemy.color);
+      if(figure.wetUntil>battle.time)box(ctx,barX-6,barY,4,4,2,'#2cadff');
+      if(figure.plasmaHeatUntil>battle.time)box(ctx,barX+barWidth+2,barY,4,4,1,'#ff845d');
       for(let index=0;index<stacks;index++){
         const pipX=x-(stacks*5-1)/2+index*5;
         box(ctx,pipX,barY-5,4,3,1,frozen?'#bbf5ff':'#7ee6fd');

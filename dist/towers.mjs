@@ -13,13 +13,13 @@ const elemental = {
   bow: element(['석궁탑','연노탑','공성 연노','요새 관통포'],'물리','관통','bow',
     {damage:17,cooldown:.49,reach:1.45,armorPenetration:BOW_PENETRATION,color:'#80e0ae',description:'적 한 명을 직접 타격하고 '+armorPenetrationText(BOW_PENETRATION)}),
   frost: element(['냉기탑','빙결탑','극지탑','영구동토탑'],'마법','냉기','frost',
-    {damage:9,cooldown:.76,radius:1.18,frost:1,color:'#7ad7ff',description:'타격당 냉기 재료 수만큼 서리 · 3스택 또는 물길에 적중 시 2초 결빙 · 최대 5스택 · 석궁·대포 파쇄 피해 +30/45/60%'}),
+    {damage:9,cooldown:.76,radius:1.18,frost:1,color:'#7ad7ff',description:'타격당 냉기 재료 수만큼 서리 · 3스택 또는 물길이 빙판으로 얼 때 2초 결빙 · 최대 5스택 · 석궁·대포 파쇄 피해 +30/45/60%'}),
   cannon: element(['대포탑','곡사포대','중곡사포','공성 대포'],'물리','폭발','cannon',
     {damage:22,cooldown:1.25,reach:1.47,splash:1.05,color:'#ffbd6c',description:'착탄 지점 주변에 폭발 피해'}),
   lightning: element(['전기탑','뇌전탑','폭뢰탑','천둥 첨탑'],'마법','전격','lightning',
-    {damage:16,cooldown:.75,reach:1.43,chain:2,color:'#bba8ff',description:'주변 적에게 튕기는 연쇄 번개'}),
+    {damage:16,cooldown:.75,reach:1.43,chain:2,color:'#bba8ff',description:'주변 적에게 튕기는 연쇄 번개 · 이어진 물길을 방전'}),
   flame: element(['화염탑','화염기둥','용암탑','태양 화로'],'마법','화염','flame',
-    {damage:11,cooldown:.72,radius:1.17,burn:11,color:'#ff9a75',description:'가까운 적을 태워 지속 피해'}),
+    {damage:11,cooldown:.72,radius:1.17,burn:11,color:'#ff9a75',description:'가까운 적을 태워 지속 피해 · 빙판을 녹이고 얕은 물을 증발'}),
 };
 
 export const ELEMENT_TYPES=Object.keys(elemental);
@@ -56,10 +56,10 @@ export const TOWERS = {
   ...Object.fromEntries(RANKED_TYPES.map(key=>[key,rankedProfile(...key.split('-'))])),
 };
 const magicFusions={
-  water:{pair:['frost','flame'],names:['수류탑','수압 쇠뇌','수압포'],color:'#44dfff',description:'벨트에 물길을 남김 · 높은 단계에서 더 넓게 확산 · 회전부에서 소멸',damage:10,cooldown:.90,radius:1.20},
+  water:{pair:['frost','flame'],names:['수류탑','수압 쇠뇌','수압포'],color:'#44dfff',description:'벨트에 물길을 남김 · 여러 탑의 물길이 겹치면 불을 끔 · 회전부에서 소멸',damage:10,cooldown:.90,radius:1.20},
   steam:{pair:['flame','frost'],names:['증기 분사탑','증기 쇠뇌','증기포'],color:'#fff0cf',description:'조준 방향으로 계속 분사 · 표적 처치 후 천천히 방향 전환 · 주변 적에게 절반 피해',damage:15,cooldown:.93,radius:1.25,splash:.62},
-  storm:{pair:['frost','lightning'],names:['뇌운탑','뇌운 쇠뇌','뇌격포'],color:'#9cb9ff',description:'뇌운을 모아 잠시 뒤 착탄 지점에 낙뢰',damage:19,cooldown:1.24,reach:1.44},
-  plasma:{pair:['lightning','flame'],names:['플라즈마 아크탑','아크 쇠뇌','아크포'],color:'#ed8aff',description:'같은 적에게 연속 적중할수록 아크 피해 증가',damage:13,cooldown:.66,reach:1.38},
+  storm:{pair:['frost','lightning'],names:['뇌운탑','뇌운 쇠뇌','뇌격포'],color:'#9cb9ff',description:'잠시 뒤 착탄 지점에 범위 낙뢰 · 낙뢰가 떨어진 물길을 방전',damage:19,cooldown:1.24,reach:1.44},
+  plasma:{pair:['lightning','flame'],names:['플라즈마 아크탑','아크 쇠뇌','아크포'],color:'#ed8aff',description:'연속 적중할수록 아크 피해 증가 · 5회 적중 시 2초간 방어력 20% 감소(보스 10%)',damage:13,cooldown:.66,reach:1.38},
 };
 const physicalTypes=['bow','cannon'];
 const magicTypes=['frost','flame','lightning'];
@@ -109,7 +109,7 @@ for(const [base,name,special,reach,cooldown,description] of [
 ["frost-flame","해일 생성기","tsunami",2.15,2.6,"4초 이동 해일 · 적마다 한 번 타격 · 물길 생성"],
 ["flame-frost","초임계 증기로","steamjet",2.35,0.4,"직선 고압 증기 · 받는 피해 6%씩 증가(최대 30%, 3초)"],
 ["frost-lightning","천벌의 제단","cloud",2.15,3,"4초 추적 뇌운 · 0.5초마다 주변 낙뢰"],
-["lightning-flame","플라즈마 특이점","erosion",2.2,0.48,"동일 적 5회 적중 시 최대 HP 6% 폭발 · 보스 1%, 기본 피해 3배 상한"],
+["lightning-flame","플라즈마 특이점","erosion",2.2,0.48,"동일 적 5회 적중 시 최대 HP 6% 폭발과 2초간 방어력 20% 감소 · 보스는 각 1%와 10%, 폭발은 기본 피해 3배 상한"],
 ["bow-frost","빙정 저격포","icebolt",2.55,1.25,"결빙 적 강제 파쇄 · 후방 2.5칸 얼음 파편"],
 ["bow-flame","불사조 쇠뇌","phoenix",2.35,1.05,"직격 처치 시 다음 적에게 화염 투사체 · 최대 3회 연쇄"],
 ["bow-lightning","레일건","rail",2.65,2.1,"충전 사격 · 직선 관통 및 전격 추가 피해"],

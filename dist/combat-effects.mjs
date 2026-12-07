@@ -1,6 +1,6 @@
-import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.5';
-import {FIELD} from './map.mjs?v=0.16.5';
-import {TOWERS} from './towers.mjs?v=0.16.5';
+import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.6';
+import {FIELD} from './map.mjs?v=0.16.6';
+import {TOWERS} from './towers.mjs?v=0.16.6';
 
 const ATLAS_CELL=144;
 const FRAMES={
