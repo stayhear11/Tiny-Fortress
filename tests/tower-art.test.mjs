@@ -1,80 +1,85 @@
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import test from 'node:test';
+
 globalThis.Image=class {constructor(){this.naturalWidth=160;}};
 const {TOWER_ART,AI_TOWER_ART,towerArtMode,towerArtMarkup,drawTower,towerRecoil,towerShotOrigin}=await import('../dist/tower-art.mjs');
-assert.equal(TOWER_ART.length,81);
-assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='aimed').length,33);
-assert.equal(TOWER_ART.filter(t=>towerArtMode(t)==='fixed').length,48);
-assert.equal(Object.keys(AI_TOWER_ART).length,81);
-const {TOWERS,catalogTypes}=await import('../dist/towers.mjs');
+const {catalogTypes}=await import('../dist/towers.mjs');
+const {redesignFrames,redesignAttacks,redesignEffects}=await import('../dist/tower-redesign-data.mjs');
+const {drawRedesignShot,towerMotion}=await import('../dist/tower-redesign.mjs');
+
 const calls=[];
-const ctx=new Proxy({}, {get:(_,method)=>(...args)=>calls.push([method,...args])});
-const tier3Frames=new Set(),tier4Frames=new Set(),tier5Frames=new Set();
-let muzzleChecks=0;
-for(const tower of TOWER_ART){
-  const art=AI_TOWER_ART[tower.tier+':'+tower.type];
-  const size=65+tower.tier*2;
-  assert.equal(Boolean(art),tower.tier<=5);
-  const markup=towerArtMarkup(tower);
-  assert.equal(markup.includes('tower-art--ai'),Boolean(art));
-  calls.length=0;
-  const recoil=towerRecoil(tower,size,0);
-  drawTower(ctx,tower,100,100,size,Math.PI/2,recoil);
-  const draws=calls.filter(c=>c[0]==='drawImage');
-  const mode=towerArtMode(tower);
-  assert.equal(calls.some(c=>c[0]==='rotate'),mode==='aimed');
-  if(art){
-    assert.equal(art.mode,mode);
-    assert(markup.includes('tower-art--'+art.type+'-t'+String(art.tier).padStart(2,'0')));
-    assert.equal(draws[0][1].src,art.body??art.base);
-    if(tower.tier>=3){
-      assert.equal(art.atlasCols,5);
-      assert(markup.includes('tower-art--atlas'));
-      assert(markup.includes('--atlas-x:'+art.atlasCol*25+'%'));
-      assert.deepEqual(draws[0].slice(2,6),[art.atlasCol*160,0,160,160]);
-      (tower.tier===3?tier3Frames:tower.tier===4?tier4Frames:tier5Frames).add((art.body??art.base)+':'+art.atlasCol);
-    }
-    if(mode==='fixed'){
-      assert.equal(draws.length,TOWERS[tower.type].reaction?2:1);
-      assert.equal(recoil,0);
-      assert(!calls.some(c=>c[0]==='translate'));
-      assert.deepEqual(towerShotOrigin(tower,100,100,size,Math.PI,5),{x:100,y:100});
-    }else{
-      assert.equal(draws.length,2);
-      assert.equal(draws[1][1].src,art.head);
-      assert.deepEqual(calls.find(c=>c[0]==='rotate'),['rotate',Math.PI/2]);
-      assert.equal(recoil,size*art.recoil.distance);
-      assert.equal(towerRecoil(tower,size,150),0);
-      for(let m=0;m<art.muzzles.length;m++)for(let i=0;i<360;i++){
-        muzzleChecks++;
-        const a=i*Math.PI/180;
-        const p=towerShotOrigin(tower,100,100,size,a,recoil,m);
-        const [u,v]=art.muzzles[m], [px,py]=art.pivot;
-        const lx=(u-px)*size,ly=(v-py)*size+recoil;
-        assert(Math.abs(p.x-100-(lx*Math.cos(a)-ly*Math.sin(a)))<1e-9);
-        assert(Math.abs(p.y-100-(lx*Math.sin(a)+ly*Math.cos(a)))<1e-9);
+const baseContext={globalAlpha:1};
+const context=new Proxy(baseContext,{get:(target,key)=>target[key]??((...args)=>calls.push([key,...args]))});
+const fileExists=path=>existsSync(new URL('../dist/'+path,new URL(import.meta.url)));
+
+test('basic towers retain their legacy layers and rotation',()=>{
+  assert.equal(TOWER_ART.length,81);
+  assert.equal(Object.keys(AI_TOWER_ART).length,81);
+  for(const tower of TOWER_ART.filter(entry=>entry.tier<3)){
+    const legacy=AI_TOWER_ART[tower.tier+':'+tower.type];
+    calls.length=0;
+    drawTower(context,tower,100,100,70,Math.PI/2,towerRecoil(tower,70,0));
+    const draws=calls.filter(c=>c[0]==='drawImage');
+    assert.equal(draws[0][1].src,legacy.body??legacy.base);
+    assert.equal(calls.some(c=>c[0]==='rotate'),legacy.mode==='aimed');
+  }
+});
+
+test('all 92 redesigns share catalog assets and a stable world pivot',()=>{
+  assert.equal(Object.keys(redesignFrames).length,92);
+  for(const tier of [3,4,5,6]){
+    const used=new Set();
+    for(const type of catalogTypes(tier)){
+      const tower={type,tier};
+      const meta=redesignFrames[tier+':'+type];
+      const key=[meta.path,meta.column,meta.row].join(':');
+      assert(!used.has(key));
+      used.add(key);
+      assert(fileExists(meta.path));
+      assert.equal(towerArtMode(tower),meta.mode);
+      const markup=towerArtMarkup(tower);
+      assert(markup.includes(meta.path)&&markup.includes('tower-art--redesign'));
+      const recoil=towerRecoil(tower,75,0);
+      assert.equal(recoil,meta.mode==='aimed'?75*.025:0);
+      for(let n=0;n<8;n++){
+        const angle=n*Math.PI/4;
+        calls.length=0;
+        drawTower(context,tower,100,100,75,angle,recoil);
+        const draws=calls.filter(call=>call[0]==='drawImage');
+        const base=draws[0],head=draws[1];
+        assert(base[1].src.endsWith(meta.path.slice(1)));
+        assert.deepEqual(base.slice(2,8),[meta.column*160,meta.row*160,160,160,62.5,62.5]);
+        assert.deepEqual(head.slice(2,6),[meta.column*160,meta.layerRow*160,160,160]);
+        assert.equal(calls.some(call=>call[0]==='rotate'),meta.mode==='aimed');
+        const origin=towerShotOrigin(tower,100,100,75,angle,recoil);
+        assert(Number.isFinite(origin.x)&&Number.isFinite(origin.y));
+        if(meta.mode==='aimed'){
+          assert.deepEqual(calls.find(call=>call[0]==='translate'),['translate',100,100]);
+          const distance=(meta.muzzle[1]-.5)*75+recoil;
+          assert(Math.abs(origin.x-100+distance*Math.sin(angle))<1e-8);
+          assert(Math.abs(origin.y-100-distance*Math.cos(angle))<1e-8);
+        }else assert.deepEqual(origin,{x:100,y:100});
       }
     }
-  }else{
-    assert.equal(draws.length,2);
-    assert.equal(draws[0][1].src,'./art/tower-bases-2x.webp');
-    assert.equal(draws[1][1].src,'./art/tower-heads-2x.webp');
   }
-}
-assert.equal(tier3Frames.size,25);
-assert.equal(tier4Frames.size,25);
-assert.equal(tier5Frames.size,25);
-assert.equal(muzzleChecks,27720);
-console.log('81 modes, 81 AI entries, 75 unique tier-3/4/5 frames and '+muzzleChecks+' muzzle transforms passed');
+});
 
-for(const tier of [3,4,5]){
-  for(const type of catalogTypes(tier)){
-    const tower={type,tier};
-    const markup=towerArtMarkup(tower);
-    assert.ok(markup.includes('tower-art--ai'));
-    assert.equal(markup.includes('tower-fusion-core'),Boolean(TOWERS[type].reaction));
+test('new attack assets distinguish the final disc and keep storm effects on the impact event',()=>{
+  const from={x:10,y:10};
+  const event={type:'bow-cannon',x:30,y:40};
+  for(const finisher of [false,true]){
     calls.length=0;
-    drawTower(ctx,tower,100,100,75,Math.PI/4);
-    assert.ok(calls.some(call=>call[0]==='drawImage'));
-    assert.equal(calls.some(call=>call[0]==='rotate'),towerArtMode(tower)==='aimed');
+    assert(drawRedesignShot(context,{...event,finisher},from,p=>p,90));
+    const effect=redesignEffects[finisher?'finisher-disc':'disc'];
+    const [,x,y,w,h]=effect;
+    assert.deepEqual(calls.find(call=>call[0]==='drawImage').slice(2,6),[x,y,w,h]);
   }
-}
+  assert.equal(drawRedesignShot(context,{type:'cannon-storm',reaction:'storm'},from,p=>p,0),false);
+  assert.equal(towerMotion({volley:{start:1}},.75,.5,Infinity).winding,.5);
+  for(const attack of Object.values(redesignAttacks)){
+    for(const key of Object.values(attack)){
+      if(key)assert(fileExists(redesignEffects[key][0]));
+    }
+  }
+});

@@ -21,7 +21,7 @@ function aim(tower,enemy){
   tower.aim=Math.atan2(enemy.y-tower.origin.y,enemy.x-tower.origin.x)+Math.PI/2;
 }
 
-for(const [type,reaction] of [['lightning','conduct'],['frost','freeze'],['flame','steam']]){
+for(const [type,reaction] of [['lightning','conduct'],['frost','freeze']]){
   test('moving water reacts with '+type+' and leaves dry enemies outside its effect',()=>{
     const battle=encounter([type],[.72,.29,.02],FLOW_LINES.north.start);
     const [target,wet]=battle.enemies;
@@ -31,7 +31,7 @@ for(const [type,reaction] of [['lightning','conduct'],['frost','freeze'],['flame
     const event=battle.events.find(event=>event.kind==='elemental');
     assert.equal(event?.reaction,reaction);
     assert.equal(event.impact.length,2);
-    assert.equal(battle.water.length,0);
+    assert.equal(battle.water.length,reaction==='conduct'?1:0);
     if(reaction==='freeze'){
       assert.ok(wet.frostUntil>0);
       assert.equal(wet.held,0);
@@ -406,7 +406,7 @@ test('water fusion widens a wet belt and water evaporates at the turning hardwar
   assert.deepEqual(reverse.water,[]);
 });
 
-test('linked flames leave damaging ground, and the overlap with water becomes conductive steam',()=>{
+test('linked flames leave damaging ground, and the overlap with water becomes damaging steam with wet edges',()=>{
   const state=newGame();
   state.board[0]=basicTower('flame');
   state.board[1]=basicTower('flame');
@@ -426,7 +426,7 @@ test('linked flames leave damaging ground, and the overlap with water becomes co
   step(battle,0,new Set([0,1]));
   assert.equal(battle.water.length,0);
   assert.equal(battle.steamZones.length,1);
-  assert.equal(battle.flameZones.length,2);
+  assert.equal(battle.flameZones.length,3);
   const steamSpan=beltZoneSpan(battle.steamZones[0]);
   assert.equal(steamSpan.segment,FLOW_LINES.north.segment);
   assert.ok(Math.abs(steamSpan.left-(wet.progress-.15))<1e-9);
@@ -437,21 +437,23 @@ test('linked flames leave damaging ground, and the overlap with water becomes co
   assert.deepEqual(resumed.steamZones,battle.steamZones);
   for(const unit of resumed.enemies)unit.burning=0;
   const steamDps=resumed.steamZones[0].dps;
+  const flameDps=resumed.flameZones.find(zone=>beltZoneSpan(zone).left<wet.progress&&beltZoneSpan(zone).right>wet.progress).dps;
   const hpBeforeSteam=resumed.enemies[1].hp;
   const dryHp=resumed.enemies[2].hp;
   step(resumed,.20,new Set([0,1]));
-  assert.ok(Math.abs(hpBeforeSteam-resumed.enemies[1].hp-steamDps*.20)<1e-9);
+  assert.ok(Math.abs(hpBeforeSteam-resumed.enemies[1].hp-(steamDps+flameDps)*.20)<1e-9);
   assert.equal(resumed.enemies[2].hp,dryHp);
   state.board[0]=basicTower('lightning');
   state.board[1]=null;
   syncBattleTowers(resumed,state.board);
   resumed.enemies=resumed.enemies.filter(unit=>unit.id!==lead.id);
   const [wetAfter,dryAfter]=resumed.enemies;
+  const edge=steamSpan.right-.01;
+  Object.assign(wetAfter,{progress:edge,...roadPoint(edge)});
   aim(resumed.towers[0],wetAfter);
   step(resumed,0);
-  const reaction=resumed.events.find(event=>event.kind==='elemental'&&event.reaction==='conduct');
-  assert.deepEqual(reaction?.impact.map(unit=>unit.progress),[wet.progress]);
-  assert.ok(resumed.steamZones.length===0);
+  assert.ok(wetAfter.wetUntil>resumed.time);
+  assert.equal(resumed.steamZones.length,1);
   assert.equal(dryAfter.progress,dry.progress);
 });
 
@@ -654,4 +656,85 @@ test('ascended water crossbows and cannon mines use the same radius ratio',()=>{
     assert.ok(Math.abs(battle.water[0].radius-radius)<1e-9,type);
     assert.equal(battle.water[0].radius,towerStats(state.board[0]).waterRadius,type);
   }
+});
+
+
+test('a storm landing in water shocks enemies outside the strike radius and leaves the water in place',()=>{
+  const battle=encounter([], [1.9,.35],FLOW_LINES.north.start);
+  battle.shutdown=4;
+  const progress=FLOW_LINES.north.start+.65;
+  battle.water=[{progress:progress+.7,radius:.75,remaining:3}];
+  battle.storms=[{...roadPoint(progress),progress,at:0,radius:.12,damage:40,reaction:'storm',elements:['lightning','frost']}];
+  step(battle,0);
+  assert.ok(battle.enemies[0].hp<300);
+  assert.equal(battle.enemies[1].hp,300);
+  assert.equal(battle.water.length,1);
+  const hp=battle.enemies[0].hp;
+  const strike={...roadPoint(progress),progress,at:0,radius:.12,damage:40,reaction:'storm',elements:['lightning']};
+  battle.storms=[strike];
+  step(battle,.3);
+  assert.equal(battle.enemies[0].hp,hp);
+  battle.storms=[strike];
+  step(battle,.4);
+  assert.ok(battle.enemies[0].hp<hp);
+});
+
+test('cold freezes only the struck section of a larger waterway',()=>{
+  const battle=encounter(['frost'],[1.2],FLOW_LINES.north.start);
+  const [target]=battle.enemies;
+  battle.water=[{progress:target.progress,radius:.9,remaining:2}];
+  aim(battle.towers[0],target);
+  step(battle,0);
+  assert.equal(battle.water.length,2);
+  assert.equal(battle.iceZones.length,1);
+  assert.equal(battle.iceZones[0].radius,.5);
+});
+
+test('fire melts only overlapping ice and briefly leaves liquid before sustained heat boils it',()=>{
+  const battle=encounter([], [1],FLOW_LINES.north.start);
+  const progress=battle.enemies[0].progress;
+  battle.shutdown=4;
+  battle.iceZones=[{progress,radius:.65,remaining:2}];
+  battle.flameZones=[{progress,radius:.23,remaining:2,dps:5}];
+  step(battle,0);
+  assert.equal(battle.iceZones.length,2);
+  assert.equal(battle.water.length,1);
+  assert.equal(battle.steamZones.length,0);
+  step(battle,.10);
+  assert.equal(battle.water.length,1);
+  step(battle,.20);
+  assert.equal(battle.water.length,0);
+  assert.equal(battle.steamZones.length,1);
+});
+
+test('a single thin water patch leaves heat, while two layers extinguish it and leave water',()=>{
+  for(const count of [1,2]){
+    const battle=encounter([], [1],FLOW_LINES.north.start);
+    const progress=battle.enemies[0].progress;
+    battle.water=Array.from({length:count},(_,source)=>({progress,radius:.2,remaining:2,source}));
+    battle.flameZones=[{progress,radius:.2,remaining:2,dps:5}];
+    step(battle,0);
+    assert.equal(battle.water.length,count-1);
+    assert.equal(battle.flameZones.length,2-count);
+    assert.equal(battle.steamZones.length,count);
+  }
+});
+
+test('wetness boosts lightning alone and plasma heat boosts the next physical strike',()=>{
+  const singleDamage=(type,status,armor=0)=>{
+    const battle=encounter([type],[.72],FLOW_LINES.north.start);
+    battle.modifiers={armor};
+    Object.assign(battle.enemies[0],status);
+    aim(battle.towers[0],battle.enemies[0]);
+    step(battle,0);
+    return 300-battle.enemies[0].hp;
+  };
+  assert.ok(Math.abs(singleDamage('lightning',{wetUntil:1})/singleDamage('lightning',{})-1.25)<1e-9);
+  assert.equal(singleDamage('flame',{wetUntil:1}),singleDamage('flame',{}));
+  const plasma=encounter(['lightning-flame'],[.72],FLOW_LINES.north.start);
+  plasma.shutdown=4;
+  aim(plasma.towers[0],plasma.enemies[0]);
+  for(let i=0;i<5;i++)step(plasma,i===0?0:.2);
+  assert.ok(plasma.enemies[0].plasmaHeatUntil>plasma.time);
+  assert.ok(singleDamage('bow',{plasmaHeatUntil:1},100)>singleDamage('bow',{},100));
 });

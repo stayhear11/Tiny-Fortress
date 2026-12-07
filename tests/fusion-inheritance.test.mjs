@@ -9,18 +9,18 @@ function merge(source,target){
 }
 
 test('the receiving ancestry breaks physical and magic ties',()=>{
-  assert.equal(title(merge(leaf('flame'),leaf('frost'))),'수류탑');
-  assert.equal(title(merge(leaf('frost'),leaf('flame'))),'증기 분사탑');
-  assert.equal(title(merge(leaf('cannon'),leaf('bow'))),'속사기관포');
-  assert.equal(title(merge(leaf('bow'),leaf('cannon'))),'철갑 파편포');
+  assert.equal(title(merge(leaf('flame'),leaf('frost'))),'수차');
+  assert.equal(title(merge(leaf('frost'),leaf('flame'))),'구리 증류기');
+  assert.equal(title(merge(leaf('cannon'),leaf('bow'))),'톱니바퀴 투척기');
+  assert.equal(title(merge(leaf('bow'),leaf('cannon'))),'공성 망치');
 });
 
 test('the full ancestry contributes on later fusions and survives a reload',()=>{
   const water=merge(merge(leaf('frost'),leaf('flame')),merge(leaf('bow'),leaf('frost')));
-  assert.equal(title(water),'수압 쇠뇌');
+  assert.equal(title(water),'수압 작살기');
   const storm=merge(merge(leaf('lightning'),leaf('lightning')),merge(leaf('lightning'),leaf('flame')));
   const finalTower=merge(storm,water);
-  assert.equal(title(finalTower),'뇌운 쇠뇌');
+  assert.equal(title(finalTower),'낙뢰 표식기');
   assert.deepEqual(towerWeights(finalTower),[1,2,0,3,2]);
   const state=newGame();
   state.board[0]=finalTower;
@@ -36,7 +36,7 @@ test('legacy board and checkpoint recover counts from available historical weigh
   state.board[0]={type:'flame-frost',tier:4,rarity:2,weights:[1,2,1,0,4]};
   state.checkpoint={board:state.board,gold:75};
   const saved=restoreGame(state);
-  assert.equal(title(saved.board[0]),'증기 분사탑');
+  assert.equal(title(saved.board[0]),'구리 증류기');
   assert.deepEqual(towerWeights(saved.board[0]),[0,1,0,0,3]);
   assert.deepEqual(saved.checkpoint.board[0],saved.board[0]);
   assert.deepEqual(restoreGame(saved).board[0],saved.board[0]);

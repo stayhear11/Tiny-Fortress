@@ -393,3 +393,8 @@ dialog:has(.fusion-details){max-height:calc(100dvh - 36px);overflow:auto}
 .evolution-dialog{max-height:80dvh;overflow:auto;margin:auto;padding:18px}.evolution-options{display:grid;gap:8px;margin:12px 0}.evolution-options button,.evolution-dialog form button{min-height:44px;padding:8px;border-radius:8px}.evolution-options [data-fusion-choice="evolve"]{background:#573e80;border:1px solid #c7a9ff;color:#fff}.evolution-note{font-size:12px;color:var(--muted)}.tower-art--ascension-prototype{outline:1px dashed #bba8ff;outline-offset:-2px}
 
 #evolutionPreview{text-align:center}#evolutionPreview .tower-art{margin:0 auto 8px;width:88px}#evolutionPreview strong{display:block;color:#d9c6ff}
+
+.tower-action-chassis.is-fixed .tower-art--redesign,
+.tower-action-head.is-fixed .tower-art--redesign{mask-image:none}
+.tower-action-chassis.is-fixed .tower-art--redesign::after,
+.tower-action-head.is-fixed .tower-art--redesign::before{display:none}

@@ -1,6 +1,7 @@
-import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.5';
-import {FIELD} from './map.mjs?v=0.16.5';
-import {TOWERS} from './towers.mjs?v=0.16.5';
+import {drawRedesignShot,drawRedesignEffect} from './tower-redesign.mjs?v=0.16.7';
+import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.7';
+import {FIELD} from './map.mjs?v=0.16.7';
+import {TOWERS} from './towers.mjs?v=0.16.7';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -66,9 +67,14 @@ function drawFlight(ctx,type,from,to,age) {
 }
 
 export function drawShot(ctx,effect,from,project,age) {
- if(effect.ascension){drawTierSixShot(ctx,effect,from,project,age);return;}
+  const updated=drawRedesignShot(ctx,effect,from,project,age);
+  if(effect.ascension){drawTierSixShot(ctx,effect,from,project,age,updated);return;}
   if(effect.type==='bow-cannon'){
-    drawRapidRound(ctx,effect,from,project,age);
+    if(updated){
+      const direct=offset(project(effect),0,-7);
+      if(effect.finisher)burst(ctx,'cannon',direct,age,0,(effect.area?.radius??0)*FIELD.tile);
+      else burst(ctx,'bow',direct,age,heading(from,direct));
+    }else drawRapidRound(ctx,effect,from,project,age);
     return;
   }
   const profile=TOWERS[effect.type];
@@ -85,20 +91,19 @@ export function drawShot(ctx,effect,from,project,age) {
   }
   const [primary,secondary]=profile.properties??[effect.type];
   const direct=offset(project(effect),0,-7);
-  const arrival=flightTime[primary];
+  const arrival=updated?0:flightTime[primary];
   const impactAge=age-arrival;
   const aim=heading(from,direct);
   const areaRadius=(effect.area?.radius??0)*FIELD.tile;
-  if(age<85&&(primary==='cannon'||primary==='arrow'||primary==='bow')){
+  if(!updated&&age<85&&(primary==='cannon'||primary==='arrow'||primary==='bow')){
     const flash=primary==='cannon'?32:19;
     sprite(ctx,FRAMES.flash,from,flash,flash,aim,(1-age/85)*.83);
   }
-  drawFlight(ctx,primary,from,direct,age);
+  if(!updated&&effect.reaction!=='storm')drawFlight(ctx,primary,from,direct,age);
 
   if(effect.reaction){
-    fusionProjectile(ctx,effect.reaction,from,direct,age,arrival);
-    if(effect.reaction!=='storm')drawElementalImpact(ctx,effect,project,
-      age-Math.max(80,arrival));
+    if(!updated&&effect.reaction!=='storm')fusionProjectile(ctx,effect.reaction,from,direct,age,arrival);
+    if(effect.reaction!=='storm')drawElementalImpact(ctx,effect,project,updated?age:age-Math.max(80,arrival));
     if(primary==='cannon')burst(ctx,'cannon',direct,impactAge,0,areaRadius);
     return;
   }
@@ -131,6 +136,13 @@ export function drawStatuses(ctx,figure,foot,size,time) {
   if((figure.empUntil??0)>time)sprite(ctx,FRAMES.lightning,offset(foot,0,-size*.2),size*.75,size*.75,time*2,.5*pulse);
   if((figure.exposureUntil??0)>time)sprite(ctx,FRAMES.smoke,offset(foot,0,-size*.25),size*.8,size*.8,0,.4*pulse);
   if(figure.burning>0)sprite(ctx,FRAMES.embers,offset(foot,0,-size*.43),size*.84,size*.92,0,.7*pulse);
+  const marks=Math.max(0,...Object.values(figure.thunderMarks??{}));
+  if(marks){
+    ctx.save();
+    ctx.fillStyle='#cab5ff';
+    for(let i=0;i<marks;i++)ctx.fillRect(foot.x+(i-(marks-1)/2)*5-1,foot.y-size*.78,2,6);
+    ctx.restore();
+  }
 }
 
 const fusionAtlas=new Image();
@@ -189,7 +201,8 @@ export function drawElementalImpact(ctx,effect,project,age){
     const center=project(effect);
     const radius=(effect.radius??0)*FIELD.tile;
     const point=offset(center,0,-22);
-    fusionSprite(ctx,reaction,point,Math.max(65,radius*1.50),Math.max(50,radius*1.15),Math.PI/2,strength);
+    if(!drawRedesignEffect(ctx,'storm-strike',point,Math.max(64,radius*1.5),0,strength))
+      fusionSprite(ctx,reaction,point,Math.max(65,radius*1.50),Math.max(50,radius*1.15),Math.PI/2,strength);
   }
   for(const hit of effect.impact){
     const point=offset(project(hit),0,-5);
@@ -335,7 +348,8 @@ export function drawElementalZones(ctx,battle,project,roadPoint){
     const growth=1-(storm.at-battle.time)/.45;
     const center=project(storm);
     const point=offset(center,0,-22);
-    drawStormCloud(ctx,point,42+growth*20,18+growth*8,.38+growth*.62);
+    if(!drawRedesignEffect(ctx,'cloud',point,42+growth*20,0,.38+growth*.62))
+      drawStormCloud(ctx,point,42+growth*20,18+growth*8,.38+growth*.62);
   }
 }
 
@@ -667,7 +681,7 @@ function sixBolt(ctx,kind,a,b,age,duration=160,scale=1){
  sixTexture(ctx,kind,sixMix(a,b,t),35*scale,20*scale,angle,1);
 }
 function sixImpact(ctx,kind,p,age,size=64){if(age<0||age>600)return;const t=age/600;const s=size*(.45+.85*Math.sqrt(t));sixTexture(ctx,kind,p,s,s,t*.7,1-t);}
-export function drawTierSixShot(ctx,e,from,project,age){
+export function drawTierSixShot(ctx,e,from,project,age,redesigned=false){
  if(age<0||age>=780||!SIX_IDS.includes(e.ascension))return;
  const id=e.ascension,p=project(e),hits=(e.impact??[]).map(project),alpha=1-sixSat(age/650),seed=(e.cell??0)+1;
  const origins=e.visualOrigins?.length?e.visualOrigins:[from],secondary=e.wave||e.zone||e.networkSource!==undefined,end=e.endpoint?project(e.endpoint):p;
@@ -678,9 +692,9 @@ export function drawTierSixShot(ctx,e,from,project,age){
  ctx.save();
  switch(id){
  case 'sky':for(const o of origins)sixBeam(ctx,'plasma',o,end,10+10*alpha,Math.max(0,1-age/280));flash('flash',34);impacts('flash',0,38);break;
- case 'overdrive':flash('flash',e.trigger?38:21);drawFlight(ctx,'bow',from,p,age);burst(ctx,'bow',p,age-94);if(e.trigger)sixSpray(ctx,'fire',from,age,4,24,15,seed);break;
- case 'armorbreak':flash('flash',32);drawFlight(ctx,'cannon',from,p,age);burst(ctx,'cannon',p,age-145);spray('flash',145,7,46,15);sixImpact(ctx,'smoke',p,age-145,65);break;
- case 'armageddon':if(!e.wave){flash('flash',43);drawFlight(ctx,'cannon',from,p,age);} {const d=e.wave?0:145;burst(ctx,'cannon',p,age-d,0,75);spray('fire',d,9,60,21);sixImpact(ctx,'smoke',p,age-d,95);}break;
+ case 'overdrive':flash('flash',e.trigger?38:21);if(!redesigned)drawFlight(ctx,'bow',from,p,age);burst(ctx,'bow',p,age-(redesigned?0:94));if(e.trigger)sixSpray(ctx,'fire',from,age,4,24,15,seed);break;
+ case 'armorbreak':if(!redesigned){flash('flash',32);drawFlight(ctx,'cannon',from,p,age);}spray('flash',redesigned?0:145,7,46,15);sixImpact(ctx,'smoke',p,age-(redesigned?0:145),65);break;
+ case 'armageddon':if(!e.wave&&!redesigned){flash('flash',43);drawFlight(ctx,'cannon',from,p,age);} {const d=e.wave||redesigned?0:145;burst(ctx,'cannon',p,age-d,0,75);spray('fire',d,9,60,21);sixImpact(ctx,'smoke',p,age-d,95);}break;
  case 'zero':sixImpact(ctx,'ice',from,age,92);for(const q of hits){sixBeam(ctx,'water',from,q,13,alpha*.55);sixImpact(ctx,'ice',q,age,67);sixSpray(ctx,'ice',q,age,5,40,16,seed);}break;
  case 'solar':if(e.trigger){sixImpact(ctx,'fire',from,age,154);for(const q of hits){sixImpact(ctx,'fire',q,age,82);sixSpray(ctx,'fire',q,age,5,45,18,seed);}}else{bolt('fire',145);impacts('fire',145,55);}break;
  case 'genesis':{if(e.networkOrigin)sixBeam(ctx,'conduct',e.networkOrigin,from,15,alpha);let last=from;for(const q of hits){sixBeam(ctx,'conduct',last,q,17,alpha);sixImpact(ctx,'conduct',q,age,42);last=q;}break;}
@@ -695,8 +709,8 @@ export function drawTierSixShot(ctx,e,from,project,age){
  case 'cutter':flash('smoke',28);sixBeam(ctx,'steam',from,p,12,Math.max(0,1-age/220));spray('flash',0,4,33,12);break;
  case 'mark':bolt('conduct',130);if(e.trigger){drawStormCloud(ctx,offset(p,0,-32),90,38,alpha);for(const q of hits)sixBeam(ctx,'conduct',offset(p,0,-56),q,24,alpha);impacts('conduct',0,70);}else sixImpact(ctx,'conduct',p,age-130,32);break;
  case 'execute':flash('plasma',32);bolt('plasma',110);sixImpact(ctx,'plasma',p,age-110,e.trigger?100:45);if(e.trigger)spray('plasma',110,8,48,20,true);break;
- case 'icefield':if(!e.zone){flash('ice',35);drawFlight(ctx,'cannon',from,p,age);}sixImpact(ctx,'ice',p,age-(e.zone?0:145),e.zone?55:93);impacts('ice',0,36);break;
- case 'lava':if(!e.zone){flash('fire',35);drawFlight(ctx,'cannon',from,p,age);}sixImpact(ctx,'fire',p,age-(e.zone?0:145),100);spray('fire',e.zone?0:145,6,45,20);break;
+ case 'icefield':if(!e.zone&&!redesigned){flash('ice',35);drawFlight(ctx,'cannon',from,p,age);}sixImpact(ctx,'ice',p,age-(e.zone||redesigned?0:145),e.zone?55:93);impacts('ice',0,36);break;
+ case 'lava':if(!e.zone&&!redesigned){flash('fire',35);drawFlight(ctx,'cannon',from,p,age);}sixImpact(ctx,'fire',p,age-(e.zone||redesigned?0:145),100);spray('fire',e.zone||redesigned?0:145,6,45,20);break;
  case 'emp':flash('conduct',35);bolt('conduct',145);sixImpact(ctx,'conduct',p,age-145,125);spray('conduct',145,8,65,24);impacts('conduct',145,45);break;
  case 'mine':if(!e.zone){flash('water',24);bolt('water',220);}else{sixImpact(ctx,'water',p,age,100);burst(ctx,'cannon',p,age);spray('water',0,8,57,21);}break;
  case 'push':flash('smoke',38);sixBeam(ctx,'steam',from,p,45,alpha);sixImpact(ctx,'smoke',p,age,110);for(const move of e.moves??[])if(move.from&&move.to)sixBeam(ctx,'steam',project(move.from),project(move.to),26,alpha);break;

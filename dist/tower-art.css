@@ -62,3 +62,10 @@
 
 .tower-art--tier-six::before{background-image:var(--six-base);background-size:100% 100%;background-position:center}
 .tower-art--tier-six::after{background-image:var(--six-head);background-size:100% 100%;background-position:center}
+
+.tower-art--redesign::before,.tower-art--redesign::after{
+  background-image:var(--redesign);
+  background-size:var(--redesign-grid);
+}
+.tower-art--redesign::before{background-position:var(--redesign-x) var(--redesign-base)}
+.tower-art--redesign::after{background-position:var(--redesign-x) var(--redesign-head)}

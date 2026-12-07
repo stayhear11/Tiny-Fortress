@@ -1,5 +1,6 @@
-import {TIER_SIX_ART} from './tier-six-art.mjs?v=0.16.5';
-import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.16.5';
+import {redesignedTower,readyRedesign,redesignedMarkup,drawRedesignedTower} from './tower-redesign.mjs?v=0.16.7';
+import {TIER_SIX_ART} from './tier-six-art.mjs?v=0.16.7';
+import {TOWERS,ELEMENT_TYPES,RANKED_TYPES} from './towers.mjs?v=0.16.7';
 
 export const ATLAS_GRID=9;
 export const ATLAS_FRAME=160;
@@ -1900,6 +1901,9 @@ const FIXED_TYPES=new Set(['frost','flame','lightning']);
 // Only explicitly approved directional coil designs should be added here.
 const AIMED_OVERRIDES=new Set();
 export function towerArtMode(tower){
+  return redesignedTower(tower)?.mode??legacyArtMode(tower);
+}
+function legacyArtMode(tower){
   const key=keyOf(tower);
   return (tower.tier===6?TIER_SIX_ART[tower.type]?.mode:undefined)??AI_TOWER_ART[key]?.mode??(!AIMED_OVERRIDES.has(key)&&FIXED_TYPES.has(tower.type.split('-')[0])?'fixed':'aimed');
 }
@@ -1944,6 +1948,8 @@ export function towerIdleAppearance(tower){
 }
 
 export function towerArtMarkup(tower){
+ const redesign=redesignedTower(tower);
+ if(redesign)return redesignedMarkup(redesign);
  const custom=tower.tier===6?TIER_SIX_ART[tower.type]:null;
  if(custom){
   const fixed=custom.mode==='fixed';
@@ -1959,13 +1965,21 @@ export function towerArtMarkup(tower){
 }
 export function towerRecoil(tower,size,age){
   if(towerArtMode(tower)==='fixed'||!Number.isFinite(age)||age<0)return 0;
+  if(readyRedesign(tower))return size*.025*Math.max(0,1-age/160);
   const art=readyArt(tower);
   return Math.max(0,1-age/(art?.recoil?.durationMs??150))*(art?size*art.recoil.distance:5);
 }
 export function towerShotOrigin(tower,x,y,size,angle,recoil=0,muzzleIndex=0){
+  const redesign=readyRedesign(tower);
+  if(redesign){
+    const [u,v]=redesign.muzzle;
+    const lx=(u-.5)*size,ly=(v-.5)*size+(redesign.mode==='aimed'?recoil:0);
+    const a=redesign.mode==='fixed'?0:angle;
+    return {x:x+lx*Math.cos(a)-ly*Math.sin(a),y:y+lx*Math.sin(a)+ly*Math.cos(a)};
+  }
   const art=readyArt(tower);
   const index=Number.isFinite(muzzleIndex)?Math.abs(Math.trunc(muzzleIndex)):0;
-  if(towerArtMode(tower)==='fixed'){
+  if(legacyArtMode(tower)==='fixed'){
     const emitters=art?.emitters??[[.5,.5]];
     const [u,v]=emitters[index%emitters.length];
     return {x:x+(u-.5)*size,y:y+(v-.5)*size};
@@ -1982,7 +1996,12 @@ function drawAIBase(ctx,art,src,x,y,size){
     ctx.drawImage(image,art.atlasCol*f,0,f,f,x,y,size,size);
   }else ctx.drawImage(image,x,y,size,size);
 }
-export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0){
+export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0,motion){
+  const redesign=readyRedesign(tower);
+  if(redesign){
+    drawRedesignedTower(ctx,redesign,x,y,size,angle,recoil,motion);
+    return;
+  }
   const art=readyArt(tower);
   const fusion=art===TIER_SIX_ART[tower.type]?null:fusionAppearance(tower);
   if(art){
@@ -2006,7 +2025,7 @@ export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0){
   const [col,row]=frame(tower);
   const source=[col*ATLAS_FRAME,row*ATLAS_FRAME,ATLAS_FRAME,ATLAS_FRAME];
   ctx.drawImage(baseImage,...source,x-size/2,y-size/2,size,size);
-  if(towerArtMode(tower)==='fixed'){
+  if(legacyArtMode(tower)==='fixed'){
     ctx.drawImage(headImage,...source,x-size/2,y-size/2,size,size);
     drawFusionCore(ctx,fusion,x,y,size);
     return;
@@ -2019,4 +2038,4 @@ export function drawTower(ctx,tower,x,y,size,angle=0,recoil=0){
   ctx.restore();
 }
 
-export function towerShotOrigins(tower,x,y,size,angle,recoil=0){const art=readyArt(tower);const count=towerArtMode(tower)==='fixed'?(art?.emitters?.length??1):(art?.muzzles?.length??1);return Array.from({length:Math.max(1,count)},(_,i)=>towerShotOrigin(tower,x,y,size,angle,recoil,i));}
+export function towerShotOrigins(tower,x,y,size,angle,recoil=0){if(readyRedesign(tower))return [towerShotOrigin(tower,x,y,size,angle,recoil)];const art=readyArt(tower);const count=towerArtMode(tower)==='fixed'?(art?.emitters?.length??1):(art?.muzzles?.length??1);return Array.from({length:Math.max(1,count)},(_,i)=>towerShotOrigin(tower,x,y,size,angle,recoil,i));}
