@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.8';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.8';
-import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.8';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.8';
-export {ENEMIES} from './stages.mjs?v=0.16.8';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.9';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.9';
+import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.9';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.9';
+export {ENEMIES} from './stages.mjs?v=0.16.9';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.8';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.8';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.9';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.9';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
@@ -389,21 +389,35 @@ export function syncBattleTowers(battle,board) {
   battle.elementalNetworks=elementalNetworks(battle.towers);
 }
 
-function networkElements(tower) {
+function attackElements(tower) {
   const profile=TOWERS[tower.type];
   const {properties,reaction,resistance}=TOWERS[profile.baseType]??profile;
   if(reaction==='water'||reaction==='steam')return [];
   return resistance??properties??[tower.type];
 }
 
+const networkElements=new Set(['lightning','flame','frost']);
+
+function mainNetworkElement(tower){
+  const profile=TOWERS[tower.type];
+  const base=TOWERS[profile.baseType]??profile;
+  const main=base.reaction??base.properties?.find(element=>networkElements.has(element))??tower.type;
+  return networkElements.has(main)?main:null;
+}
+
 export function elementalLinks(board) {
-  const elements=board.map(tower=>tower?networkElements(tower):[]);
-  return elements.flatMap((types,cell)=>{
-    const right=cell%MAP_SIZE<MAP_SIZE-1?[cell+1]:[];
-    return [...right,cell+MAP_SIZE].flatMap(neighbor=>['lightning','flame','frost']
-      .filter(element=>types.includes(element)&&elements[neighbor]?.includes(element))
-      .map(element=>({element,from:cell,to:neighbor})));
+  const elements=board.map(tower=>tower?mainNetworkElement(tower):null);
+  const links=[];
+  elements.forEach((element,cell)=>{
+    if(!element)return;
+    if(cell%MAP_SIZE<MAP_SIZE-1&&elements[cell+1]===element){
+      links.push({element,from:cell,to:cell+1});
+    }
+    if(elements[cell+MAP_SIZE]===element){
+      links.push({element,from:cell,to:cell+MAP_SIZE});
+    }
   });
+  return links;
 }
 
 function elementalNetworks(towers,blockedCells) {
@@ -1030,7 +1044,7 @@ function fireAscension(battle,tower,profile,attackable,dt,blockedCells,networks)
  tower.cooldown=cooldown;
  placeNetworkFlame(battle,tower,target,baseDamage,networks);
  placeNetworkIce(battle,tower,target,networks);
- if(profile.special!=='cloud'&&networkElements(tower).includes('lightning'))conductWater(battle,[target],live,damage);
+ if(profile.special!=='cloud'&&attackElements(tower).includes('lightning'))conductWater(battle,[target],live,damage);
  resolveHeat(battle);
  const before={x:target.x,y:target.y},positions=new Map(live.map(u=>[u.id,{x:u.x,y:u.y}])),visual={};
  let hits=[];

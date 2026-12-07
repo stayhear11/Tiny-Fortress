@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {fuseTowers,newGame,startBattle,step,streamEndpoint,syncBattleTowers,towerStats} from '../dist/engine.mjs';
+import {elementalLinks,fuseTowers,newGame,startBattle,step,streamEndpoint,syncBattleTowers,towerStats} from '../dist/engine.mjs';
 import {BELT_TURN_RADIUS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,FIELD,FLOW_LINES,beltZoneSpan,iceBeltRates,moveOnBelt,roadPoint} from '../dist/map.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {stageRoster} from '../dist/stages.mjs';
@@ -737,4 +737,26 @@ test('wetness boosts lightning alone and plasma heat boosts the next physical st
   for(let i=0;i<5;i++)step(plasma,i===0?0:.2);
   assert.ok(plasma.enemies[0].plasmaHeatUntil>plasma.time);
   assert.ok(singleDamage('bow',{plasmaHeatUntil:1},100)>singleDamage('bow',{},100));
+});
+
+
+test('adjacency links use only the primary magical element shown by each tower',()=>{
+  const types=[
+    'cannon-frost','bow-frost','frost-lightning','cannon-plasma',
+    'bow-storm','cannon-lightning','bow-flame','cannon-flame',
+    'bow-plasma',null,'frost-flame','cannon-flame',
+    'bow','frost','flame-frost',null,
+  ];
+  const board=types.map(type=>type?{type}:null);
+  assert.deepEqual(elementalLinks(board),[
+    {element:'frost',from:0,to:1},
+    {element:'flame',from:6,to:7},
+    {element:'flame',from:7,to:11},
+  ]);
+  assert.deepEqual(elementalLinks([
+    {type:'ascension-cloud'},{type:'frost'},
+    {type:'ascension-rail'},{type:'lightning'},
+    {type:'ascension-steamjet'},{type:'flame'},
+    {type:'ascension-erosion'},{type:'flame'},
+  ]),[{element:'lightning',from:2,to:3}]);
 });
