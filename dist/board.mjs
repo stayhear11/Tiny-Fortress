@@ -268,6 +268,56 @@ function drawShutdownLights(ctx,ms) {
   }
 }
 
+const networkStyles={
+  lightning:{color:'#c5b1ff',offset:27},
+  flame:{color:'#ffa060',offset:-27},
+};
+
+function drawElementalNetworks(ctx,board,hiddenCells){
+  const links=elementalLinks(board).filter(({from,to})=>!hiddenCells.has(from)&&!hiddenCells.has(to));
+  if(!links.length)return;
+  const tileElements=new Map();
+  const paths=[];
+  for(const {element,from,to} of links){
+    for(const cell of [from,to]){
+      if(!tileElements.has(cell))tileElements.set(cell,new Set());
+      tileElements.get(cell).add(element);
+    }
+    const a=project(towerPoint(from)),b=project(towerPoint(to));
+    const {color,offset}=networkStyles[element];
+    // Keep the cable near the edge so the tower body leaves it visible.
+    const points=a.y===b.y?
+      [{x:a.x+13,y:a.y+offset},{x:b.x-13,y:b.y+offset}]:
+      [{x:a.x+offset,y:a.y+13},{x:b.x+offset,y:b.y-13}];
+    paths.push({color,points});
+  }
+
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  for(const [cell,elements] of tileElements){
+    const {x,y}=project(towerPoint(cell));
+    let inset=4;
+    for(const [element,{color}] of Object.entries(networkStyles)){
+      if(!elements.has(element))continue;
+      const half=TILE/2-inset;
+      ctx.lineWidth=2.5;
+      box(ctx,x-half,y-half,half*2,half*2,5,null,color);
+      inset+=4;
+    }
+  }
+  for(const {color,points} of paths){
+    trace(ctx,points);
+    ctx.strokeStyle='#1d2421';
+    ctx.lineWidth=6;
+    ctx.stroke();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=2.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function createBoard(canvas){
   const ctx=canvas.getContext('2d');
   const scenery=document.createElement('canvas');
@@ -401,6 +451,7 @@ export function createBoard(canvas){
     drawBelt(ctx,slats,beltTravel,segmentOffsets,reversed,rollback);
     if(battle)drawElementalZones(ctx,battle,project,roadPoint);
     if((battle?battle.shutdown:state.shutdown)>0)drawShutdownLights(ctx,ms);
+    drawElementalNetworks(ctx,state.board,hiddenActionCells);
     const tower=state.board[selected];
     const modifiers=battle?.modifiers??(tower||buildPreviews?.size?cardEffects(state):{});
     if(tower)highlight(tower,selected,modifiers);
@@ -413,20 +464,6 @@ export function createBoard(canvas){
         const {x,y}=project(towerPoint(cell));
         drawTower(ctx,BUILD_TOWER,x,y,TILE-11+BUILD_TOWER.tier*2,towerFacing(cell));
       }
-      ctx.restore();
-    }
-
-    for(const {element,from,to} of elementalLinks(state.board)){
-      if(hiddenActionCells.has(from)||hiddenActionCells.has(to))continue;
-      const a=project(towerPoint(from)),b=project(towerPoint(to));
-      ctx.save();
-      ctx.strokeStyle=element==='lightning'?'#bda6ffcf':'#fa7d46cc';
-      ctx.lineWidth=4;
-      ctx.setLineDash([4,5]);
-      ctx.beginPath();
-      ctx.moveTo(a.x,a.y);
-      ctx.lineTo(b.x,b.y);
-      ctx.stroke();
       ctx.restore();
     }
 
