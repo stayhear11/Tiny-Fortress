@@ -296,7 +296,7 @@ function drawBeltWater(ctx,patch,time,beltTime,project,roadPoint){
   ctx.restore();
 }
 
-function drawBeltReaction(ctx,zone,time,project,steam) {
+function drawBeltReaction(ctx,zone,time,project,element) {
   const span=beltZoneSpan(zone);
   if(!span)return;
   const from=project(roadPoint(span.left)),to=project(roadPoint(span.right));
@@ -310,7 +310,8 @@ function drawBeltReaction(ctx,zone,time,project,steam) {
   ctx.clip();
   const glow=ctx.createLinearGradient(0,-15,0,15);
   glow.addColorStop(0,'transparent');
-  glow.addColorStop(.5,steam?'#c9f1ffbd':'#f76823c4');
+  const colors={steam:'#c9f1ffbd',flame:'#f76823c4',frost:'#75c9f5cd'};
+  glow.addColorStop(.5,colors[element]);
   glow.addColorStop(1,'transparent');
   ctx.globalAlpha=fade;
   ctx.fillStyle=glow;
@@ -318,7 +319,8 @@ function drawBeltReaction(ctx,zone,time,project,steam) {
   const count=Math.max(1,Math.ceil(length/20));
   for(let i=0;i<count;i++){
     const point={x:(i+.5)*length/count,y:Math.sin(time*7+i)*4};
-    if(steam)steamPuff(ctx,point,20,.45,time*.35+i);
+    if(element==='steam')steamPuff(ctx,point,20,.45,time*.35+i);
+    else if(element==='frost')sprite(ctx,FRAMES.ice,point,24,19,i*.7,.60);
     else sprite(ctx,FRAMES.embers,point,19+4*Math.cos(time*8+i),23,0,.68);
   }
   ctx.restore();
@@ -326,8 +328,9 @@ function drawBeltReaction(ctx,zone,time,project,steam) {
 
 export function drawElementalZones(ctx,battle,project,roadPoint){
   for(const patch of battle.water)drawBeltWater(ctx,patch,battle.time,battle.beltTime,project,roadPoint);
-  for(const zone of battle.flameZones)drawBeltReaction(ctx,zone,battle.time,project,false);
-  for(const zone of battle.steamZones)drawBeltReaction(ctx,zone,battle.time,project,true);
+  for(const zone of battle.iceZones)drawBeltReaction(ctx,zone,battle.time,project,'frost');
+  for(const zone of battle.flameZones)drawBeltReaction(ctx,zone,battle.time,project,'flame');
+  for(const zone of battle.steamZones)drawBeltReaction(ctx,zone,battle.time,project,'steam');
   for(const storm of battle.storms){
     const growth=1-(storm.at-battle.time)/.45;
     const center=project(storm);

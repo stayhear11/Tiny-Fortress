@@ -14,8 +14,8 @@ for(const roster of previousRosters)roster.forEach((type,slot)=>{legacySlots[typ
 
 export function snapshotBattle(battle) {
   if(!battle)return null;
-  const {hp,time,done,failure,missionOnly,queue,enemies,water,flameZones,steamZones,storms,ascensionWaves,ascensionZones,towers,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId}=battle;
-  return {hp,time,done,failure,missionOnly,queue,enemies,water,flameZones,steamZones,storms,ascensionWaves,ascensionZones,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley,networkReady,heat,heatUntil,solarCharge})=>({cell,aim,cooldown,volley:volley??null,...Object.fromEntries(Object.entries({networkReady,heat,heatUntil,solarCharge}).filter(([,value])=>Number.isFinite(value)))}))};
+  const {hp,time,done,failure,missionOnly,queue,enemies,water,iceZones,flameZones,steamZones,storms,ascensionWaves,ascensionZones,towers,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId}=battle;
+  return {hp,time,done,failure,missionOnly,queue,enemies,water,iceZones,flameZones,steamZones,storms,ascensionWaves,ascensionZones,bossPhase,cardUses,cardKills,flow,beltTime,entryTime,shutdown,rollback,rollbackBeltTime,nextEnemyId,towers:towers.map(({cell,aim,cooldown,volley,networkReady,heat,heatUntil,solarCharge})=>({cell,aim,cooldown,volley:volley??null,...Object.fromEntries(Object.entries({networkReady,heat,heatUntil,solarCharge}).filter(([,value])=>Number.isFinite(value)))}))};
 }
 
 export function restoreBattle(state,plan,snapshot) {
@@ -76,7 +76,7 @@ export function restoreBattle(state,plan,snapshot) {
       tower.cooldown=Math.max(0,pattern.cycle-elapsed);
     }
   }
-  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:snapshot.water??[],flameZones:snapshot.flameZones??[],steamZones:snapshot.steamZones??[],storms:snapshot.storms??[],ascensionWaves:snapshot.ascensionWaves??[],ascensionZones:snapshot.ascensionZones??[],bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,rollback:restoreRollback(snapshot.rollback),rollbackBeltTime:Number.isFinite(snapshot.rollbackBeltTime)?Math.max(0,snapshot.rollbackBeltTime):0,
+  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:snapshot.water??[],iceZones:snapshot.iceZones??[],flameZones:snapshot.flameZones??[],steamZones:snapshot.steamZones??[],storms:snapshot.storms??[],ascensionWaves:snapshot.ascensionWaves??[],ascensionZones:snapshot.ascensionZones??[],bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,rollback:restoreRollback(snapshot.rollback),rollbackBeltTime:Number.isFinite(snapshot.rollbackBeltTime)?Math.max(0,snapshot.rollbackBeltTime):0,
     nextEnemyId:snapshot.nextEnemyId??Math.max(0,...enemies.map(unit=>(unit.id??-1)+1)),
     cardUses:snapshot.cardUses??battle.cardUses,cardKills:snapshot.cardKills??battle.cardKills};
 }

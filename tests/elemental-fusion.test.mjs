@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fuseTowers,newGame,startBattle,step,streamEndpoint,syncBattleTowers,towerStats} from '../dist/engine.mjs';
-import {BELT_TURN_RADIUS,ENTRY_PROTECTION_END,FIELD,FLOW_LINES,beltZoneSpan,roadPoint} from '../dist/map.mjs';
+import {BELT_TURN_RADIUS,ENTRY_PROTECTION_END,FIELD,FLOW_LINES,beltZoneSpan,iceBeltRates,moveOnBelt,roadPoint} from '../dist/map.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {stageRoster} from '../dist/stages.mjs';
 
@@ -486,4 +486,81 @@ test('flame zones drift with the belt and are extinguished at a corner in either
     step(battle,.10);
     assert.deepEqual(battle.flameZones,[]);
   }
+});
+
+test('frost attacks create ice using only immediately adjacent frost towers',()=>{
+  for(const [cells,neighbors] of [[[0,5],0],[[0,1,2],1],[[0,1,4,5],2],[[1,4,5,6,9],4]]){
+    const state=newGame();
+    for(const cell of cells)state.board[cell]=basicTower('frost');
+    const battle=encounter([], [.80]);
+    const firingCell=neighbors===4?5:0;
+    syncBattleTowers(battle,state.board);
+    const tower=battle.towers.find(unit=>unit.cell===firingCell);
+    for(const other of battle.towers)if(other!==tower)other.cooldown=99;
+    // Aim the center test tower at a target in range on the north belt.
+    if(firingCell===5){
+      const progress=FLOW_LINES.north.start+2.12;
+      Object.assign(battle.enemies[0],roadPoint(progress),{progress});
+      tower.origin={x:1.5,y:.5};
+    }
+    aim(tower,battle.enemies[0]);
+    step(battle,0);
+    assert.equal(battle.iceZones.length,neighbors?1:0);
+    if(!neighbors)continue;
+    const [ice]=battle.iceZones;
+    assert.ok(Math.abs(ice.radius-(.5+.2*(neighbors-1)))<1e-9);
+    assert.equal(ice.remaining,1.5+.5*(neighbors-1));
+    tower.cooldown=0;
+    step(battle,0);
+    assert.equal(battle.iceZones.length,2);
+  }
+});
+
+test('ice reduces belt speed at every coverage threshold and counts overlapping ice only once',()=>{
+  const {start,end,segment}=FLOW_LINES.north;
+  const turn=BELT_TURN_RADIUS/FIELD.tile;
+  const span=end-start-2*turn;
+  const patch=(from,to)=>({
+    progress:start+turn+span*(from+to)/2,radius:span*(to-from)/2,remaining:1.5,segment,
+  });
+  for(const [coverage,expected] of [[.49,1],[.50,.80],[.59,.80],[.60,.75],[.70,.70],[.80,.65],[.90,.60],[.99,.60],[1,.55]]){
+    const rates=iceBeltRates([patch(0,coverage),patch(0,coverage)]);
+    assert.equal(rates[segment]??1,expected);
+    assert.equal(rates[FLOW_LINES.east.segment],undefined);
+  }
+  assert.equal(iceBeltRates([patch(.48,.75),patch(.15,.52)])[segment],.75);
+  assert.equal(iceBeltRates([patch(0,.25),patch(.50,.75)])[segment],.80);
+});
+
+test('ice slows its own belt in both directions, drifts, and survives saving',()=>{
+  const {start,end,segment}=FLOW_LINES.north;
+  const turn=BELT_TURN_RADIUS/FIELD.tile;
+  const ice={progress:(start+end)/2,radius:end-start,remaining:2,segment};
+  for(const reverse of [false,true]){
+    const state=newGame(),plan={columns:[[]]};
+    const battle=encounter([], [1]);
+    const [north]=battle.enemies;
+    const eastProgress=FLOW_LINES.east.start+1;
+    Object.assign(north,roadPoint(ice.progress),{progress:ice.progress});
+    battle.enemies.push({...north,...roadPoint(eastProgress),progress:eastProgress});
+    battle.iceZones=[{...ice}];
+    if(reverse)battle.rollback=1;
+    const restored=restoreBattle(state,plan,JSON.parse(JSON.stringify(snapshotBattle(battle))));
+    assert.deepEqual(restored.iceZones,[ice]);
+    step(restored,.1);
+    const travel=restored.beltSpeed*.1*(reverse?-1:1);
+    assert.ok(Math.abs(restored.enemies[0].progress-ice.progress-travel*.55)<1e-9);
+    assert.ok(Math.abs(restored.enemies[1].progress-eastProgress-travel)<1e-9);
+    assert.ok(Math.abs(restored.iceZones[0].progress-ice.progress-travel*.55)<1e-9);
+
+    restored.iceZones=[{...ice,progress:reverse?start+turn+.08:end-turn-.08,radius:.1}];
+    step(restored,.10);
+    assert.equal(restored.iceZones.length,0);
+  }
+  const rates=iceBeltRates([ice]);
+  const forward=moveOnBelt(end-.11,2,.2,null,0,rates);
+  const backwards=moveOnBelt(start+.11,2,.2,null,.2,rates);
+  assert.ok(Math.abs(forward-(end+.2))<1e-9);
+  assert.ok(Math.abs(backwards-(start-.2))<1e-9);
+  assert.ok(Math.abs(moveOnBelt(ice.progress,2,.1,{line:'north',remaining:1},0,rates)-(ice.progress-.11))<1e-9);
 });

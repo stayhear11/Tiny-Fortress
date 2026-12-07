@@ -1,6 +1,6 @@
 import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.5';
 import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.5';
-import {MAP_SIZE,beltZoneSpan,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.5';
+import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.5';
 import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.5';
 export {ENEMIES} from './stages.mjs?v=0.16.5';
 
@@ -336,7 +336,7 @@ export function startBattle(state, plan) {
   const bossType=plan.boss??null;
   const modifiers=cardEffects(state);
   const battle={hp:state.hp,beltSpeed:conveyorSpeed(modifiers),clearGold:plan.clearGold??CLEAR_GOLD,time:0,
-    queue:spawnOrder(plan,modifiers),enemies:[],water:[],flameZones:[],steamZones:[],storms:[],ascensionWaves:[],ascensionZones:[],events:[],nextEnemyId:0,done:false,towers:[],bossType,modifiers,flow:restoreFlow(state.flow),shutdown:state.shutdown??0,rollback:restoreRollback(state.rollback),rollbackBeltTime:0,beltTime:0,entryTime:0,
+    queue:spawnOrder(plan,modifiers),enemies:[],water:[],iceZones:[],flameZones:[],steamZones:[],storms:[],ascensionWaves:[],ascensionZones:[],events:[],nextEnemyId:0,done:false,towers:[],bossType,modifiers,flow:restoreFlow(state.flow),shutdown:state.shutdown??0,rollback:restoreRollback(state.rollback),rollbackBeltTime:0,beltTime:0,entryTime:0,
     cardUses:state.cardUses??{},cardKills:state.cardKills??0,
     bossPhase:bossType?'escort':null,failure:null};
   syncBattleTowers(battle,state.board);
@@ -385,7 +385,7 @@ export function elementalLinks(board) {
   const elements=board.map(tower=>tower?networkElements(tower):[]);
   return elements.flatMap((types,cell)=>{
     const right=cell%MAP_SIZE<MAP_SIZE-1?[cell+1]:[];
-    return [...right,cell+MAP_SIZE].flatMap(neighbor=>['lightning','flame']
+    return [...right,cell+MAP_SIZE].flatMap(neighbor=>['lightning','flame','frost']
       .filter(element=>types.includes(element)&&elements[neighbor]?.includes(element))
       .map(element=>({element,from:cell,to:neighbor})));
   });
@@ -396,17 +396,18 @@ function elementalNetworks(towers,blockedCells) {
   const board=Array(MAP_SIZE**2).fill(null);
   for(const tower of active)board[tower.cell]=tower;
   const lightning=new Map(active.map(({cell})=>[cell,[cell]]));
-  const flame=new Map();
+  const flame=new Map(),frost=new Map();
   for(const {from,to,element} of elementalLinks(board)){
-    if(element==='flame'){
-      flame.set(from,(flame.get(from)??0)+1);
-      flame.set(to,(flame.get(to)??0)+1);
+    if(element!=='lightning'){
+      const neighbors=element==='flame'?flame:frost;
+      neighbors.set(from,(neighbors.get(from)??0)+1);
+      neighbors.set(to,(neighbors.get(to)??0)+1);
     }else if(lightning.get(from)!==lightning.get(to)){
       const joined=[...lightning.get(from),...lightning.get(to)];
       for(const cell of joined)lightning.set(cell,joined);
     }
   }
-  return {lightning,flame};
+  return {lightning,flame,frost};
 }
 
 function lightningNeighbors(networks,cell) {
@@ -548,12 +549,12 @@ function resolveSteam(battle) {
   }
 }
 
-function advanceBeltZones(zones,beltSpeed,movement,reverseMotion,rollbackMotion) {
+function advanceBeltZones(zones,beltSpeed,movement,reverseMotion,rollbackMotion,rates) {
   return zones.filter(zone=>{
     const span=beltZoneSpan(zone);
     if(!span)return false;
     zone.segment=span.segment;
-    zone.progress=moveOnBelt(zone.progress,beltSpeed,movement,reverseMotion,rollbackMotion);
+    zone.progress=moveOnBelt(zone.progress,beltSpeed,movement,reverseMotion,rollbackMotion,rates);
     return Boolean(beltZoneSpan(zone));
   });
 }
@@ -573,10 +574,12 @@ function damageInBeltZones(battle,zones,elements,attackable,dt) {
   }
 }
 
-function advanceElementalZones(battle,dt,movement,reverseMotion,attackable,rollbackMotion){
-  battle.water=advanceBeltZones(battle.water,battle.beltSpeed,movement,reverseMotion,rollbackMotion)
-    .filter(zone=>(zone.remaining-=dt)>0);
-  battle.flameZones=advanceBeltZones(battle.flameZones,battle.beltSpeed,movement,reverseMotion,rollbackMotion);
+function advanceElementalZones(battle,dt,movement,reverseMotion,attackable,rollbackMotion,rates){
+  const drift=zones=>advanceBeltZones(zones,battle.beltSpeed,movement,reverseMotion,rollbackMotion,rates);
+  const stillActive=zone=>(zone.remaining-=dt)>0;
+  battle.water=drift(battle.water).filter(stillActive);
+  battle.iceZones=drift(battle.iceZones).filter(stillActive);
+  battle.flameZones=drift(battle.flameZones);
   damageInBeltZones(battle,battle.steamZones,['frost','flame'],attackable,dt);
   battle.steamZones=battle.steamZones.filter(zone=>(zone.remaining-=dt)>0);
   resolveSteam(battle);
@@ -653,6 +656,15 @@ function reactWithWater(battle,enemy,attackable,elements,damage){
   }
   elementalStrike(battle,targets,{x:enemy.x,y:enemy.y,reaction,damage:damage*.45,
     elements:[reaction==='conduct'?'lightning':'flame']});
+}
+
+function placeNetworkIce(battle,tower,target,networks) {
+  const neighbors=networks.frost.get(tower.cell);
+  if(!neighbors)return;
+  const radius=.5+.2*(neighbors-1);
+  const span=beltZoneSpan({progress:target.progress,radius});
+  if(!span)return;
+  battle.iceZones.push({progress:target.progress,radius,remaining:1.5+.5*(neighbors-1),segment:span.segment});
 }
 
 function placeNetworkFlame(battle,tower,target,damage,networks) {
@@ -896,6 +908,7 @@ function fireAscension(battle,tower,profile,attackable,dt,blockedCells,networks)
  if((tower.heatUntil??0)>0&&tower.heatUntil<=battle.time){tower.heatUntil=0;tower.heat=0;tower.cooldown=2;return;}
  tower.cooldown=cooldown;
  placeNetworkFlame(battle,tower,target,baseDamage,networks);
+ placeNetworkIce(battle,tower,target,networks);
  reactWithSteam(battle,target,live,networkElements(tower),damage);
  const before={x:target.x,y:target.y},positions=new Map(live.map(u=>[u.id,{x:u.x,y:u.y}])),visual={};
  let hits=[];
@@ -953,6 +966,7 @@ export function step(battle,dt,blockedCells) {
   if(battle.done) return 0;
   battle.time+=dt;
   const movement=beltMotionTime(battle.shutdown,dt);
+  const rates=iceBeltRates(battle.iceZones);
   const rollbackMotion=rollbackMotionTime(battle.shutdown,battle.rollback,dt);
   const reverseMotion=battle.flow?flowEntries(battle.flow).map(({line,remaining})=>({
     line,remaining:Math.max(0,beltMotionTime(battle.shutdown,Math.min(dt,remaining))-rollbackMotion),
@@ -980,7 +994,7 @@ export function step(battle,dt,blockedCells) {
     unit.held=Math.max(0,(unit.held??0)-dt);
     if(!held){
       const speed=battle.beltSpeed*rate(modifiers.speed);
-      unit.progress=moveOnBelt(unit.progress,speed,movement,reverseMotion,rollbackMotion);
+      unit.progress=moveOnBelt(unit.progress,speed,movement,reverseMotion,rollbackMotion,rates);
     }
     if(before<=ENTRY_PROTECTION_END&&unit.progress>ENTRY_PROTECTION_END&&useCard(battle,50))unit.held=1;
     Object.assign(unit,roadPoint(unit.progress));
@@ -997,7 +1011,7 @@ export function step(battle,dt,blockedCells) {
   }
   battle.flow=advanceFlow(battle.flow,dt);
   const attackable=battle.enemies.filter(unit=>isAttackableProgress(unit.progress));
-  advanceElementalZones(battle,dt,movement,reverseMotion,attackable,rollbackMotion);
+  advanceElementalZones(battle,dt,movement,reverseMotion,attackable,rollbackMotion,rates);
   advanceAscensionWaves(battle,attackable);
   advanceAscensionZones(battle,attackable,dt);
   const networks=blockedCells?.size?elementalNetworks(battle.towers,blockedCells):battle.elementalNetworks;
@@ -1041,6 +1055,7 @@ export function step(battle,dt,blockedCells) {
       placeWater(battle,enemy.progress,waterRadius,1.75+(tower.tier-3)*.30,true);
     }
     placeNetworkFlame(battle,tower,enemy,baseDamage,networks);
+    placeNetworkIce(battle,tower,enemy,networks);
     const neighbors=lightningNeighbors(networks,cell);
     const attackDamage=baseDamage*(1+.20*neighbors);
     if(reaction!=='storm')reactWithSteam(battle,enemy,attackable,networkElements(tower),attackDamage);

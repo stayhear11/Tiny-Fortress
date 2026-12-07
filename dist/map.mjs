@@ -30,14 +30,42 @@ export const FLOW_LINES=Object.fromEntries(Object.entries({north:2,east:3,south:
   return [id,{segment,start,end}];
 }));
 
-export function beltZoneSpan({progress,radius,segment=roadPoint(progress).segment}) {
+function straightBeltSpan(segment) {
   if(segment<1||segment>=segments.length-1)return null;
   const turn=BELT_TURN_RADIUS/FIELD.tile;
   const {start,end}=segments[segment];
-  if(progress<start+turn||progress>end-turn)return null;
-  const left=Math.max(start+turn,progress-radius);
-  const right=Math.min(end-turn,progress+radius);
+  return {left:start+turn,right:end-turn,segment};
+}
+
+export function beltZoneSpan({progress,radius,segment=roadPoint(progress).segment}) {
+  const straight=straightBeltSpan(segment);
+  if(!straight||progress<straight.left||progress>straight.right)return null;
+  const left=Math.max(straight.left,progress-radius);
+  const right=Math.min(straight.right,progress+radius);
   return right>left?{left,right,segment}:null;
+}
+
+export function iceBeltRates(zones) {
+  const rates=[];
+  const spans=zones.filter(zone=>zone.remaining>0).map(beltZoneSpan).filter(Boolean)
+    .sort((a,b)=>a.left-b.left);
+  let segment=-1,covered=0,lastRight=0;
+  for(const span of spans){
+    if(span.segment!==segment){
+      segment=span.segment;
+      covered=0;
+      lastRight=span.left;
+    }
+    covered+=Math.max(0,span.right-Math.max(lastRight,span.left));
+    lastRight=Math.max(lastRight,span.right);
+    const {left,right}=straightBeltSpan(segment);
+    const coverage=covered/(right-left);
+    if(coverage+1e-9>=.5){
+      const steps=Math.min(5,Math.floor((coverage-.5+1e-9)/.1));
+      rates[segment]=1-(20+5*steps)/100;
+    }
+  }
+  return rates;
 }
 
 export const FLOW_DURATION=5;
@@ -53,12 +81,31 @@ export function restoreFlow(flow) {
   return active.size?[...active.values()]:null;
 }
 
-export function moveOnBelt(progress,speed,dt,flow,rollbackMotion=0) {
+function moveAlongBelt(progress,speed,dt,rates,direction=1) {
+  if(!rates?.length||speed<=0||dt<=0)return progress+direction*speed*dt;
+  let segment=direction>0?segments.findIndex(({end})=>progress<end):
+    segments.findLastIndex(({start})=>progress>start);
+  while(segment>=0&&segment<segments.length){
+    const {start,end}=segments[segment];
+    const edge=direction>0?end:start;
+    const localSpeed=speed*(rates[segment]??1);
+    const timeToEdge=Math.max(0,direction*(edge-progress))/localSpeed;
+    if(dt<=timeToEdge)return progress+direction*localSpeed*dt;
+    progress=edge;
+    dt-=timeToEdge;
+    segment+=direction;
+  }
+  return progress+direction*speed*dt;
+}
+
+export function moveOnBelt(progress,speed,dt,flow,rollbackMotion=0,rates) {
   // Already protected arrivals wait in place; never teleport them to the corner.
   const reverse=Math.min(dt,Math.max(0,rollbackMotion));
-  if(reverse>0&&progress>ENTRY_PROTECTION_END)progress=Math.max(ENTRY_PROTECTION_END,progress-speed*reverse);
+  if(reverse>0&&progress>ENTRY_PROTECTION_END){
+    progress=Math.max(ENTRY_PROTECTION_END,moveAlongBelt(progress,speed,reverse,rates,-1));
+  }
   dt-=reverse;
-  if(!flow)return progress+speed*dt;
+  if(!flow)return moveAlongBelt(progress,speed,dt,rates);
   const entries=flowEntries(flow);
   let elapsed=0;
   while(elapsed<dt){
@@ -70,10 +117,10 @@ export function moveOnBelt(progress,speed,dt,flow,rollbackMotion=0) {
       const segment=FLOW_LINES[line];
       if(progress<segment.end&&(!first||segment.start<first.start))first=segment;
     }
-    const travel=speed*(until-elapsed);
-    if(!first)progress+=travel;
-    else if(progress<first.start)progress=Math.min(first.start,progress+travel);
-    else progress=Math.max(first.start,progress-travel);
+    const duration=until-elapsed;
+    if(!first)progress=moveAlongBelt(progress,speed,duration,rates);
+    else if(progress<first.start)progress=Math.min(first.start,moveAlongBelt(progress,speed,duration,rates));
+    else progress=Math.max(first.start,moveAlongBelt(progress,speed,duration,rates,-1));
     elapsed=until;
   }
   return progress;

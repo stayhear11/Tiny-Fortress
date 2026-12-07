@@ -3,7 +3,7 @@ import {cardEffects} from './reward-cards.mjs?v=0.16.5';
 import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.5';
 import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.5';
 import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.5';
-import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.5';
+import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.5';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -270,7 +270,8 @@ function drawShutdownLights(ctx,ms) {
 
 const networkStyles={
   lightning:{color:'#c5b1ff',offset:27},
-  flame:{color:'#ffa060',offset:-27},
+  flame:{color:'#ffa060',offset:-28},
+  frost:{color:'#79dbff',offset:-20},
 };
 
 function drawElementalNetworks(ctx,board,hiddenCells){
@@ -443,10 +444,12 @@ export function createBoard(canvas){
     const localReversed=new Set(flowEntries(flow).map(({line})=>FLOW_LINES[line].segment));
     const reversed=rollback?new Set(beltSegments.map((_,index)=>index)):localReversed;
     const travel=beltDistance*TILE, reverseTravel=rollbackDistance*TILE;
+    const rates=battle?iceBeltRates(battle.iceZones):[];
     beltTravel=(beltTravel+travel)%BELT_CYCLE;
     for(const index of beltSegments.keys()){
       const backwards=reverseTravel+(localReversed.has(index)?travel-reverseTravel:0);
-      segmentOffsets[index]=(segmentOffsets[index]-2*backwards)%BELT_CYCLE;
+      const localTravel=(travel-2*backwards)*(rates[index]??1);
+      segmentOffsets[index]=(segmentOffsets[index]+localTravel-travel)%BELT_CYCLE;
     }
     drawBelt(ctx,slats,beltTravel,segmentOffsets,reversed,rollback);
     if(battle)drawElementalZones(ctx,battle,project,roadPoint);
