@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.3';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.3';
-import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.3';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.3';
-export {ENEMIES} from './stages.mjs?v=0.16.3';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.4';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.4';
+import {FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.4';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.4';
+export {ENEMIES} from './stages.mjs?v=0.16.4';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.3';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.3';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.4';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.4';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
@@ -295,14 +295,13 @@ export function inRange(tower,cell,point,effects) {
 }
 
 export function spawnOrder(plan,effects={}) {
-  const entryDelay=plan.openingWave?1:.24;
   const progress=plan.openingWave?ENTRY_ARRIVAL_PROGRESS:0;
-  const interval=ENEMY_SPAWN_INTERVAL*rate(effects.spawn);
+  const spawnRate=rate(effects.spawn);
   const closeSpawns=new Set(plan.closeSpawns);
-  let closePairs=0;
+  let at=plan.openingWave?1:.24;
   return plan.columns.flat().map((type,index)=>{
-    if(closeSpawns.has(index))closePairs++;
-    return {type,at:entryDelay+(index-.6*closePairs)*interval,progress};
+    if(index>0)at+=(closeSpawns.has(index)?CLOSE_SPAWN_INTERVAL:ENEMY_SPAWN_INTERVAL)*spawnRate;
+    return {type,at,progress};
   });
 }
 

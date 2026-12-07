@@ -4,7 +4,7 @@ import test from 'node:test';
 import {finish,newGame,restoreGame,startBattle,step,towerStats} from '../dist/engine.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,ROAD_LENGTH,roadPoint,towerPoint} from '../dist/map.mjs';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from '../dist/stages.mjs';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from '../dist/stages.mjs';
 
 test('the 150 waves use unique stage rosters and a common movement and spawn pace',()=>{
   assert.equal(CAMPAIGN.length,150);
@@ -112,19 +112,54 @@ test('a surviving gate takes escort damage and still faces the boss',()=>{
   assert.equal(result.gold,state.gold);
 });
 
-test('close pairs preserve enemy order and counts while shortening only marked gaps',()=>{
+test('formations preserve enemy order and counts and only shorten marked gaps',()=>{
   for(let stage=0;stage<CAMPAIGN.length/STAGE_SIZE;stage++){
     const plans=CAMPAIGN.slice(stage*10,stage*10+10);
     assert.ok(plans.some(plan=>plan.closeSpawns.length));
     for(const plan of plans){
+      assert.ok(!plan.closeSpawns.some(index=>plan.closeSpawns.includes(index+1)&&plan.closeSpawns.includes(index+2)));
       const {queue}=startBattle(newGame(),plan);
       assert.deepEqual(queue.map(unit=>unit.type),plan.columns.flat());
       for(let index=1;index<queue.length;index++){
         const gap=queue[index].at-queue[index-1].at;
-        const expected=ENEMY_SPAWN_INTERVAL*(plan.closeSpawns.includes(index)?.4:1);
+        const expected=plan.closeSpawns.includes(index)?CLOSE_SPAWN_INTERVAL:ENEMY_SPAWN_INTERVAL;
         assert.ok(Math.abs(gap-expected)<1e-9);
       }
     }
+  }
+});
+
+test('an orc elite enters between two tightly spaced normal monsters',()=>{
+  const wave=5*STAGE_SIZE+4;
+  const {queue}=startBattle({...newGame(),wave},CAMPAIGN[wave]);
+  const elite=queue.findIndex(unit=>ENEMIES[unit.type].role==='elite');
+  const trio=queue.slice(elite-1,elite+2);
+  assert.deepEqual(trio.map(unit=>ENEMIES[unit.type].role),['normal','elite','normal']);
+  for(let index=1;index<trio.length;index++){
+    assert.ok(Math.abs(trio[index].at-trio[index-1].at-CLOSE_SPAWN_INTERVAL)<1e-9);
+  }
+});
+
+test('cannon splash and lightning chains hit multiple enemies in a spawned trio',()=>{
+  for(const [type,tier,expectedHits,expectedJumps] of [
+    ['cannon',2,3,0],['lightning',2,2,1],['lightning-lightning',3,3,2],
+  ]){
+    const state={...newGame(),wave:1};
+    const cell=1;
+    state.board[cell]={type,tier,rarity:1};
+    const battle=startBattle(state,CAMPAIGN[state.wave]);
+    const blockedCells=new Set([cell]);
+    const tower=battle.towers[0];
+    while(battle.time<5&&(battle.enemies[0]?.x??-Infinity)<tower.origin.x){
+      step(battle,1/60,blockedCells);
+    }
+    const lead=battle.enemies[0];
+    tower.aim=Math.atan2(lead.y-tower.origin.y,lead.x-tower.origin.x)+Math.PI/2;
+    step(battle,0);
+
+    const shot=battle.events.find(event=>event.kind==='shot');
+    assert.equal(shot?.impact.length,expectedHits,type);
+    assert.equal(shot?.chain.length,expectedJumps,type);
   }
 });
 
