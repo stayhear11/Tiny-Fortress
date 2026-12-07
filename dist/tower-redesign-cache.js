@@ -1,0 +1,1 @@
+const TOWER_REDESIGN_ASSETS = ["./art/towers/redesign/tier-3.webp", "./art/towers/redesign/tier-4.webp", "./art/towers/redesign/tier-5.webp", "./art/towers/redesign/tier-6.webp", "./art/towers/redesign/attack-effects.webp", "./art/towers/redesign/evolution-effects.webp", "./art/towers/redesign/motion-parts.webp"];

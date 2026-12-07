@@ -1,0 +1,2662 @@
+{
+  "version": 1,
+  "frameSize": 160,
+  "families": {
+    "bow-cannon": {
+      "name": "톱니바퀴 투척기",
+      "evolution": {
+        "type": "ascension-overdrive",
+        "name": "폭주 윤차",
+        "motion": "6회 사격 후 폭주 5초, 냉각 2초",
+        "effect": "overheat-vent"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "급탄, 회전 가속, 마지막 원반 장전",
+      "effect": "disc",
+      "finisherEffect": "finisher-disc",
+      "sharedMotionPart": "disc"
+    },
+    "cannon-bow": {
+      "name": "공성 망치",
+      "evolution": {
+        "type": "ascension-armorbreak",
+        "name": "거인의 모루",
+        "motion": "장갑 눌림, 금, 벌어진 장갑판",
+        "effect": "armor-crush"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "사슬을 당겨 망치를 들고 모루에 타격",
+      "effect": null,
+      "finisherEffect": null,
+      "sharedMotionPart": "hammer",
+      "impactEffect": "armor-crush"
+    },
+    "bow-bow": {
+      "name": "창틀",
+      "evolution": {
+        "type": "ascension-sky",
+        "name": "수평선",
+        "motion": "가이드가 닫히면 직선 관통",
+        "effect": "piercing-slash"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "옆 탄창에서 창을 중앙 가이드에 급탄",
+      "effect": "spear",
+      "finisherEffect": null,
+      "sharedMotionPart": "lance"
+    },
+    "cannon-cannon": {
+      "name": "추 투석기",
+      "evolution": {
+        "type": "ascension-armageddon",
+        "name": "대지의 북",
+        "motion": "착탄점 양방향으로 0.16초마다 최대 네 칸",
+        "effect": "ground-shockwave"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "평형추가 올라가고 투척 팔이 휘둘림",
+      "effect": "rock",
+      "finisherEffect": null,
+      "sharedMotionPart": "throwing-arm"
+    },
+    "frost-frost": {
+      "name": "서리 정원",
+      "evolution": {
+        "type": "ascension-zero",
+        "name": "한겨울의 심장",
+        "motion": "절대결빙 중 얼음껍질과 파쇄 파편",
+        "effect": "freeze-shell"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "결정이 세 차례 접히며 냉기 파동",
+      "effect": "ice-dart",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "flame-flame": {
+      "name": "풀무 화로",
+      "evolution": {
+        "type": "ascension-solar",
+        "name": "태양 심장로",
+        "motion": "네 번째 공격에서 사거리 전체 폭발",
+        "effect": "solar-burst"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "풀무 수축과 분출의 타격 맥동",
+      "effect": null,
+      "finisherEffect": null,
+      "sharedMotionPart": "bellows"
+    },
+    "bow-frost": {
+      "name": "고드름 베틀",
+      "evolution": {
+        "type": "ascension-icebolt",
+        "name": "빙정 직조기",
+        "motion": "결빙 파쇄 시 표적 뒤쪽으로 얼음 파편",
+        "effect": "ice-shatter"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "빗살을 안쪽으로 접으며 세 발 급탄",
+      "effect": "ice-dart",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "cannon-frost": {
+      "name": "빙하 절단기",
+      "evolution": {
+        "type": "ascension-icefield",
+        "name": "빙붕",
+        "motion": "빙반 균열이 4초간 0.5초마다 맥동",
+        "effect": "freeze-shell"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "절단날과 받침의 왕복",
+      "effect": "ice-slab",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "bow-flame": {
+      "name": "불씨 횃대",
+      "evolution": {
+        "type": "ascension-phoenix",
+        "name": "불사조의 횃대",
+        "motion": "처치 지점에서 다음 적으로 최대 세 번 이동",
+        "effect": "phoenix-slash"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "두 횃대가 교대로 낮아지며 발사",
+      "effect": "firebird",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "cannon-flame": {
+      "name": "용암 솥",
+      "evolution": {
+        "type": "ascension-lava",
+        "name": "걸어 둔 분화구",
+        "motion": "용암 기포가 4초간 0.5초마다 터짐",
+        "effect": "solar-burst"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "솥을 기울여 덩어리 분출",
+      "effect": "lava-rock",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "bow-lightning": {
+      "name": "쌍전극 활대",
+      "evolution": {
+        "type": "ascension-rail",
+        "name": "섬광 궤도",
+        "motion": "직선 관통과 피격점에 전격 잔상",
+        "effect": "piercing-slash"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "두 전극과 밀대가 번갈아 방전",
+      "effect": "bolt",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "cannon-lightning": {
+      "name": "방전 북",
+      "evolution": {
+        "type": "ascension-emp",
+        "name": "침묵의 진동판",
+        "motion": "EMP 파문과 3초 저항 감소 표식",
+        "effect": "emp-ring"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "진동판과 금속 테가 맞닿으며 방전",
+      "effect": "bolt",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "frost-flame": {
+      "name": "수차",
+      "evolution": {
+        "type": "ascension-tsunami",
+        "name": "해일의 수문",
+        "motion": "이동 파도 앞면과 지나간 자리의 물길",
+        "effect": "tidal-wave"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "물받이가 세 차례 넘어가고 배수구 개폐",
+      "effect": "water-blob",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "flame-frost": {
+      "name": "구리 증류기",
+      "evolution": {
+        "type": "ascension-steamjet",
+        "name": "백색 급류",
+        "motion": "직선 고압 증기와 누적 취약 표식",
+        "effect": "pressurized-steam"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "압력관 맥동과 분사구 추적",
+      "effect": "steam-jet",
+      "finisherEffect": null,
+      "sharedMotionPart": "nozzle-pair"
+    },
+    "bow-water": {
+      "name": "수압 작살기",
+      "evolution": {
+        "type": "ascension-hydro",
+        "name": "심해 작살",
+        "motion": "기존 물길 위 적에서 수압 폭발",
+        "effect": "mine-buoy"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "피스톤 두 번 왕복과 압력통 교대",
+      "effect": "water-harpoon",
+      "finisherEffect": null,
+      "sharedMotionPart": "harpoon-tip"
+    },
+    "cannon-water": {
+      "name": "물동이 투척기",
+      "evolution": {
+        "type": "ascension-mine",
+        "name": "부표 창고",
+        "motion": "부표 기뢰 최대 세 개와 사라질 때 가라앉는 모션",
+        "effect": "storm-strike"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "물통 요람을 뒤로 젖혔다 놓음",
+      "effect": "water-blob",
+      "finisherEffect": null,
+      "sharedMotionPart": "water-jar"
+    },
+    "frost-lightning": {
+      "name": "구름 둥지",
+      "evolution": {
+        "type": "ascension-cloud",
+        "name": "천벌의 제단",
+        "motion": "구름이 표적을 따라 4초간 0.5초마다 낙뢰",
+        "effect": "plasma-implosion"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "접시 위 구름층 응축, 착탄점에서 0.45초 뒤 낙뢰",
+      "effect": "cloud",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "lightning-flame": {
+      "name": "아크 고리",
+      "evolution": {
+        "type": "ascension-erosion",
+        "name": "플라즈마 특이점",
+        "motion": "동일 적 다섯 번째 적중에서 아크 수축과 폭발",
+        "effect": "chain-lightning"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "아크 고리 정렬과 0.2초 간격 여섯 맥동",
+      "effect": "plasma-arc",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "lightning-lightning": {
+      "name": "쌍극탑",
+      "evolution": {
+        "type": "ascension-genesis",
+        "name": "번개의 교환소",
+        "motion": "이웃 방향 집전극과 지원 타격 순서를 표시",
+        "effect": "storm-strike"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "코일 충전 뒤 세 번 연쇄 방전",
+      "effect": "bolt",
+      "finisherEffect": null,
+      "sharedMotionPart": null
+    },
+    "bow-storm": {
+      "name": "낙뢰 표식기",
+      "evolution": {
+        "type": "ascension-mark",
+        "name": "천뢰의 낙인",
+        "motion": "표적을 따라가는 세 획과 집중 낙뢰",
+        "effect": "pressurized-steam"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "바늘 두 개가 교대하고 고정 착탄점을 표시",
+      "effect": "bolt",
+      "finisherEffect": null,
+      "sharedMotionPart": "marker-needle"
+    },
+    "bow-steam": {
+      "name": "증기 송곳",
+      "evolution": {
+        "type": "ascension-cutter",
+        "name": "백열 절단기",
+        "motion": "증기 절삭선과 방어력 및 저항 감소 표시",
+        "effect": "ground-shockwave"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "분사구 회전, 압력관 전진, 2초 동안 네 번 타격",
+      "effect": "steam-jet",
+      "finisherEffect": null,
+      "sharedMotionPart": "steam-awl-nozzle"
+    },
+    "cannon-steam": {
+      "name": "쌍굴뚝 보일러",
+      "evolution": {
+        "type": "ascension-push",
+        "name": "거인의 풀무",
+        "motion": "풀무가 접힐 때 실제 후퇴 경로를 표시",
+        "effect": "storm-strike"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "두 굴뚝과 밸브 교대, 2초 동안 네 번 타격",
+      "effect": "steam-cloud",
+      "finisherEffect": null,
+      "sharedMotionPart": "twin-boiler-nozzles"
+    },
+    "cannon-storm": {
+      "name": "폭풍종",
+      "evolution": {
+        "type": "ascension-stormfall",
+        "name": "행진하는 뇌명종",
+        "motion": "0.25초마다 한 칸씩 전진하는 순차 낙뢰 세 번",
+        "effect": "plasma-implosion"
+      },
+      "artDirection": "fixed",
+      "attackMotion": "타종추를 0.34초간 당겨 타종",
+      "effect": "cloud",
+      "finisherEffect": null,
+      "sharedMotionPart": "storm-bell"
+    },
+    "bow-plasma": {
+      "name": "아크 집게",
+      "evolution": {
+        "type": "ascension-execute",
+        "name": "종단 가위",
+        "motion": "처형이 실제 발생한 순간 가위가 닫힘",
+        "effect": "gravity-well"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "두 집게를 조이며 0.14초 간격 네 번 타격",
+      "effect": "plasma-arc",
+      "finisherEffect": null,
+      "sharedMotionPart": "plasma-claw-blade"
+    },
+    "cannon-plasma": {
+      "name": "별핵 투척기",
+      "evolution": {
+        "type": "ascension-antimatter",
+        "name": "붕괴의 저울",
+        "motion": "벨트 위 적이 중심으로 당겨진 뒤 폭발",
+        "effect": "gravity-well"
+      },
+      "artDirection": "aimed",
+      "attackMotion": "고리가 젖혀지고 0.34초 충전 뒤 구체 발사",
+      "effect": "plasma-core",
+      "finisherEffect": null,
+      "sharedMotionPart": "star-core"
+    }
+  },
+  "towers": {
+    "3": {
+      "bow-cannon": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          0,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.16,
+          "duration": 0.48,
+          "reload": 1.2,
+          "shots": 4
+        }
+      },
+      "cannon-bow": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          160,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.24,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.8,
+          "shots": 1
+        }
+      },
+      "bow-bow": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          320,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.13,
+          "duration": 0.26,
+          "reload": 0.82,
+          "shots": 3
+        }
+      },
+      "cannon-cannon": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          480,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.4,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 2.1,
+          "shots": 1
+        }
+      },
+      "frost-frost": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          640,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.22,
+          "duration": 0.44,
+          "reload": 1.1,
+          "shots": 3
+        }
+      },
+      "flame-flame": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          0,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.23,
+          "duration": 0.92,
+          "reload": 0.91,
+          "shots": 5
+        }
+      },
+      "bow-frost": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          160,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.16,
+          "duration": 0.32,
+          "reload": 0.87,
+          "shots": 3
+        }
+      },
+      "cannon-frost": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          320,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.27,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.7,
+          "shots": 1
+        }
+      },
+      "bow-flame": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          480,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.2,
+          "duration": 0.2,
+          "reload": 0.78,
+          "shots": 2
+        }
+      },
+      "cannon-flame": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          640,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.27,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.84,
+          "shots": 1
+        }
+      },
+      "bow-lightning": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          0,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.15,
+          "duration": 0.15,
+          "reload": 0.83,
+          "shots": 2
+        }
+      },
+      "cannon-lightning": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          160,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.23,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.84,
+          "shots": 1
+        }
+      },
+      "frost-flame": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          320,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.24,
+          "duration": 0.48,
+          "reload": 1.1,
+          "shots": 3
+        }
+      },
+      "flame-frost": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          480,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.5,
+          "duration": 2,
+          "reload": 2,
+          "shots": 4
+        }
+      },
+      "frost-lightning": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          640,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.24,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.35,
+          "shots": 1
+        }
+      },
+      "lightning-flame": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          0,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.2,
+          "duration": 1,
+          "reload": 0.94,
+          "shots": 6
+        }
+      },
+      "lightning-lightning": {
+        "atlas": "tier-3.webp",
+        "rect": [
+          160,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.19,
+          "duration": 0.38,
+          "reload": 1.12,
+          "shots": 3
+        }
+      }
+    },
+    "4": {
+      "bow-cannon": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          0,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.14,
+          "duration": 0.56,
+          "reload": 1.2,
+          "shots": 5
+        }
+      },
+      "cannon-bow": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          160,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.24,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.8,
+          "shots": 1
+        }
+      },
+      "bow-bow": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          320,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.13,
+          "duration": 0.26,
+          "reload": 0.82,
+          "shots": 3
+        }
+      },
+      "cannon-cannon": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          480,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.4,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 2.1,
+          "shots": 1
+        }
+      },
+      "frost-frost": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          640,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.22,
+          "duration": 0.44,
+          "reload": 1.1,
+          "shots": 3
+        }
+      },
+      "flame-flame": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          0,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.23,
+          "duration": 0.92,
+          "reload": 0.91,
+          "shots": 5
+        }
+      },
+      "bow-frost": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          160,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.16,
+          "duration": 0.32,
+          "reload": 0.87,
+          "shots": 3
+        }
+      },
+      "cannon-frost": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          320,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.27,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.7,
+          "shots": 1
+        }
+      },
+      "bow-flame": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          480,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.2,
+          "duration": 0.2,
+          "reload": 0.78,
+          "shots": 2
+        }
+      },
+      "cannon-flame": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          640,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.27,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.84,
+          "shots": 1
+        }
+      },
+      "bow-lightning": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          0,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.15,
+          "duration": 0.15,
+          "reload": 0.83,
+          "shots": 2
+        }
+      },
+      "cannon-lightning": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          160,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.23,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.84,
+          "shots": 1
+        }
+      },
+      "frost-flame": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          320,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.24,
+          "duration": 0.48,
+          "reload": 1.1,
+          "shots": 3
+        }
+      },
+      "flame-frost": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          480,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.5,
+          "duration": 2,
+          "reload": 2,
+          "shots": 4
+        }
+      },
+      "bow-water": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          640,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.19,
+          "duration": 0.19,
+          "reload": 0.91,
+          "shots": 2
+        }
+      },
+      "cannon-water": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          0,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.28,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.72,
+          "shots": 1
+        }
+      },
+      "frost-lightning": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          160,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.24,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.35,
+          "shots": 1
+        }
+      },
+      "lightning-flame": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          320,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.2,
+          "duration": 1,
+          "reload": 0.94,
+          "shots": 6
+        }
+      },
+      "lightning-lightning": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          480,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.19,
+          "duration": 0.38,
+          "reload": 1.12,
+          "shots": 3
+        }
+      },
+      "bow-storm": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          640,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.29,
+          "duration": 0.29,
+          "reload": 1.16,
+          "shots": 2
+        }
+      },
+      "bow-steam": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          0,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.5,
+          "duration": 2,
+          "reload": 2,
+          "shots": 4
+        }
+      },
+      "cannon-steam": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          160,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.5,
+          "duration": 2,
+          "reload": 2,
+          "shots": 4
+        }
+      },
+      "cannon-storm": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          320,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.34,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.93,
+          "shots": 1
+        }
+      },
+      "bow-plasma": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          480,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.14,
+          "duration": 0.42000000000000004,
+          "reload": 0.92,
+          "shots": 4
+        }
+      },
+      "cannon-plasma": {
+        "atlas": "tier-4.webp",
+        "rect": [
+          640,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.34,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.95,
+          "shots": 1
+        }
+      }
+    },
+    "5": {
+      "bow-cannon": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          0,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.12,
+          "duration": 0.6,
+          "reload": 1.2,
+          "shots": 6
+        }
+      },
+      "cannon-bow": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          160,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.24,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.8,
+          "shots": 1
+        }
+      },
+      "bow-bow": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          320,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.13,
+          "duration": 0.39,
+          "reload": 0.82,
+          "shots": 4
+        }
+      },
+      "cannon-cannon": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          480,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.4,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 2.1,
+          "shots": 1
+        }
+      },
+      "frost-frost": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          640,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.22,
+          "duration": 0.44,
+          "reload": 1.1,
+          "shots": 3
+        }
+      },
+      "flame-flame": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          0,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.23,
+          "duration": 0.92,
+          "reload": 0.91,
+          "shots": 5
+        }
+      },
+      "bow-frost": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          160,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.16,
+          "duration": 0.32,
+          "reload": 0.87,
+          "shots": 3
+        }
+      },
+      "cannon-frost": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          320,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.27,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.7,
+          "shots": 1
+        }
+      },
+      "bow-flame": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          480,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.2,
+          "duration": 0.2,
+          "reload": 0.78,
+          "shots": 2
+        }
+      },
+      "cannon-flame": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          640,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.27,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.84,
+          "shots": 1
+        }
+      },
+      "bow-lightning": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          0,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.15,
+          "duration": 0.15,
+          "reload": 0.83,
+          "shots": 2
+        }
+      },
+      "cannon-lightning": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          160,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.23,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.84,
+          "shots": 1
+        }
+      },
+      "frost-flame": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          320,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.24,
+          "duration": 0.48,
+          "reload": 1.1,
+          "shots": 3
+        }
+      },
+      "flame-frost": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          480,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.5,
+          "duration": 2,
+          "reload": 2,
+          "shots": 4
+        }
+      },
+      "bow-water": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          640,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.19,
+          "duration": 0.19,
+          "reload": 0.91,
+          "shots": 2
+        }
+      },
+      "cannon-water": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          0,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.28,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.72,
+          "shots": 1
+        }
+      },
+      "frost-lightning": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          160,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.24,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.35,
+          "shots": 1
+        }
+      },
+      "lightning-flame": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          320,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.2,
+          "duration": 1,
+          "reload": 0.94,
+          "shots": 6
+        }
+      },
+      "lightning-lightning": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          480,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.19,
+          "duration": 0.38,
+          "reload": 1.12,
+          "shots": 3
+        }
+      },
+      "bow-storm": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          640,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.29,
+          "duration": 0.29,
+          "reload": 1.16,
+          "shots": 2
+        }
+      },
+      "bow-steam": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          0,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.5,
+          "duration": 2,
+          "reload": 2,
+          "shots": 4
+        }
+      },
+      "cannon-steam": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          160,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.5,
+          "duration": 2,
+          "reload": 2,
+          "shots": 4
+        }
+      },
+      "cannon-storm": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          320,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.34,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.93,
+          "shots": 1
+        }
+      },
+      "bow-plasma": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          480,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0,
+          "spacing": 0.14,
+          "duration": 0.42000000000000004,
+          "reload": 0.92,
+          "shots": 4
+        }
+      },
+      "cannon-plasma": {
+        "atlas": "tier-5.webp",
+        "rect": [
+          640,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "attackTimingSeconds": {
+          "windup": 0.34,
+          "spacing": 0,
+          "duration": 0,
+          "reload": 1.95,
+          "shots": 1
+        }
+      }
+    },
+    "6": {
+      "ascension-overdrive": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          0,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-armorbreak": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          160,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-sky": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          320,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-armageddon": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          480,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-zero": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          640,
+          0,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-solar": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          0,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-icebolt": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          160,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-icefield": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          320,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-phoenix": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          480,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-lava": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          640,
+          160,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-rail": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          0,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-emp": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          160,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-tsunami": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          320,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-steamjet": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          480,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-hydro": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          640,
+          320,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-mine": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          0,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-cloud": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          160,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-erosion": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          320,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-genesis": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          480,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-mark": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          640,
+          480,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-cutter": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          0,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-push": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          160,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-stormfall": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          320,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-execute": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          480,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "ascension-antimatter": {
+        "atlas": "tier-6.webp",
+        "rect": [
+          640,
+          640,
+          160,
+          160
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      }
+    }
+  },
+  "effects": {
+    "disc": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        0,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "finisher-disc": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        160,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "spear": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        320,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "rock": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        480,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ice-dart": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        0,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ice-slab": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        160,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "firebird": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        320,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "lava-rock": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        480,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "water-harpoon": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        0,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "water-blob": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        160,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "steam-jet": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        320,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "steam-cloud": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        480,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "bolt": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        0,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "cloud": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        160,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "plasma-arc": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        320,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "plasma-core": {
+      "atlas": "attack-effects.webp",
+      "rect": [
+        480,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "evolutionEffects": {
+    "overheat-vent": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        0,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "armor-crush": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        160,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "piercing-slash": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        320,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ground-shockwave": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        480,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "freeze-shell": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        0,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "solar-burst": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        160,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "chain-lightning": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        320,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "tidal-wave": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        480,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "pressurized-steam": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        0,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "storm-strike": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        160,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "plasma-implosion": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        320,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ice-shatter": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        480,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "phoenix-slash": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        0,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "emp-ring": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        160,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "mine-buoy": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        320,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "gravity-well": {
+      "atlas": "evolution-effects.webp",
+      "rect": [
+        480,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "motionParts": {
+    "disc": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        0,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "hammer": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        160,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "bell": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        320,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "claw": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        480,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "throwing-arm": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        0,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "bellows": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        160,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "lance": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        320,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "nozzle-pair": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        480,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "harpoon-tip": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        0,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "water-jar": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        160,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "marker-needle": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        320,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "steam-awl-nozzle": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        480,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "twin-boiler-nozzles": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        0,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "storm-bell": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        160,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "plasma-claw-blade": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        320,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "star-core": {
+      "atlas": "motion-parts.webp",
+      "rect": [
+        480,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  }
+}

@@ -1,9 +1,10 @@
-import {enemySpritePath} from './missions.mjs?v=0.16.6';
-import {cardEffects} from './reward-cards.mjs?v=0.16.6';
-import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.6';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.6';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.6';
-import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.6';
+import {towerMotion} from './tower-redesign.mjs?v=0.16.7';
+import {enemySpritePath} from './missions.mjs?v=0.16.7';
+import {cardEffects} from './reward-cards.mjs?v=0.16.7';
+import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.7';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.7';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.7';
+import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.7';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -475,11 +476,14 @@ export function createBoard(canvas){
       if(!figure||hiddenActionCells.has(cell))return;
       const {x,y}=project(towerPoint(cell));
       const shot=effects.findLast(effect=>effect.kind==='shot'&&!effect.wave&&!effect.zone&&effect.networkSource===undefined&&effect.cell===cell&&effect.tower===figure);
-      const aim=active.get(cell)?.aim??towerFacing(cell);
+      const tower=active.get(cell);
+      const aim=tower?.aim??towerFacing(cell);
       const size=TILE-11+figure.tier*2;
-      const recoil=towerRecoil(figure,size,shot?ms-shot.ms:Infinity);
+      const age=shot?ms-shot.ms:Infinity;
+      const recoil=towerRecoil(figure,size,age);
+      const windup=tower?.volley?towerPattern(tower,battle.modifiers)?.windup??0:0;
       if(promotionTargets?.has(cell))ctx.filter='none';
-      drawTower(ctx,figure,x,y,size,aim,recoil);
+      drawTower(ctx,figure,x,y,size,aim,recoil,towerMotion(tower,battle?.time??0,windup,age,shot?.finisher));
       const ambient=towerIdleAppearance(figure);
       if(ambient)drawTowerIdle(ctx,ambient,x,y,size,(ms/1000)+cell*.41);
       if(promotionTargets)ctx.filter=boardFilter;

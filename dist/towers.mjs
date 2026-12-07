@@ -1,3 +1,5 @@
+import {redesignNames} from './tower-redesign-data.mjs?v=0.16.7';
+
 export const MAX_TIER=6;
 export const GRADE_FUSION_TIER=5;
 const MAX_FUSION_MATERIALS=8;
@@ -197,6 +199,7 @@ export function attackSummary(pattern){
 }
 
 export const title = ({type,tier}) => {
+  if(tier>=3&&redesignNames[type])return redesignNames[type];
   const names=TOWERS[type].names;
   return names.length===1?names[0]:names[tier+names.length-6];
 };

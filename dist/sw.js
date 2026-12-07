@@ -1,10 +1,11 @@
-importScripts('./version.js?v=0.16.6');
+importScripts('./version.js?v=0.16.7');
 
-importScripts('./tier-six-art-cache.js?v=0.16.6');
+importScripts('./tier-six-art-cache.js?v=0.16.7');
+importScripts('./tower-redesign-cache.js?v=0.16.7');
 const CACHE_PREFIX='one-tile-fortress-';
 const CACHE=CACHE_PREFIX+GAME_VERSION;
 const CATALOGS=['./towers','./monsters','./cards'];
-const ASSETS=['./','./tier-six-art.mjs?v='+GAME_VERSION,'./tier-six-art-cache.js?v='+GAME_VERSION,...TIER_SIX_ART_ASSETS,'./client-update.mjs?v='+GAME_VERSION,'./card-catalog.mjs?v='+GAME_VERSION,'./reward-cards.mjs?v='+GAME_VERSION,'./reward-card-layout.css?v='+GAME_VERSION,
+const ASSETS=['./','./tower-redesign-cache.js?v='+GAME_VERSION,'./tower-redesign.mjs?v='+GAME_VERSION,'./tower-redesign-data.mjs?v='+GAME_VERSION,...TOWER_REDESIGN_ASSETS,'./tier-six-art.mjs?v='+GAME_VERSION,'./tier-six-art-cache.js?v='+GAME_VERSION,...TIER_SIX_ART_ASSETS,'./client-update.mjs?v='+GAME_VERSION,'./card-catalog.mjs?v='+GAME_VERSION,'./reward-cards.mjs?v='+GAME_VERSION,'./reward-card-layout.css?v='+GAME_VERSION,
   ...Array.from({length:52},(_,index)=>'./art/cards/'+String(index+1).padStart(2,'0')+'.webp'),...CATALOGS,'./monster-catalog.mjs?v='+GAME_VERSION,'./monster-roster.mjs?v='+GAME_VERSION,'./catalog.css?v='+GAME_VERSION,'./catalog.mjs?v='+GAME_VERSION,'./tower-art.css?v='+GAME_VERSION,'./tower-art.mjs?v='+GAME_VERSION,'./style.css?v='+GAME_VERSION,'./app.mjs?v='+GAME_VERSION,'./tower-action-effects.mjs?v='+GAME_VERSION,'./board.mjs?v='+GAME_VERSION,'./gold-effects.mjs?v='+GAME_VERSION,'./combat-effects.mjs?v='+GAME_VERSION,'./art/combat-effects.webp','./art/elemental-fusion.webp','./art/gold-coin.webp','./engine.mjs?v='+GAME_VERSION,'./battle-session.mjs?v='+GAME_VERSION,'./stages.mjs?v='+GAME_VERSION,'./map.mjs?v='+GAME_VERSION,'./towers.mjs?v='+GAME_VERSION,'./manifest.webmanifest?v='+GAME_VERSION,
   ...['bow','cannon','frost','lightning','flame'].map(type=>'./art/'+type+'.webp'),
   './missions.mjs?v='+GAME_VERSION,

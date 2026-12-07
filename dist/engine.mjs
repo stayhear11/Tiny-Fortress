@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.6';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.6';
-import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.6';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.6';
-export {ENEMIES} from './stages.mjs?v=0.16.6';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.7';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.7';
+import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.7';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.7';
+export {ENEMIES} from './stages.mjs?v=0.16.7';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.6';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.6';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.7';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.7';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
@@ -987,7 +987,7 @@ function advanceAscensionZones(battle,attackable,dt){
   }keep.push(z);
  }battle.ascensionZones=keep;
 }
-function fireExtraAscension(battle,tower,p,target,candidates,live,damage){
+function fireExtraAscension(battle,tower,p,target,candidates,live,damage,visual){
  const time=battle.time,s=p.special,boss=ascBoss(target),hit=(u,n=1,physical=0,pierce=false)=>ascensionHit(battle,tower,p,u,damage*n,physical,pierce);
  const area=(r,n=1,physical=.5)=>{const hits=ascNearby(live,target,r);for(const u of hits)hit(u,n,physical);return hits;};
  if(s==='overdrive'){hit(target,.42,1);tower.heat=(tower.heat??0)+1;if(tower.heat>=6&&!tower.heatUntil)tower.heatUntil=time+5;tower.cooldown=tower.heatUntil>time?.16:Math.max(.24,.60-tower.heat*.055);if(tower.heatUntil>time)for(const u of ascNearby(live,target,.45))if(u!==target)hit(u,.15,1);return [target];}
@@ -1003,7 +1003,12 @@ function fireExtraAscension(battle,tower,p,target,candidates,live,damage){
  if(s==='hydro'){const wet=isWet(battle,target);hit(target,1,.5);ascWater(battle,tower,target.progress);if(wet){const hits=ascNearby(live,target,1);for(const u of hits)hit(u,.65);return [target,...hits.filter(u=>u!==target)];}return [target];}
  if(s==='cutter'){target.cutUntil=time+3;target.cutArmor=boss?.1:.2;target.cutResistance=boss?10:20;hit(target,1,.5);return [target];}
  if(s==='mark'){hit(target,1,.5);const marks=(target.thunderMarks??={});marks[tower.cell]=(marks[tower.cell]??0)+1;if(marks[tower.cell]>=3){marks[tower.cell]=0;const hits=ascNearby(live,target,.9);for(const u of hits)hit(u,u===target?1.6:.8);return [target,...hits.filter(u=>u!==target)];}return [target];}
- if(s==='execute'){hit(target,1,.5);if(!boss&&target.hp>0&&target.hp<=target.maxHp*.10){target.hp=0;target.hit=time;}return [target];}
+ if(s==='execute'){
+  hit(target,1,.5);
+  visual.trigger=!boss&&target.hp>0&&target.hp<=target.maxHp*.10;
+  if(visual.trigger){target.hp=0;target.hit=time;}
+  return [target];
+ }
  if(s==='icefield'||s==='lava'){const hits=area(.8,.7);ascZone(battle,tower,target,s,damage*.23,4,.5,.85);return hits;}
  if(s==='emp'){const hits=ascNearby(live,target,1.15);for(const u of hits){u.empUntil=time+3;u.empReduction=ascBoss(u)?15:30;hit(u,1,.5);}return hits;}
  if(s==='mine'){const existing=battle.ascensionZones.filter(z=>z.kind===s&&z.tower.cell===tower.cell);if(existing.length>=3)battle.ascensionZones=battle.ascensionZones.filter(z=>z!==existing[0]);ascZone(battle,tower,target,s,damage*1.3,8,.15,.75,{progress:Math.min(EXIT_PROTECTION_START-1e-6,target.progress+.45)});return [];}
@@ -1065,14 +1070,13 @@ function fireAscension(battle,tower,profile,attackable,dt,blockedCells,networks)
   ascensionEffect(battle,tower,profile,point,hits,{moves:hits.map(u=>({from:positions.get(u.id),to:{x:u.x,y:u.y}}))});return;
  }else{
   const priorCharge=tower.solarCharge??0,priorMarks=target.thunderMarks?.[tower.cell]??0,priorPlasma=target.ascPlasma?.[tower.cell]?.charge??0,priorFrost=target.frostUntil>battle.time,wet=isWet(battle,target);
-  hits=fireExtraAscension(battle,tower,profile,target,candidates,live,damage);
+  hits=fireExtraAscension(battle,tower,profile,target,candidates,live,damage,visual);
   if(profile.special==='solar')visual.trigger=priorCharge>=3;
   if(profile.special==='mark')visual.trigger=priorMarks>=2;
   if(profile.special==='erosion')visual.trigger=priorPlasma>=4&&(target.ascPlasma?.[tower.cell]?.charge??1)===0;
   if(profile.special==='icebolt')visual.trigger=priorFrost;
   if(profile.special==='hydro')visual.trigger=wet;
   if(profile.special==='overdrive')visual.trigger=tower.heatUntil>battle.time;
-  if(profile.special==='execute')visual.trigger=target.hp<=0&&!ascBoss(target);
   if(profile.special==='push')visual.moves=hits.map(u=>({from:positions.get(u.id),to:{x:u.x,y:u.y}}));
   if(profile.special==='rail'){const dx=before.x-tower.origin.x,dy=before.y-tower.origin.y,l=Math.hypot(dx,dy)||1;visual.endpoint={x:tower.origin.x+dx/l*(tower.range+.65),y:tower.origin.y+dy/l*(tower.range+.65)};}
  }
