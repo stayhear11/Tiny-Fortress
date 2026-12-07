@@ -1,4 +1,4 @@
-import {MONSTER_STAGES,MONSTER_ELEMENTS,monsterArt} from './monster-roster.mjs?v=0.16.0';
+import {MONSTER_STAGES,MONSTER_ELEMENTS,monsterArt} from './monster-roster.mjs?v=0.16.1';
 
 const byId = id => document.getElementById(id);
 const stages = byId('stages');

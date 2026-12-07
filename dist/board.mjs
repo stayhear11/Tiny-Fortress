@@ -1,9 +1,9 @@
-import {enemySpritePath} from './missions.mjs?v=0.16.0';
-import {cardEffects} from './reward-cards.mjs?v=0.16.0';
-import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.0';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.0';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.0';
-import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.0';
+import {enemySpritePath} from './missions.mjs?v=0.16.1';
+import {cardEffects} from './reward-cards.mjs?v=0.16.1';
+import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.1';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.1';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.1';
+import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.1';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -25,6 +25,25 @@ const beltSegments=beltPoints.slice(1).map((end,i)=>{
   return segment;
 });
 const art={};
+const deathAtlases=Array.from({length:3},(_,index)=>{
+  const img=new Image();
+  img.src='./art/monster-deaths/atlas-'+(index+1)+'.webp';
+  return img;
+});
+function drawDeath(ctx,effect,age){
+  const enemy=ENEMIES[effect.type];
+  const match=/^monsters\/(\d+)-(\d+)$/.exec(enemy?.art??'');
+  if(!match||age<0||age>=1200)return;
+  const stage=Number(match[1]),slot=Number(match[2]);
+  if(stage<1||stage>15||slot<1||slot>5)return;
+  const atlas=deathAtlases[Math.floor((stage-1)/5)];
+  if(!atlas?.naturalWidth)return;
+  const {x,y}=project(effect),size=(enemy.size??36)*1.18;
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,(1200-age)/400);
+  ctx.drawImage(atlas,(slot-1)*128,((stage-1)%5)*128,128,128,x-size/2,y+5-size/2,size,size);
+  ctx.restore();
+}
 function sprite(ctx,type,x,y,size,alpha=1){
   if(!art[type]){
     art[type]=new Image();
@@ -396,6 +415,9 @@ export function createBoard(canvas){
     });
 
     drawAscensionFields(ctx,battle,project,hiddenActionCells,ms);
+    for(const effect of effects){
+      if(effect.kind==='death')drawDeath(ctx,effect,ms-effect.ms);
+    }
     for(const effect of effects){
       if(effect.kind==='steam-cloud')drawSteamCloud(ctx,project(effect),effect.radius*TILE,ms-effect.ms);
     }
