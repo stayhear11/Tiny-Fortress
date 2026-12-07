@@ -1,6 +1,7 @@
 // Coordinates are measured in tile widths from the top-left deployment cell.
 export const MAP_SIZE=4;
 export const BELT_EDGE_MARGIN=44;
+export const BELT_TURN_RADIUS=20;
 export const FIELD={width:576,height:464,tile:76,originX:136,originY:80};
 const OFFSCREEN_LEFT=(-FIELD.originX-32)/FIELD.tile;
 const SIDE_CLEARANCE=.62;
@@ -16,14 +17,28 @@ export const ROAD=[
   {x:LEFT_BELT,y:2.86},
   {x:OFFSCREEN_LEFT,y:2.86},
 ];
+let roadLength=0;
 const segments=ROAD.slice(1).map((to,i)=>{
   const from=ROAD[i];
-  return {from,to,length:Math.hypot(to.x-from.x,to.y-from.y)};
+  const length=Math.hypot(to.x-from.x,to.y-from.y);
+  const start=roadLength;
+  roadLength+=length;
+  return {from,to,length,start,end:roadLength};
 });
 export const FLOW_LINES=Object.fromEntries(Object.entries({north:2,east:3,south:4}).map(([id,segment])=>{
-  const start=segments.slice(0,segment).reduce((total,{length})=>total+length,0);
-  return [id,{segment,start,end:start+segments[segment].length}];
+  const {start,end}=segments[segment];
+  return [id,{segment,start,end}];
 }));
+
+export function beltZoneSpan({progress,radius,segment=roadPoint(progress).segment}) {
+  if(segment<1||segment>=segments.length-1)return null;
+  const turn=BELT_TURN_RADIUS/FIELD.tile;
+  const {start,end}=segments[segment];
+  if(progress<start+turn||progress>end-turn)return null;
+  const left=Math.max(start+turn,progress-radius);
+  const right=Math.min(end-turn,progress+radius);
+  return right>left?{left,right,segment}:null;
+}
 
 export const FLOW_DURATION=5;
 export const flowEntries=flow=>Array.isArray(flow)?flow:flow?[flow]:[];
@@ -64,7 +79,7 @@ export function moveOnBelt(progress,speed,dt,flow,rollbackMotion=0) {
   return progress;
 }
 
-export const ROAD_LENGTH=segments.reduce((sum,segment)=>sum+segment.length,0);
+export const ROAD_LENGTH=roadLength;
 export const ENTRY_PROTECTION_END=segments[0].length;
 export const EXIT_PROTECTION_START=ROAD_LENGTH-segments.at(-1).length;
 export const ENTRY_ARRIVAL_PROGRESS=ENTRY_PROTECTION_END-BELT_EDGE_MARGIN/FIELD.tile;

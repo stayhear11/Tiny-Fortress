@@ -56,7 +56,7 @@ export const TOWERS = {
   ...Object.fromEntries(RANKED_TYPES.map(key=>[key,rankedProfile(...key.split('-'))])),
 };
 const magicFusions={
-  water:{pair:['frost','flame'],names:['수류탑','수압 쇠뇌','수압포'],color:'#44dfff',description:'벨트에 물길을 남김',damage:10,cooldown:.90,radius:1.20},
+  water:{pair:['frost','flame'],names:['수류탑','수압 쇠뇌','수압포'],color:'#44dfff',description:'벨트에 물길을 남김 · 높은 단계에서 더 넓게 확산 · 회전부에서 소멸',damage:10,cooldown:.90,radius:1.20},
   steam:{pair:['flame','frost'],names:['증기 분사탑','증기 쇠뇌','증기포'],color:'#fff0cf',description:'조준 방향으로 계속 분사 · 표적 처치 후 천천히 방향 전환 · 주변 적에게 절반 피해',damage:15,cooldown:.93,radius:1.25,splash:.62},
   storm:{pair:['frost','lightning'],names:['뇌운탑','뇌운 쇠뇌','뇌격포'],color:'#9cb9ff',description:'뇌운을 모아 잠시 뒤 착탄 지점에 낙뢰',damage:19,cooldown:1.24,reach:1.44},
   plasma:{pair:['lightning','flame'],names:['플라즈마 아크탑','아크 쇠뇌','아크포'],color:'#ed8aff',description:'같은 적에게 연속 적중할수록 아크 피해 증가',damage:13,cooldown:.66,reach:1.38},

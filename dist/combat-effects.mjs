@@ -1,6 +1,6 @@
-import {roadPoint} from './map.mjs?v=0.16.4';
-import {FIELD} from './map.mjs?v=0.16.4';
-import {TOWERS} from './towers.mjs?v=0.16.4';
+import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.5';
+import {FIELD} from './map.mjs?v=0.16.5';
+import {TOWERS} from './towers.mjs?v=0.16.5';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -202,12 +202,15 @@ export function drawElementalImpact(ctx,effect,project,age){
 
 function drawBeltWater(ctx,patch,time,beltTime,project,roadPoint){
   const wet=Math.min(1,patch.remaining/.9);
-  const spread=patch.radius*(.74+.26*wet);
+  const span=beltZoneSpan(patch);
+  if(!span)return;
+  const middle=(span.left+span.right)/2;
+  const spread=(span.right-span.left)/2*(.74+.26*wet);
+  const angle=heading(project(roadPoint(span.left)),project(roadPoint(span.right)));
   const phase=beltTime*9;
   const pointAt=(along,across)=>{
-    const progress=patch.progress+spread*along;
+    const progress=Math.max(span.left,Math.min(span.right,middle+spread*along));
     const point=project(roadPoint(progress));
-    const angle=heading(project(roadPoint(progress-.07)),project(roadPoint(progress+.07)));
     return offset(point,-Math.sin(angle)*across,Math.cos(angle)*across);
   };
 
@@ -293,8 +296,38 @@ function drawBeltWater(ctx,patch,time,beltTime,project,roadPoint){
   ctx.restore();
 }
 
+function drawBeltReaction(ctx,zone,time,project,steam) {
+  const span=beltZoneSpan(zone);
+  if(!span)return;
+  const from=project(roadPoint(span.left)),to=project(roadPoint(span.right));
+  const length=Math.hypot(to.x-from.x,to.y-from.y);
+  const fade=Math.min(1,zone.remaining/.55);
+  ctx.save();
+  ctx.translate(from.x,from.y);
+  ctx.rotate(heading(from,to));
+  ctx.beginPath();
+  ctx.rect(0,-17,length,34);
+  ctx.clip();
+  const glow=ctx.createLinearGradient(0,-15,0,15);
+  glow.addColorStop(0,'transparent');
+  glow.addColorStop(.5,steam?'#c9f1ffbd':'#f76823c4');
+  glow.addColorStop(1,'transparent');
+  ctx.globalAlpha=fade;
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,-15,length,30);
+  const count=Math.max(1,Math.ceil(length/20));
+  for(let i=0;i<count;i++){
+    const point={x:(i+.5)*length/count,y:Math.sin(time*7+i)*4};
+    if(steam)steamPuff(ctx,point,20,.45,time*.35+i);
+    else sprite(ctx,FRAMES.embers,point,19+4*Math.cos(time*8+i),23,0,.68);
+  }
+  ctx.restore();
+}
+
 export function drawElementalZones(ctx,battle,project,roadPoint){
   for(const patch of battle.water)drawBeltWater(ctx,patch,battle.time,battle.beltTime,project,roadPoint);
+  for(const zone of battle.flameZones)drawBeltReaction(ctx,zone,battle.time,project,false);
+  for(const zone of battle.steamZones)drawBeltReaction(ctx,zone,battle.time,project,true);
   for(const storm of battle.storms){
     const growth=1-(storm.at-battle.time)/.45;
     const center=project(storm);

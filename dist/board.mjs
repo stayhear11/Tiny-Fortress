@@ -1,14 +1,14 @@
-import {enemySpritePath} from './missions.mjs?v=0.16.4';
-import {cardEffects} from './reward-cards.mjs?v=0.16.4';
-import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.4';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.4';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.4';
-import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.4';
+import {enemySpritePath} from './missions.mjs?v=0.16.5';
+import {cardEffects} from './reward-cards.mjs?v=0.16.5';
+import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.5';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.5';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.5';
+import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.5';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
 const SLAT_SPACING=14, BELT_CYCLE=SLAT_SPACING*4;
-const TREAD_WIDTH=28, TURN_RADIUS=20;
+const TREAD_WIDTH=28, TURN_RADIUS=BELT_TURN_RADIUS;
 const beltPoints=ROAD.map(project);
 const playableLeft=beltPoints[1].x-BELT_EDGE_MARGIN;
 const playableRight=beltPoints[3].x+BELT_EDGE_MARGIN;
@@ -413,6 +413,20 @@ export function createBoard(canvas){
         const {x,y}=project(towerPoint(cell));
         drawTower(ctx,BUILD_TOWER,x,y,TILE-11+BUILD_TOWER.tier*2,towerFacing(cell));
       }
+      ctx.restore();
+    }
+
+    for(const {element,from,to} of elementalLinks(state.board)){
+      if(hiddenActionCells.has(from)||hiddenActionCells.has(to))continue;
+      const a=project(towerPoint(from)),b=project(towerPoint(to));
+      ctx.save();
+      ctx.strokeStyle=element==='lightning'?'#bda6ffcf':'#fa7d46cc';
+      ctx.lineWidth=4;
+      ctx.setLineDash([4,5]);
+      ctx.beginPath();
+      ctx.moveTo(a.x,a.y);
+      ctx.lineTo(b.x,b.y);
+      ctx.stroke();
       ctx.restore();
     }
 
