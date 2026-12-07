@@ -1,6 +1,6 @@
-import {roadPoint} from './map.mjs?v=0.16.4';
-import {FIELD} from './map.mjs?v=0.16.4';
-import {TOWERS} from './towers.mjs?v=0.16.4';
+import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.5';
+import {FIELD} from './map.mjs?v=0.16.5';
+import {TOWERS} from './towers.mjs?v=0.16.5';
 
 const ATLAS_CELL=144;
 const FRAMES={
@@ -202,12 +202,15 @@ export function drawElementalImpact(ctx,effect,project,age){
 
 function drawBeltWater(ctx,patch,time,beltTime,project,roadPoint){
   const wet=Math.min(1,patch.remaining/.9);
-  const spread=patch.radius*(.74+.26*wet);
+  const span=beltZoneSpan(patch);
+  if(!span)return;
+  const middle=(span.left+span.right)/2;
+  const spread=(span.right-span.left)/2*(.74+.26*wet);
+  const angle=heading(project(roadPoint(span.left)),project(roadPoint(span.right)));
   const phase=beltTime*9;
   const pointAt=(along,across)=>{
-    const progress=patch.progress+spread*along;
+    const progress=Math.max(span.left,Math.min(span.right,middle+spread*along));
     const point=project(roadPoint(progress));
-    const angle=heading(project(roadPoint(progress-.07)),project(roadPoint(progress+.07)));
     return offset(point,-Math.sin(angle)*across,Math.cos(angle)*across);
   };
 
@@ -293,8 +296,41 @@ function drawBeltWater(ctx,patch,time,beltTime,project,roadPoint){
   ctx.restore();
 }
 
+function drawBeltReaction(ctx,zone,time,project,element) {
+  const span=beltZoneSpan(zone);
+  if(!span)return;
+  const from=project(roadPoint(span.left)),to=project(roadPoint(span.right));
+  const length=Math.hypot(to.x-from.x,to.y-from.y);
+  const fade=Math.min(1,zone.remaining/.55);
+  ctx.save();
+  ctx.translate(from.x,from.y);
+  ctx.rotate(heading(from,to));
+  ctx.beginPath();
+  ctx.rect(0,-17,length,34);
+  ctx.clip();
+  const glow=ctx.createLinearGradient(0,-15,0,15);
+  glow.addColorStop(0,'transparent');
+  const colors={steam:'#c9f1ffbd',flame:'#f76823c4',frost:'#75c9f5cd'};
+  glow.addColorStop(.5,colors[element]);
+  glow.addColorStop(1,'transparent');
+  ctx.globalAlpha=fade;
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,-15,length,30);
+  const count=Math.max(1,Math.ceil(length/20));
+  for(let i=0;i<count;i++){
+    const point={x:(i+.5)*length/count,y:Math.sin(time*7+i)*4};
+    if(element==='steam')steamPuff(ctx,point,20,.45,time*.35+i);
+    else if(element==='frost')sprite(ctx,FRAMES.ice,point,24,19,i*.7,.60);
+    else sprite(ctx,FRAMES.embers,point,19+4*Math.cos(time*8+i),23,0,.68);
+  }
+  ctx.restore();
+}
+
 export function drawElementalZones(ctx,battle,project,roadPoint){
   for(const patch of battle.water)drawBeltWater(ctx,patch,battle.time,battle.beltTime,project,roadPoint);
+  for(const zone of battle.iceZones)drawBeltReaction(ctx,zone,battle.time,project,'frost');
+  for(const zone of battle.flameZones)drawBeltReaction(ctx,zone,battle.time,project,'flame');
+  for(const zone of battle.steamZones)drawBeltReaction(ctx,zone,battle.time,project,'steam');
   for(const storm of battle.storms){
     const growth=1-(storm.at-battle.time)/.45;
     const center=project(storm);
@@ -580,7 +616,30 @@ export function drawAscensionFields(ctx,battle,project,hidden,ms){
   const from=project(hub.origin),to=project(target.origin);ctx.strokeStyle='#b8a6ff88';ctx.lineWidth=1.6;ctx.setLineDash([4,5]);ctx.lineDashOffset=-ms/90;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
  }
  ctx.setLineDash([]);
- for(const z of battle.ascensionZones??[]){const point=project(roadPoint(z.progress)),r=z.radius*FIELD.tile,color={cloud:'#a78aff',tsunami:'#59cfff',icefield:'#8ce7ff',lava:'#ff723c',mine:'#61d8d1'}[z.kind]??'#fff';ctx.globalAlpha=.85;const angle=ms/700,alpha=.55+.15*Math.sin(ms/180);if(z.kind==='cloud')drawStormCloud(ctx,offset(point,0,-22),r*2.4,r*1.1,alpha);else if(z.kind==='tsunami'||z.kind==='mine')fusionSprite(ctx,'water',point,r*2,r*1.3,angle,alpha);else sprite(ctx,z.kind==='icefield'?FRAMES.ice:FRAMES.embers,point,r*2,r*1.4,0,alpha);}
+ for(const zone of battle.ascensionZones??[]){
+  const point=project(roadPoint(zone.progress)),r=zone.radius*FIELD.tile;
+  const angle=ms/700,alpha=.55+.15*Math.sin(ms/180);
+  if(zone.kind==='cloud'){
+   drawStormCloud(ctx,offset(point,0,-22),r*2.4,r*1.1,alpha*.85);
+   continue;
+  }
+  const span=beltZoneSpan(zone);
+  if(!span)continue;
+  const from=project(roadPoint(span.left)),to=project(roadPoint(span.right));
+  const direction=heading(from,to);
+  const side={x:-14*Math.sin(direction),y:14*Math.cos(direction)};
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(from.x+side.x,from.y+side.y);
+  ctx.lineTo(to.x+side.x,to.y+side.y);
+  ctx.lineTo(to.x-side.x,to.y-side.y);
+  ctx.lineTo(from.x-side.x,from.y-side.y);
+  ctx.closePath();
+  ctx.clip();
+  if(zone.kind==='tsunami'||zone.kind==='mine')fusionSprite(ctx,'water',point,r*2,r*1.3,angle,alpha*.85);
+  else sprite(ctx,zone.kind==='icefield'?FRAMES.ice:FRAMES.embers,point,r*2,r*1.4,0,alpha*.85);
+  ctx.restore();
+ }
  ctx.restore();
 }
 
