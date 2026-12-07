@@ -1,10 +1,10 @@
-import {towerMotion} from './tower-redesign.mjs?v=0.16.8';
-import {enemySpritePath} from './missions.mjs?v=0.16.8';
-import {cardEffects} from './reward-cards.mjs?v=0.16.8';
-import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.8';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.8';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.8';
-import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.8';
+import {towerMotion} from './tower-redesign.mjs?v=0.16.9';
+import {enemySpritePath} from './missions.mjs?v=0.16.9';
+import {cardEffects} from './reward-cards.mjs?v=0.16.9';
+import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.9';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.9';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.9';
+import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.9';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -269,51 +269,38 @@ function drawShutdownLights(ctx,ms) {
   }
 }
 
-const networkStyles={
-  lightning:{color:'#c5b1ff',offset:27},
-  flame:{color:'#ffa060',offset:-28},
-  frost:{color:'#79dbff',offset:-20},
+const networkColors={
+  lightning:'#c5b1ff',
+  flame:'#ffa060',
+  frost:'#79dbff',
 };
 
 function drawElementalNetworks(ctx,board,hiddenCells){
   const links=elementalLinks(board).filter(({from,to})=>!hiddenCells.has(from)&&!hiddenCells.has(to));
   if(!links.length)return;
-  const tileElements=new Map();
-  const paths=[];
-  for(const {element,from,to} of links){
-    for(const cell of [from,to]){
-      if(!tileElements.has(cell))tileElements.set(cell,new Set());
-      tileElements.get(cell).add(element);
-    }
-    const a=project(towerPoint(from)),b=project(towerPoint(to));
-    const {color,offset}=networkStyles[element];
-    // Keep the cable near the edge so the tower body leaves it visible.
-    const points=a.y===b.y?
-      [{x:a.x+13,y:a.y+offset},{x:b.x-13,y:b.y+offset}]:
-      [{x:a.x+offset,y:a.y+13},{x:b.x+offset,y:b.y-13}];
-    paths.push({color,points});
-  }
-
+  const tiles=new Map();
+  const half=TILE/2-4;
   ctx.save();
-  ctx.lineCap='round';
+  ctx.lineCap='butt';
   ctx.lineJoin='round';
-  for(const [cell,elements] of tileElements){
-    const {x,y}=project(towerPoint(cell));
-    let inset=4;
-    for(const [element,{color}] of Object.entries(networkStyles)){
-      if(!elements.has(element))continue;
-      const half=TILE/2-inset;
-      ctx.lineWidth=2.5;
-      box(ctx,x-half,y-half,half*2,half*2,5,null,color);
-      inset+=4;
-    }
+  for(const {element,from,to} of links){
+    tiles.set(from,element);
+    tiles.set(to,element);
   }
-  for(const {color,points} of paths){
-    trace(ctx,points);
+  for(const [cell,element] of tiles){
+    const {x,y}=project(towerPoint(cell));
+    ctx.lineWidth=2.5;
+    box(ctx,x-half,y-half,half*2,half*2,5,null,networkColors[element]);
+  }
+  for(const {element,from,to} of links){
+    const a=project(towerPoint(from)),b=project(towerPoint(to));
+    const horizontal=a.y===b.y;
+    const dx=horizontal?half:0,dy=horizontal?0:half;
+    trace(ctx,[{x:a.x+dx,y:a.y+dy},{x:b.x-dx,y:b.y-dy}]);
     ctx.strokeStyle='#1d2421';
     ctx.lineWidth=6;
     ctx.stroke();
-    ctx.strokeStyle=color;
+    ctx.strokeStyle=networkColors[element];
     ctx.lineWidth=2.5;
     ctx.stroke();
   }
