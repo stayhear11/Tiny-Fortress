@@ -1,10 +1,10 @@
-import {towerMotion} from './tower-redesign.mjs?v=0.16.7';
-import {enemySpritePath} from './missions.mjs?v=0.16.7';
-import {cardEffects} from './reward-cards.mjs?v=0.16.7';
-import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.7';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.7';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.7';
-import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.7';
+import {towerMotion} from './tower-redesign.mjs?v=0.16.8';
+import {enemySpritePath} from './missions.mjs?v=0.16.8';
+import {cardEffects} from './reward-cards.mjs?v=0.16.8';
+import {TOWERS,ENEMIES,elementalLinks,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.8';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.8';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.8';
+import {BELT_EDGE_MARGIN,BELT_TURN_RADIUS,FIELD,FLOW_LINES,flowEntries,iceBeltRates,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.8';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
