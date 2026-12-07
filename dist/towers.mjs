@@ -1,8 +1,9 @@
-import {redesignNames} from './tower-redesign-data.mjs?v=0.16.15';
+import {redesignNames} from './tower-redesign-data.mjs?v=0.16.16';
 
 export const MAX_TIER=6;
 export const GRADE_FUSION_TIER=5;
 const MAX_FUSION_MATERIALS=8;
+const ASCENSION_MATERIALS=MAX_FUSION_MATERIALS*2;
 
 const element = (names, damageType, attribute, asset, combat) => ({
   names, damageType, attribute, assets:[asset], ...combat,
@@ -129,12 +130,15 @@ for(const [base,name,special,reach,cooldown,description] of [
  const p=TOWERS[base];
  TOWERS[ASCENSIONS[base]]={names:[name],special,baseType:base,artType:p.artType??base,properties:p.properties,damage:p.damage,cooldown,reach,color:p.color,damageType:p.damageType,attribute:p.attribute,description,resistance:p.resistance??[p.properties[0]],assets:p.assets};
 }
+const ascensionType=kinds=>ASCENSIONS[composition(kinds.slice(0,MAX_FUSION_MATERIALS),kinds.slice(MAX_FUSION_MATERIALS))];
+
 export function evolutionBlueprint(source,target){
- if(source?.tier!==5||target?.tier!==5)return null;
+ if(source?.tier!==GRADE_FUSION_TIER||target?.tier!==GRADE_FUSION_TIER)return null;
  const destination=materialKinds(target),incoming=materialKinds(source);
- if(destination.length!==8||incoming.length!==8)return null;
- const type=ASCENSIONS[composition(destination,incoming)];
- return type?{type,fusionKinds:[...destination,...incoming]}:null;
+ if(destination.length!==MAX_FUSION_MATERIALS||incoming.length!==MAX_FUSION_MATERIALS)return null;
+ const fusionKinds=[...destination,...incoming];
+ const type=ascensionType(fusionKinds);
+ return type?{type,fusionKinds}:null;
 }
 // Each pattern gives the firing sequence, the recharge after it, and its targeting preference.
 const burst=(label,shots,spacing,reload,priority)=>({label,shots,spacing,reload,priority});
@@ -274,18 +278,20 @@ export function fusionBlueprint(source,target) {
   if(source.tier===1)return {types:ELEMENT_TYPES};
   const destination=materialKinds(target), incoming=materialKinds(source);
   if(source.tier<GRADE_FUSION_TIER)return {types:[composition(destination,incoming)]};
+  const ascended=source.tier===MAX_TIER;
+  const limit=ascended?ASCENSION_MATERIALS:MAX_FUSION_MATERIALS;
   const fusionKinds=rankMaterials(destination,incoming)
-    .flatMap(({type,count})=>Array(count).fill(type)).slice(0,MAX_FUSION_MATERIALS);
-  return {types:[composition(fusionKinds,[])],fusionKinds};
+    .flatMap(({type,count})=>Array(count).fill(type)).slice(0,limit);
+  return {types:[ascended?ascensionType(fusionKinds):composition(fusionKinds,[])],fusionKinds};
 }
 
 export function restoreTower(tower) {
   if(!tower||!Number.isInteger(tower.tier)||tower.tier<1||tower.tier>MAX_TIER||
     !Object.hasOwn(TOWERS,tower.type))return null;
-  if(tower.tier===6){
+  if(tower.tier===MAX_TIER){
     const kinds=tower.fusionKinds;
-    if(!Array.isArray(kinds)||kinds.length!==16||!kinds.every(k=>ELEMENT_TYPES.includes(k)))return null;
-    const type=ASCENSIONS[composition(kinds.slice(0,8),kinds.slice(8))];
+    if(!Array.isArray(kinds)||kinds.length!==ASCENSION_MATERIALS||!kinds.every(k=>ELEMENT_TYPES.includes(k)))return null;
+    const type=ascensionType(kinds);
     if(!type)return null;
     const {weights,materials,legacyKinds,...saved}=tower;
     return {...saved,type,fusionKinds:kinds};

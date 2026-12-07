@@ -1,11 +1,11 @@
-import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.15';
-import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.15';
-import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.15';
-import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.15';
-export {ENEMIES} from './stages.mjs?v=0.16.15';
+import {activeMission,missionById,missionStageActive,missionStatus,restoreMissionClears} from './missions.mjs?v=0.16.16';
+import {CARDS,TEMPORARY,cardEffects,expireCards,promoteTargets,rate,remaining,stageOffer,useCard} from './reward-cards.mjs?v=0.16.16';
+import {MAP_SIZE,beltZoneSpan,iceBeltRates,FLOW_LINES,FLOW_DURATION,flowEntries,restoreFlow,moveOnBelt,ROAD_LENGTH,ENTRY_ARRIVAL_PROGRESS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,isAttackableProgress,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.16';
+import {BOSS_WARNING_SECONDS,CAMPAIGN,CLOSE_SPAWN_INTERVAL,ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,STAGE_WAVES} from './stages.mjs?v=0.16.16';
+export {ENEMIES} from './stages.mjs?v=0.16.16';
 
-import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,fireFrostReaction,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.15';
-export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.15';
+import {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,materialKinds,fireFrostReaction,migratedType,restoreTower,title,towerPattern} from './towers.mjs?v=0.16.16';
+export {MAX_TIER,GRADE_FUSION_TIER,TOWERS,ELEMENT_TYPES,fusionBlueprint,evolutionBlueprint,towerWeights,title,towerPattern} from './towers.mjs?v=0.16.16';
 
 export const ARROW_PRICE=100;
 export const MAX_BUILD_TIER=GRADE_FUSION_TIER;
@@ -275,8 +275,10 @@ export function restoreGame(saved) {
 }
 
 export function canFuse(a,b) {
-  return Boolean(a&&b&&a.tier===b.tier&&a.tier>=1&&a.tier<=GRADE_FUSION_TIER);
+  return Boolean(a&&b&&a.tier===b.tier&&a.tier>=1&&a.tier<=MAX_TIER);
 }
+
+export const fusionTier=tier=>tier>=GRADE_FUSION_TIER?tier:tier+1;
 
 export function fuseTowers(board,source,target,{roll=0,typeRoll=0,evolve=false}={}) {
   if(!Number.isInteger(source)||!Number.isInteger(target)||source===target) return null;
@@ -284,10 +286,10 @@ export function fuseTowers(board,source,target,{roll=0,typeRoll=0,evolve=false}=
   if(!canFuse(tower,occupied)) return null;
   const evolution=evolve?evolutionBlueprint(tower,occupied):null;
   if(evolve&&!evolution)return null;
-  const upgradeOnly=tower.tier===GRADE_FUSION_TIER&&!evolve;
+  const upgradeOnly=tower.tier>=GRADE_FUSION_TIER&&!evolve;
   const rarity=rollFusionGrade(tower.rarity,occupied.rarity,roll,upgradeOnly||evolve);
   const {types,fusionKinds}=evolution?{types:[evolution.type],fusionKinds:evolution.fusionKinds}:fusionBlueprint(tower,occupied);
-  const fused={type:types[Math.floor(typeRoll*types.length)],tier:evolve?MAX_TIER:Math.min(tower.tier+1,GRADE_FUSION_TIER),rarity};
+  const fused={type:types[Math.floor(typeRoll*types.length)],tier:evolve?MAX_TIER:fusionTier(tower.tier),rarity};
   if(upgradeOnly||evolve)fused.fusionKinds=fusionKinds;
   else fused.materials=[occupied,tower];
   if(tower.invested!==undefined||occupied.invested!==undefined){

@@ -1,4 +1,4 @@
-import {redesignFrames,redesignEffects,redesignAttacks} from './tower-redesign-data.mjs?v=0.16.15';
+import {redesignFrames,redesignEffects,redesignAttacks} from './tower-redesign-data.mjs?v=0.16.16';
 
 const size=160;
 const images=new Map();
