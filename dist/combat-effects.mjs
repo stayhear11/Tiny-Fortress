@@ -616,7 +616,30 @@ export function drawAscensionFields(ctx,battle,project,hidden,ms){
   const from=project(hub.origin),to=project(target.origin);ctx.strokeStyle='#b8a6ff88';ctx.lineWidth=1.6;ctx.setLineDash([4,5]);ctx.lineDashOffset=-ms/90;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
  }
  ctx.setLineDash([]);
- for(const z of battle.ascensionZones??[]){const point=project(roadPoint(z.progress)),r=z.radius*FIELD.tile,color={cloud:'#a78aff',tsunami:'#59cfff',icefield:'#8ce7ff',lava:'#ff723c',mine:'#61d8d1'}[z.kind]??'#fff';ctx.globalAlpha=.85;const angle=ms/700,alpha=.55+.15*Math.sin(ms/180);if(z.kind==='cloud')drawStormCloud(ctx,offset(point,0,-22),r*2.4,r*1.1,alpha);else if(z.kind==='tsunami'||z.kind==='mine')fusionSprite(ctx,'water',point,r*2,r*1.3,angle,alpha);else sprite(ctx,z.kind==='icefield'?FRAMES.ice:FRAMES.embers,point,r*2,r*1.4,0,alpha);}
+ for(const zone of battle.ascensionZones??[]){
+  const point=project(roadPoint(zone.progress)),r=zone.radius*FIELD.tile;
+  const angle=ms/700,alpha=.55+.15*Math.sin(ms/180);
+  if(zone.kind==='cloud'){
+   drawStormCloud(ctx,offset(point,0,-22),r*2.4,r*1.1,alpha*.85);
+   continue;
+  }
+  const span=beltZoneSpan(zone);
+  if(!span)continue;
+  const from=project(roadPoint(span.left)),to=project(roadPoint(span.right));
+  const direction=heading(from,to);
+  const side={x:-14*Math.sin(direction),y:14*Math.cos(direction)};
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(from.x+side.x,from.y+side.y);
+  ctx.lineTo(to.x+side.x,to.y+side.y);
+  ctx.lineTo(to.x-side.x,to.y-side.y);
+  ctx.lineTo(from.x-side.x,from.y-side.y);
+  ctx.closePath();
+  ctx.clip();
+  if(zone.kind==='tsunami'||zone.kind==='mine')fusionSprite(ctx,'water',point,r*2,r*1.3,angle,alpha*.85);
+  else sprite(ctx,zone.kind==='icefield'?FRAMES.ice:FRAMES.embers,point,r*2,r*1.4,0,alpha*.85);
+  ctx.restore();
+ }
  ctx.restore();
 }
 

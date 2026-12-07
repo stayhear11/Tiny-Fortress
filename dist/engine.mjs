@@ -581,7 +581,7 @@ function advanceElementalZones(battle,dt,movement,reverseMotion,attackable,rollb
   battle.iceZones=drift(battle.iceZones).filter(stillActive);
   battle.flameZones=drift(battle.flameZones);
   damageInBeltZones(battle,battle.steamZones,['frost','flame'],attackable,dt);
-  battle.steamZones=battle.steamZones.filter(zone=>(zone.remaining-=dt)>0);
+  battle.steamZones=battle.steamZones.filter(zone=>stillActive(zone)&&beltZoneSpan(zone));
   resolveSteam(battle);
   damageInBeltZones(battle,battle.flameZones,['flame'],attackable,dt);
   battle.flameZones=battle.flameZones.filter(zone=>(zone.remaining-=dt)>0);
@@ -847,7 +847,13 @@ function ascLine(tower,target,live,length,width=.3){
 }
 function ascMove(u,delta,time){if(ascBoss(u)){if((u.ascMoveReady??0)>time)return;u.ascMoveReady=time+1.5;}u.progress=Math.max(ENTRY_PROTECTION_END+1e-6,Math.min(EXIT_PROTECTION_START-1e-6,u.progress+delta));Object.assign(u,roadPoint(u.progress));}
 function ascZone(battle,tower,target,kind,damage,duration,interval,radius,extra={}){
- battle.ascensionZones.push({kind,tower:ascSnapshot(tower),progress:target.progress,targetId:target.id,damage,until:battle.time+duration,next:battle.time+interval,interval,radius,hitIds:[],...extra});
+ const zone={kind,tower:ascSnapshot(tower),progress:target.progress,targetId:target.id,damage,until:battle.time+duration,next:battle.time+interval,interval,radius,hitIds:[],...extra};
+ if(kind!=='cloud'){
+  const span=beltZoneSpan(zone);
+  if(!span)return;
+  zone.segment=span.segment;
+ }
+ battle.ascensionZones.push(zone);
 }
 function advanceAscensionZones(battle,attackable,dt){
  const keep=[];
@@ -857,9 +863,21 @@ function advanceAscensionZones(battle,attackable,dt){
   if(z.kind==='cloud'){
    const u=attackable.find(u=>u.id===z.targetId&&u.hp>0)??attackable.filter(u=>u.hp>0).sort((a,b)=>Math.abs(a.progress-z.progress)-Math.abs(b.progress-z.progress))[0];
    if(u){z.targetId=u.id;z.progress=u.progress;}
-  }else if(z.kind==='tsunami')z.progress+=dt*2.8;
+  }
+  let span;
+  if(z.kind!=='cloud'){
+   span=beltZoneSpan(z);
+   if(!span)continue;
+   z.segment=span.segment;
+   if(z.kind==='tsunami'){
+    z.progress+=dt*2.8;
+    span=beltZoneSpan(z);
+    if(!span)continue;
+   }
+  }
   if(!isAttackableProgress(z.progress))continue;
-  const point=roadPoint(z.progress),near=attackable.filter(u=>u.hp>0&&Math.abs(u.progress-z.progress)<=z.radius);
+  const point=roadPoint(z.progress),near=attackable.filter(u=>u.hp>0&&
+    (span?isInSpan(u,span):Math.abs(u.progress-z.progress)<=z.radius));
   if(z.kind==='mine'){
    if(near.length){for(const u of near)ascensionHit(battle,z.tower,p,u,z.damage,.5);ascWater(battle,z.progress);ascensionEffect(battle,z.tower,p,point,near,{zone:z.kind});continue;}
   }else if(z.next<=battle.time){

@@ -30,8 +30,10 @@ export const FLOW_LINES=Object.fromEntries(Object.entries({north:2,east:3,south:
   return [id,{segment,start,end}];
 }));
 
+const zoneSegments=new Set(Object.values(FLOW_LINES).map(({segment})=>segment));
+
 function straightBeltSpan(segment) {
-  if(segment<1||segment>=segments.length-1)return null;
+  if(!zoneSegments.has(segment))return null;
   const turn=BELT_TURN_RADIUS/FIELD.tile;
   const {start,end}=segments[segment];
   return {left:start+turn,right:end-turn,segment};
@@ -60,10 +62,8 @@ export function iceBeltRates(zones) {
     lastRight=Math.max(lastRight,span.right);
     const {left,right}=straightBeltSpan(segment);
     const coverage=covered/(right-left);
-    if(coverage+1e-9>=.5){
-      const steps=Math.min(5,Math.floor((coverage-.5+1e-9)/.1));
-      rates[segment]=1-(20+5*steps)/100;
-    }
+    const tenths=Math.min(10,Math.floor((coverage+1e-9)*10));
+    if(tenths>=3)rates[segment]=(105-5*tenths)/100;
   }
   return rates;
 }

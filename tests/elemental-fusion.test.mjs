@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fuseTowers,newGame,startBattle,step,streamEndpoint,syncBattleTowers,towerStats} from '../dist/engine.mjs';
-import {BELT_TURN_RADIUS,ENTRY_PROTECTION_END,FIELD,FLOW_LINES,beltZoneSpan,iceBeltRates,moveOnBelt,roadPoint} from '../dist/map.mjs';
+import {BELT_TURN_RADIUS,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,FIELD,FLOW_LINES,beltZoneSpan,iceBeltRates,moveOnBelt,roadPoint} from '../dist/map.mjs';
 import {restoreBattle,snapshotBattle} from '../dist/battle-session.mjs';
 import {stageRoster} from '../dist/stages.mjs';
 
-function encounter(types,offsets){
+function encounter(types,offsets,start=ENTRY_PROTECTION_END){
   const state=newGame();
   for(const [slot,type] of types.entries())state.board[slot*4]={
     type,tier:type.includes('-')?3:2,rarity:1,
   };
   const battle=startBattle(state,{columns:[[]]});
   battle.enemies=offsets.map(offset=>{
-    const progress=ENTRY_PROTECTION_END+offset;
+    const progress=start+offset;
     return {type:stageRoster(0)[0],progress,...roadPoint(progress),hp:300,maxHp:300,slowed:0,burning:0};
   });
   return battle;
@@ -23,11 +23,9 @@ function aim(tower,enemy){
 
 for(const [type,reaction] of [['lightning','conduct'],['frost','freeze'],['flame','steam']]){
   test('moving water reacts with '+type+' and leaves dry enemies outside its effect',()=>{
-    const battle=encounter([type],[.72,.29,.02]);
-    const [target,wet,dry]=battle.enemies;
+    const battle=encounter([type],[.72,.29,.02],FLOW_LINES.north.start);
+    const [target,wet]=battle.enemies;
     battle.water=[{progress:target.progress-.23,radius:.27,remaining:2}];
-    // The steam reaction reaches slightly past the edge of the wet segment.
-    if(reaction==='steam')dry.progress=ENTRY_PROTECTION_END-.1;
     aim(battle.towers[0],target);
     step(battle,0);
     const event=battle.events.find(event=>event.kind==='elemental');
@@ -412,7 +410,7 @@ test('linked flames leave damaging ground, and the overlap with water becomes co
   const state=newGame();
   state.board[0]=basicTower('flame');
   state.board[1]=basicTower('flame');
-  const battle=encounter([], [1.08,.75,.31]);
+  const battle=encounter([], [1.08,.75,.31],FLOW_LINES.north.start);
   battle.shutdown=4;
   syncBattleTowers(battle,state.board);
   const [lead,wet,dry]=battle.enemies;
@@ -429,7 +427,10 @@ test('linked flames leave damaging ground, and the overlap with water becomes co
   assert.equal(battle.water.length,0);
   assert.equal(battle.steamZones.length,1);
   assert.equal(battle.flameZones.length,2);
-  assert.deepEqual(beltZoneSpan(battle.steamZones[0]),beltZoneSpan({progress:wet.progress,radius:.15}));
+  const steamSpan=beltZoneSpan(battle.steamZones[0]);
+  assert.equal(steamSpan.segment,FLOW_LINES.north.segment);
+  assert.ok(Math.abs(steamSpan.left-(wet.progress-.15))<1e-9);
+  assert.ok(Math.abs(steamSpan.right-(wet.progress+.15))<1e-9);
 
   const resumed=restoreBattle(state,{columns:[[]]},JSON.parse(JSON.stringify(snapshotBattle(battle))));
   assert.deepEqual(resumed.flameZones,battle.flameZones);
@@ -459,7 +460,7 @@ test('only immediate flame neighbors raise zone duration and damage',()=>{
   for(const [cells,neighbors] of [[[0,5],0],[[0,1,2],1],[[0,1,4,5],2]]){
     const state=newGame();
     for(const cell of cells)state.board[cell]=basicTower('flame');
-    const battle=encounter([], [.80]);
+    const battle=encounter([], [.80],FLOW_LINES.north.start);
     syncBattleTowers(battle,state.board);
     const [tower,...others]=battle.towers;
     for(const other of others)other.cooldown=99;
@@ -492,7 +493,7 @@ test('frost attacks create ice using only immediately adjacent frost towers',()=
   for(const [cells,neighbors] of [[[0,5],0],[[0,1,2],1],[[0,1,4,5],2],[[1,4,5,6,9],4]]){
     const state=newGame();
     for(const cell of cells)state.board[cell]=basicTower('frost');
-    const battle=encounter([], [.80]);
+    const battle=encounter([], [.80],FLOW_LINES.north.start);
     const firingCell=neighbors===4?5:0;
     syncBattleTowers(battle,state.board);
     const tower=battle.towers.find(unit=>unit.cell===firingCell);
@@ -523,7 +524,7 @@ test('ice reduces belt speed at every coverage threshold and counts overlapping 
   const patch=(from,to)=>({
     progress:start+turn+span*(from+to)/2,radius:span*(to-from)/2,remaining:1.5,segment,
   });
-  for(const [coverage,expected] of [[.49,1],[.50,.80],[.59,.80],[.60,.75],[.70,.70],[.80,.65],[.90,.60],[.99,.60],[1,.55]]){
+  for(const [coverage,expected] of [[.29,1],[.30,.90],[.39,.90],[.40,.85],[.49,.85],[.50,.80],[.59,.80],[.60,.75],[.70,.70],[.80,.65],[.90,.60],[.99,.60],[1,.55]]){
     const rates=iceBeltRates([patch(0,coverage),patch(0,coverage)]);
     assert.equal(rates[segment]??1,expected);
     assert.equal(rates[FLOW_LINES.east.segment],undefined);
@@ -563,4 +564,48 @@ test('ice slows its own belt in both directions, drifts, and survives saving',()
   assert.ok(Math.abs(forward-(end+.2))<1e-9);
   assert.ok(Math.abs(backwards-(start-.2))<1e-9);
   assert.ok(Math.abs(moveOnBelt(ice.progress,2,.1,{line:'north',remaining:1},0,rates)-(ice.progress-.11))<1e-9);
+});
+
+test('ground effects can only be created on the north, east and south belts',()=>{
+  const cases=[
+    [ENTRY_PROTECTION_END+.8,false],
+    ...Object.values(FLOW_LINES).map(({start,end})=>[(start+end)/2,true]),
+    [EXIT_PROTECTION_START-.8,false],
+  ];
+  for(const [progress,allowed] of cases){
+    const point=roadPoint(progress);
+    for(const [type,tier,field] of [
+      ['frost',2,'iceZones'],['flame',2,'flameZones'],['frost-flame',3,'water'],
+      ['ascension-lava',6,'ascensionZones'],
+    ]){
+      const state=newGame();
+      state.board[0]={type,tier,rarity:1};
+      state.board[1]=basicTower(type==='frost'?'frost':'flame');
+      const battle=encounter([], [progress],0);
+      syncBattleTowers(battle,state.board);
+      battle.towers[1].cooldown=99;
+      const tower=battle.towers[0];
+      tower.origin={x:point.x+.5,y:point.y};
+      aim(tower,battle.enemies[0]);
+      step(battle,0);
+      assert.equal(battle[field].length,allowed?1:0,type);
+      assert.ok(battle.enemies[0].hp<300,type);
+    }
+  }
+});
+
+test('resuming a battle removes every ground zone outside the three combat belts',()=>{
+  const state=newGame(),plan={columns:[[]]};
+  const battle=startBattle(state,plan);
+  const valid={progress:FLOW_LINES.north.start+1,remaining:2,radius:.5,dps:4};
+  const outside={...valid,progress:ENTRY_PROTECTION_END+.8};
+  for(const field of ['water','iceZones','flameZones','steamZones'])battle[field]=[valid,outside];
+  battle.ascensionZones=[
+    {...valid,kind:'lava'},
+    {...outside,kind:'icefield'},
+    {...outside,kind:'cloud'},
+  ];
+  const resumed=restoreBattle(state,plan,JSON.parse(JSON.stringify(snapshotBattle(battle))));
+  for(const field of ['water','iceZones','flameZones','steamZones'])assert.deepEqual(resumed[field],[valid]);
+  assert.deepEqual(resumed.ascensionZones.map(zone=>zone.kind),['lava','cloud']);
 });

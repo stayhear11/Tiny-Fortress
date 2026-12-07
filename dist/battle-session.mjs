@@ -1,4 +1,4 @@
-import {restoreFlow} from './map.mjs?v=0.16.5';
+import {beltZoneSpan,restoreFlow} from './map.mjs?v=0.16.5';
 import {enemyHealth,startBattle,startMissionBattle,towerPattern,restoreRollback} from './engine.mjs?v=0.16.5';
 import {ENEMIES,ENEMY_SPAWN_INTERVAL,STAGE_SIZE,stageRoster} from './stages.mjs?v=0.16.5';
 
@@ -76,7 +76,7 @@ export function restoreBattle(state,plan,snapshot) {
       tower.cooldown=Math.max(0,pattern.cycle-elapsed);
     }
   }
-  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:snapshot.water??[],iceZones:snapshot.iceZones??[],flameZones:snapshot.flameZones??[],steamZones:snapshot.steamZones??[],storms:snapshot.storms??[],ascensionWaves:snapshot.ascensionWaves??[],ascensionZones:snapshot.ascensionZones??[],bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,rollback:restoreRollback(snapshot.rollback),rollbackBeltTime:Number.isFinite(snapshot.rollbackBeltTime)?Math.max(0,snapshot.rollbackBeltTime):0,
+  return {...battle,hp,time,done:snapshot.done===true,failure:snapshot.failure??null,queue,enemies,water:(snapshot.water??[]).filter(beltZoneSpan),iceZones:(snapshot.iceZones??[]).filter(beltZoneSpan),flameZones:(snapshot.flameZones??[]).filter(beltZoneSpan),steamZones:(snapshot.steamZones??[]).filter(beltZoneSpan),storms:snapshot.storms??[],ascensionWaves:snapshot.ascensionWaves??[],ascensionZones:(snapshot.ascensionZones??[]).filter(zone=>zone.kind==='cloud'||beltZoneSpan(zone)),bossPhase,flow:activeFlow,beltTime,entryTime,shutdown,rollback:restoreRollback(snapshot.rollback),rollbackBeltTime:Number.isFinite(snapshot.rollbackBeltTime)?Math.max(0,snapshot.rollbackBeltTime):0,
     nextEnemyId:snapshot.nextEnemyId??Math.max(0,...enemies.map(unit=>(unit.id??-1)+1)),
     cardUses:snapshot.cardUses??battle.cardUses,cardKills:snapshot.cardKills??battle.cardKills};
 }
