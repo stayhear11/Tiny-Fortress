@@ -1,9 +1,9 @@
-import {enemySpritePath} from './missions.mjs?v=0.16.2';
-import {cardEffects} from './reward-cards.mjs?v=0.16.2';
-import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.2';
-import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.2';
-import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.2';
-import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.2';
+import {enemySpritePath} from './missions.mjs?v=0.16.3';
+import {cardEffects} from './reward-cards.mjs?v=0.16.3';
+import {TOWERS,ENEMIES,inRange,streamEndpoint,towerPattern,towerStats,BUILD_TOWER,buildTier,frostStacksAt} from './engine.mjs?v=0.16.3';
+import {drawTower,towerIdleAppearance,towerRecoil,towerShotOrigin,towerShotOrigins} from './tower-art.mjs?v=0.16.3';
+import {drawAscensionFields,drawShot,drawStatuses,drawElementalImpact,drawElementalZones,drawSustainedAttack,drawPlasmaDischarge,drawSteamCloud,drawTowerIdle} from './combat-effects.mjs?v=0.16.3';
+import {BELT_EDGE_MARGIN,FIELD,FLOW_LINES,flowEntries,MAP_SIZE,ROAD,ENTRY_PROTECTION_END,EXIT_PROTECTION_START,distance,roadPoint,towerFacing,towerPoint} from './map.mjs?v=0.16.3';
 
 const {width:WIDTH,height:HEIGHT,tile:TILE,originX:ORIGIN_X,originY:ORIGIN_Y}=FIELD;
 const project=({x,y})=>({x:ORIGIN_X+x*TILE,y:ORIGIN_Y+y*TILE});
@@ -30,8 +30,25 @@ const deathAtlases=Array.from({length:3},(_,index)=>{
   img.src='./art/monster-deaths/atlas-'+(index+1)+'.webp';
   return img;
 });
+const missionDeathArt=Array.from({length:8},(_,index)=>{
+  const img=new Image();
+  img.src='./art/mission-deaths/'+(index+1)+'.webp';
+  return img;
+});
 function drawDeath(ctx,effect,age){
   const enemy=ENEMIES[effect.type];
+  const mission=/^mission-([1-8])$/.exec(effect.type);
+  if(mission){
+    if(age<0||age>=1200||!enemy)return;
+    const image=missionDeathArt[Number(mission[1])-1];
+    if(!image?.naturalWidth)return;
+    const {x,y}=project(effect),size=(enemy.size??36)*1.18;
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,(1200-age)/400);
+    ctx.drawImage(image,x-size/2,y+5-size/2,size,size);
+    ctx.restore();
+    return;
+  }
   const match=/^monsters\/(\d+)-(\d+)$/.exec(enemy?.art??'');
   if(!match||age<0||age>=1200)return;
   const stage=Number(match[1]),slot=Number(match[2]);

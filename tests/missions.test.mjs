@@ -66,6 +66,8 @@ test('a mission between waves restores its boss and blocks another mission until
     assert.equal(step(battle,0),mission.gold);
     assert.equal(battle.events[0].mission,mission.id);
     assert.equal(battle.events[0].boss,undefined);
+    assert.equal(battle.events.filter(event=>event.kind==='death').length,1);
+    assert.equal(battle.events.find(event=>event.kind==='death').type,mission.id);
     const finished=finishMissionBattle({...state,gold:state.gold+mission.gold},battle);
     assert.equal(finished.wave,state.wave);
     assert.equal(finished.gold,state.gold+mission.gold);
