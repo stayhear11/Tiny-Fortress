@@ -1,7 +1,7 @@
-importScripts('./version.js?v=0.16.13');
+importScripts('./version.js?v=0.16.14');
 
-importScripts('./tier-six-art-cache.js?v=0.16.13');
-importScripts('./tower-redesign-cache.js?v=0.16.13');
+importScripts('./tier-six-art-cache.js?v=0.16.14');
+importScripts('./tower-redesign-cache.js?v=0.16.14');
 const CACHE_PREFIX='one-tile-fortress-';
 const CACHE=CACHE_PREFIX+GAME_VERSION;
 const CATALOGS=['./towers','./monsters','./cards'];

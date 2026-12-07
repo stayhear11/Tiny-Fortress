@@ -1,7 +1,7 @@
-import {drawRedesignShot,drawRedesignEffect} from './tower-redesign.mjs?v=0.16.13';
-import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.13';
-import {FIELD} from './map.mjs?v=0.16.13';
-import {TOWERS} from './towers.mjs?v=0.16.13';
+import {drawRedesignShot,drawRedesignEffect} from './tower-redesign.mjs?v=0.16.14';
+import {beltZoneSpan,roadPoint} from './map.mjs?v=0.16.14';
+import {FIELD} from './map.mjs?v=0.16.14';
+import {TOWERS} from './towers.mjs?v=0.16.14';
 
 const ATLAS_CELL=144;
 const FRAMES={
