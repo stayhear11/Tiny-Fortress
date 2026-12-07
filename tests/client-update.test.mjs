@@ -71,3 +71,13 @@ test('the foreground page installs updates and reloads only after a safe success
   assert.equal(apply(),false);
   assert.equal(reloads,1);
 });
+
+test('the tower catalog uses the current PWA version for its script and styles',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const read=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8');
+  const [,version]=read('version.js').match(/GAME_VERSION\s*=\s*'([^']+)'/);
+  const html=read('towers.html');
+  for(const asset of ['catalog.mjs','catalog.css','tower-art.css','art/icon-192.png']){
+    assert(html.includes('./'+asset+'?v='+version),asset);
+  }
+});
