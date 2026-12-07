@@ -167,6 +167,21 @@ const growth = tower => tower.tier-1+.35*(tower.rarity-1);
 
 const TOWER_RANGE_MULTIPLIER = {3:1.10,4:1.15,5:1.20};
 
+function weaponZoneRadius(tower,elementalRadius,bowRadius) {
+  const [primary]=TOWERS[tower.type].properties??[tower.type];
+  if(primary==='bow')return bowRadius;
+  if(primary==='cannon')return 2*bowRadius;
+  return elementalRadius;
+}
+
+function waterZoneRadius(tower) {
+  const {reaction,special}=TOWERS[tower.type];
+  if(special==='tsunami')return 1.15;
+  if(reaction!=='water'&&special!=='hydro'&&special!=='mine')return 0;
+  const levels=(tower.tier??MAX_TIER)-3;
+  return weaponZoneRadius(tower,.30+.30*levels,.30+.15*levels);
+}
+
 export function towerStats(tower,effects={}) {
   const {damage,cooldown,radius,reach,chain,frost,splash,reaction}=TOWERS[tower.type];
   const extra=growth(tower);
@@ -187,7 +202,7 @@ export function towerStats(tower,effects={}) {
     areaRadius:pattern?.radius??(radius?range:0),
     splashRadius:pattern?.radius?0:blast*AREA_RADIUS_MULTIPLIER*rate(effects.splash),
     stormRadius:reaction==='storm'?(.64+(tower.tier-3)*.12)*AREA_RADIUS_MULTIPLIER:0,
-    waterRadius:reaction==='water'?.30+(tower.tier-3)*.30:0};
+    waterRadius:waterZoneRadius(tower)};
 }
 
 export function mergeRoll(seed, count) {
@@ -375,8 +390,8 @@ export function syncBattleTowers(battle,board) {
 }
 
 function networkElements(tower) {
-  const {properties,reaction:ownReaction,resistance,baseType}=TOWERS[tower.type];
-  const reaction=ownReaction??TOWERS[baseType]?.reaction;
+  const profile=TOWERS[tower.type];
+  const {properties,reaction,resistance}=TOWERS[profile.baseType]??profile;
   if(reaction==='water'||reaction==='steam')return [];
   return resistance??properties??[tower.type];
 }
@@ -661,7 +676,8 @@ function reactWithWater(battle,enemy,attackable,elements,damage){
 function placeNetworkIce(battle,tower,target,networks) {
   const neighbors=networks.frost.get(tower.cell);
   if(!neighbors)return;
-  const radius=.5+.2*(neighbors-1);
+  const extra=neighbors-1;
+  const radius=weaponZoneRadius(tower,.5+.2*extra,.36+.10*extra);
   const span=beltZoneSpan({progress:target.progress,radius});
   if(!span)return;
   battle.iceZones.push({progress:target.progress,radius,remaining:1.5+.5*(neighbors-1),segment:span.segment});
@@ -670,7 +686,7 @@ function placeNetworkIce(battle,tower,target,networks) {
 function placeNetworkFlame(battle,tower,target,damage,networks) {
   const neighbors=networks.flame.get(tower.cell);
   if(!neighbors)return;
-  const radius=.5;
+  const radius=weaponZoneRadius(tower,.5,.36);
   const span=beltZoneSpan({progress:target.progress,radius});
   if(!span)return;
   const remaining=1.5+.5*(neighbors-1);
@@ -838,8 +854,8 @@ function genesisSupport(battle,source,target,attackable,blockedCells){
 const ascBoss=u=>ENEMIES[u.type].role==='boss';
 const ascSnapshot=t=>({cell:t.cell,type:t.type,rarity:t.rarity,aim:t.aim??0,placement:t.placement});
 const ascNearby=(live,center,radius)=>live.filter(u=>u.hp>0&&distance(u,center)<=radius&&isAttackableProgress(u.progress));
-function ascWater(battle,progress,radius=1.05,remaining=3){
-  placeWater(battle,progress,radius,remaining,true);
+function ascWater(battle,tower,progress,remaining=3){
+  placeWater(battle,progress,waterZoneRadius(tower),remaining,true);
 }
 function ascLine(tower,target,live,length,width=.3){
  const dx=target.x-tower.origin.x,dy=target.y-tower.origin.y,l=Math.hypot(dx,dy)||1;
@@ -879,12 +895,12 @@ function advanceAscensionZones(battle,attackable,dt){
   const point=roadPoint(z.progress),near=attackable.filter(u=>u.hp>0&&
     (span?isInSpan(u,span):Math.abs(u.progress-z.progress)<=z.radius));
   if(z.kind==='mine'){
-   if(near.length){for(const u of near)ascensionHit(battle,z.tower,p,u,z.damage,.5);ascWater(battle,z.progress);ascensionEffect(battle,z.tower,p,point,near,{zone:z.kind});continue;}
+   if(near.length){for(const u of near)ascensionHit(battle,z.tower,p,u,z.damage,.5);ascWater(battle,z.tower,z.progress);ascensionEffect(battle,z.tower,p,point,near,{zone:z.kind});continue;}
   }else if(z.next<=battle.time){
    z.next+=z.interval;
    const hits=z.kind==='tsunami'?near.filter(u=>!z.hitIds.includes(u.id)):near;
    for(const u of hits){ascensionHit(battle,z.tower,p,u,z.damage,z.kind==='icefield'||z.kind==='lava'?.5:0);if(z.kind==='icefield'&&u.hp>0)addFrost(u,2,battle.time,battle.modifiers);if(z.kind==='tsunami')z.hitIds.push(u.id);}
-   if(z.kind==='tsunami')ascWater(battle,z.progress,1.15,2);
+   if(z.kind==='tsunami')ascWater(battle,z.tower,z.progress,2);
    ascensionEffect(battle,z.tower,p,point,hits,{zone:z.kind});
   }keep.push(z);
  }battle.ascensionZones=keep;
@@ -902,7 +918,7 @@ function fireExtraAscension(battle,tower,p,target,candidates,live,damage){
  if(s==='icebolt'){const frozen=target.frostUntil>time,absolute=(target.absoluteFrozenUntil??0)>time;hit(target,frozen?1.7:1,.5);if(frozen){clearFrost(target);target.absoluteFrozenUntil=0;const hits=ascLine(tower,target,live,distance(tower.origin,target)+2.5,.35).filter(u=>u!==target&&distance(tower.origin,u)>distance(tower.origin,target));for(const u of hits){hit(u,.65,.5);if(u.hp>0)addFrost(u,2,time,battle.modifiers);}if(absolute)for(const u of ascNearby(live,target,.9))if(u!==target&&!hits.includes(u)){hit(u,.35);if(u.hp>0)addFrost(u,2,time,battle.modifiers);}return [target,...hits];}if(target.hp>0)addFrost(target,2,time,battle.modifiers);return [target];}
  if(s==='phoenix'){const hits=[target];hit(target,1,.5);for(let n=0;n<3&&hits.at(-1).hp<=0;n++){const prev=hits.at(-1),next=live.filter(u=>u.hp>0&&!hits.includes(u)&&distance(u,prev)<=1.8).sort((x,y)=>distance(x,prev)-distance(y,prev))[0];if(!next)break;hit(next,.8);hits.push(next);}return hits;}
  if(s==='rail'){const hits=ascLine(tower,target,live,tower.range+.65,.28);for(const u of hits){hit(u,1.1,.75,true);if(u.hp>0)hit(u,.30);}return hits;}
- if(s==='hydro'){const wet=isWet(battle,target);hit(target,1,.5);ascWater(battle,target.progress,1.05,3);if(wet){const hits=ascNearby(live,target,1);for(const u of hits)hit(u,.65);return [target,...hits.filter(u=>u!==target)];}return [target];}
+ if(s==='hydro'){const wet=isWet(battle,target);hit(target,1,.5);ascWater(battle,tower,target.progress);if(wet){const hits=ascNearby(live,target,1);for(const u of hits)hit(u,.65);return [target,...hits.filter(u=>u!==target)];}return [target];}
  if(s==='cutter'){target.cutUntil=time+3;target.cutArmor=boss?.1:.2;target.cutResistance=boss?10:20;hit(target,1,.5);return [target];}
  if(s==='mark'){hit(target,1,.5);const marks=(target.thunderMarks??={});marks[tower.cell]=(marks[tower.cell]??0)+1;if(marks[tower.cell]>=3){marks[tower.cell]=0;const hits=ascNearby(live,target,.9);for(const u of hits)hit(u,u===target?1.6:.8);return [target,...hits.filter(u=>u!==target)];}return [target];}
  if(s==='execute'){hit(target,1,.5);if(!boss&&target.hp>0&&target.hp<=target.maxHp*.10){target.hp=0;target.hit=time;}return [target];}

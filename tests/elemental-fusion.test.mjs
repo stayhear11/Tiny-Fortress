@@ -609,3 +609,49 @@ test('resuming a battle removes every ground zone outside the three combat belts
   for(const field of ['water','iceZones','flameZones','steamZones'])assert.deepEqual(resumed[field],[valid]);
   assert.deepEqual(resumed.ascensionZones.map(zone=>zone.kind),['lava','cloud']);
 });
+
+
+test('cannon frost, flame and water cast ground zones twice as wide as matching crossbows',()=>{
+  for(const [element,field,cases] of [
+    ['frost','iceZones',[[3,1,.36],[3,2,.46],[5,2,.46]]],
+    ['flame','flameZones',[[3,1,.36],[5,2,.36]]],
+    ['water','water',[[3,0,.30],[4,0,.45],[5,0,.60]]],
+  ]){
+    for(const [tier,neighbors,bowRadius] of cases){
+      for(const [weapon,multiplier] of [['bow',1],['cannon',2]]){
+        const type=weapon+'-'+element;
+        const state=newGame();
+        state.board[0]={type,tier,rarity:1};
+        for(const cell of [1,4].slice(0,neighbors))state.board[cell]=basicTower(element);
+        const battle=encounter([], [.85],FLOW_LINES.north.start);
+        battle.shutdown=4;
+        syncBattleTowers(battle,state.board);
+        const [tower,...others]=battle.towers;
+        for(const other of others)other.cooldown=99;
+        aim(tower,battle.enemies[0]);
+        step(battle,0);
+        if(weapon==='cannon')step(battle,.30);
+        assert.equal(battle[field].length,1,type);
+        assert.ok(Math.abs(battle[field][0].radius-bowRadius*multiplier)<1e-9,type);
+        assert.ok(battle.enemies[0].hp<300,type);
+      }
+    }
+  }
+});
+
+test('ascended water crossbows and cannon mines use the same radius ratio',()=>{
+  const north=FLOW_LINES.north.start;
+  for(const [type,radius] of [['ascension-hydro',.75],['ascension-mine',1.50]]){
+    const state=newGame();
+    state.board[0]={type,tier:6,rarity:1};
+    const battle=encounter([], [1.05],north);
+    battle.shutdown=4;
+    syncBattleTowers(battle,state.board);
+    aim(battle.towers[0],battle.enemies[0]);
+    step(battle,0);
+    if(type==='ascension-mine')step(battle,.15);
+    assert.equal(battle.water.length,1,type);
+    assert.ok(Math.abs(battle.water[0].radius-radius)<1e-9,type);
+    assert.equal(battle.water[0].radius,towerStats(state.board[0]).waterRadius,type);
+  }
+});
