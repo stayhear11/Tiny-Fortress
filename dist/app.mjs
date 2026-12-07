@@ -1,16 +1,16 @@
-import {watchGameUpdates} from './client-update.mjs?v=0.16.3';
-import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.16.3';
+import {watchGameUpdates} from './client-update.mjs?v=0.16.4';
+import {CARDS,TEMPORARY,cardEffects,cardLines,effectText,offerEffectRows,promoteTargets,remaining} from './reward-cards.mjs?v=0.16.4';
 import {TOWERS,ENEMIES,enemyHealth,enemyDefense,enemyGold,MAX_TIER,GRADE_FUSION_TIER,FUSION_ODDS,grade,title,towerStats,canFuse,fusionBlueprint,evolutionBlueprint,fusionOutcomes,buildTier,buildUpgrade,buyBuildUpgrade,buildPrice,MAX_GRADE,salePrice,sellTower,buildTower,stageInfo,
-  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,activateRollback,advanceRollback,rollbackMotionTime,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.16.3';
-import {MISSIONS,enemySpritePath,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.16.3';
-import {CAMPAIGN} from './stages.mjs?v=0.16.3';
-import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.16.3';
-import {createBoard} from './board.mjs?v=0.16.3';
-import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.16.3';
-import {createGoldEffects} from './gold-effects.mjs?v=0.16.3';
-import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.16.3';
-import {flowEntries,towerFacing} from './map.mjs?v=0.16.3';
-import {towerArtMarkup} from './tower-art.mjs?v=0.16.3';
+  GATE_MAX_HP,newGame,restoreGame,mergeRoll,fuseTowers,startBattle,syncBattleTowers,step,finish,SHOP_ITEMS,buySupply,beltMotionTime,conveyorSpeed,advanceShutdown,activateFlow,activateShutdown,activateRollback,advanceRollback,rollbackMotionTime,advanceFlow,selectReward,launchMission,finishMissionBattle} from './engine.mjs?v=0.16.4';
+import {MISSIONS,enemySpritePath,activeMission,advanceMissionClock,missionStageActive,missionStatus} from './missions.mjs?v=0.16.4';
+import {CAMPAIGN} from './stages.mjs?v=0.16.4';
+import {MONSTER_ELEMENTS} from './monster-roster.mjs?v=0.16.4';
+import {createBoard} from './board.mjs?v=0.16.4';
+import {restoreBattle,snapshotBattle} from './battle-session.mjs?v=0.16.4';
+import {createGoldEffects} from './gold-effects.mjs?v=0.16.4';
+import {createTowerActionVisual,TOWER_ACTION_MS} from './tower-action-effects.mjs?v=0.16.4';
+import {flowEntries,towerFacing} from './map.mjs?v=0.16.4';
+import {towerArtMarkup} from './tower-art.mjs?v=0.16.4';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('field'), towerPanel=byId('towerDetails'), lossScene=byId('lossScene');
